@@ -159,7 +159,9 @@ public final class RunConditionEvaluator {
                                   long nowElapsedMs, boolean timeConditionMatch) {
         List<Reason> reasons = new ArrayList<>();
         boolean onMobileData = device.transport == Transport.MOBILE;
-        boolean onEthernet = device.transport == Transport.ETHERNET;
+        // The same test as isMetered() and the Wi-Fi list (run-conditions R08): Ethernet connected,
+        // whichever network is the default.
+        boolean onEthernet = device.ethernetConnected;
         boolean wifiListInUse = prefs.getBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, false);
 
         int prefBtnStateForceStartStop = prefs.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_NO_FORCE_START_STOP);

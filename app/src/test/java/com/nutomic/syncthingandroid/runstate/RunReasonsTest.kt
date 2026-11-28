@@ -149,6 +149,25 @@ class RunReasonsTest {
         assertThat(RunReasons.shown(d, RunState.RUNNING)).containsExactly(Reason.ON_WIFI)
     }
 
+    /**
+     * Ethernet and a Wi-Fi outside the list both connected, Wi-Fi the default network: the list
+     * passes because of Ethernet (run-conditions R08), so "This Wi-Fi network is allowed" would be false.
+     */
+    // SPEC:ui-design:R21
+    @Test
+    fun shown_ethernetBesideAnUnlistedWifi_isOnWifiOnly() {
+        prefs.edit()
+            .putBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, true)
+            .putStringSet(Constants.PREF_WIFI_SSID_WHITELIST, setOf("\"Office\""))
+            .commit()
+        val d = decide(
+            device().transport(Transport.WIFI).wifiConnected(true).wifiValidated(true)
+                .wifiInfoAvailable(true).wifiSsid("\"Home\"").ethernetConnected(true).build()
+        )
+        assertThat(d.shouldRun).isTrue()
+        assertThat(RunReasons.shown(d, RunState.RUNNING)).containsExactly(Reason.ON_WIFI)
+    }
+
     // SPEC:ui-design:R21
     @Test
     fun shown_runningAfterRoamingBlocked_isTheWifiBranchOnly() {

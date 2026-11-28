@@ -612,9 +612,16 @@ public class RunConditionEvaluatorTest {
         assertThat(decide(wifi()).wifiListInUse).isTrue();
     }
 
+    /**
+     * Same test as the evaluator's own Ethernet rules (isMetered, the Wi-Fi list): Ethernet connected,
+     * whichever network Android picked as default.
+     */
     @Test
-    public void onEthernet_trueOnlyOnEthernetTransport() {
+    public void onEthernet_followsEthernetConnected() {
         assertThat(decide(device().transport(Transport.ETHERNET).ethernetConnected(true).build()).onEthernet)
+                .isTrue();
+        assertThat(decide(device().transport(Transport.WIFI).wifiConnected(true).wifiValidated(true)
+                .wifiInfoAvailable(true).wifiSsid("\"Home\"").ethernetConnected(true).build()).onEthernet)
                 .isTrue();
         assertThat(decide(wifi()).onEthernet).isFalse();
         assertThat(decide(device().transport(Transport.MOBILE).build()).onEthernet).isFalse();
