@@ -114,6 +114,40 @@ public final class AutoBackupScheduler {
         }
     }
 
+    /**
+     * Backs up at once after the user fixed what made the last backup fail (spec R13). Storage
+     * access must now be granted for NO_STORAGE_ACCESS; for FOLDER_NOT_WRITABLE and
+     * PASSWORD_REMOVED the caller calls this only after the folder or password changed.
+     * Returns true when the job was scheduled with no delay.
+     */
+    public static boolean backupAfterFix(Context context, Clock clock, boolean storageAccess) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        if (!AutoBackupPrefs.isEnabled(prefs)) {
+            return false;
+        }
+        AutoBackupPrefs.Failure failure = AutoBackupPrefs.lastFailure(prefs);
+        if (failure == null) {
+            return false;
+        }
+        switch (failure.reason) {
+            case NO_STORAGE_ACCESS:
+                if (!storageAccess) {
+                    return false;
+                }
+                break;
+            case FOLDER_NOT_WRITABLE:
+            case PASSWORD_REMOVED:
+                break;
+            default:
+                return false;
+        }
+        recordChange(context, clock.nowMillis());
+        if (!AutoBackupJob.isRunning()) {
+            scheduleIn(context, 0);
+        }
+        return true;
+    }
+
     /** Schedules the backup job to run after {@code delayMs}, replacing any pending one. */
     public static void scheduleIn(Context context, long delayMs) {
         JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, AutoBackupJobService.class))
