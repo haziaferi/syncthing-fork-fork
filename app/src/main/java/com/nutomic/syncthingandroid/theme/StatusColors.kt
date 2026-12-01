@@ -24,9 +24,11 @@ data class StatusColors(
             return StatusColors(
                 running = scheme.primary,
                 paused = scheme.onSurfaceVariant,
-                warning = if (dark) Color(0xffffc107) else Color(0xffb78a00),
+                // Warning and success are icon colours: 3:1 on every brand container (R36); the
+                // wallpaper scheme moves its containers until they clear it too (ContrastFloors).
+                warning = if (dark) Color(0xffffc107) else Color(0xffa47b00),
                 error = scheme.error,
-                success = if (dark) Color(0xff2e7d32) else Color(0xff247a3c),
+                success = if (dark) Color(0xff38863b) else Color(0xff277c3e),
             )
         }
     }
