@@ -81,16 +81,16 @@ class ConfigResultTest {
 
     // SPEC:ui-design:R32
     @Test
-    fun fromRestoreCheck_unopenableWithoutPasswordIsCheckFailed() {
+    fun fromRestoreCheck_unopenableAndNotEncryptedIsCheckFailed() {
         val cannotOpen = ConfigArchive.Check.CANNOT_OPEN
         val checkFailed = ConfigResult.Failed(FailureReason.CHECK_FAILED)
-        // A corrupt unencrypted (or unreadable) file opened with no password: no password field.
-        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, "", false)).isEqualTo(checkFailed)
-        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, "", null)).isEqualTo(checkFailed)
-        // An encrypted file still asks for its password.
-        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, "", true)).isEqualTo(ConfigResult.WrongPassword)
-        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, "pw", true)).isEqualTo(ConfigResult.WrongPassword)
-        assertThat(ConfigResults.fromRestoreCheck(ConfigArchive.Check.OK, "", false)).isEqualTo(ConfigResult.Done)
+        // A corrupt unencrypted file, or an unreadable one (a truncated backup), never loops on
+        // the password field, whatever password was typed or set.
+        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, false)).isEqualTo(checkFailed)
+        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, null)).isEqualTo(checkFailed)
+        // An encrypted file still asks for its password, also when the field was left empty.
+        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, true)).isEqualTo(ConfigResult.WrongPassword)
+        assertThat(ConfigResults.fromRestoreCheck(ConfigArchive.Check.OK, false)).isEqualTo(ConfigResult.Done)
     }
 
     // SPEC:ui-design:R32

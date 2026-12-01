@@ -47,13 +47,13 @@ object ConfigResults {
     }
 
     /**
-     * [fromCheck] for a restore opened with [openPassword]; [encrypted] is null when unknown.
-     * A file that does not open with no password and is not known to be encrypted is broken,
-     * not locked: it fails its check rather than asking for a password again.
+     * [fromCheck] for a restore; [encrypted] is null when unknown. A file that does not open and
+     * is not known to be encrypted is broken, not locked, whatever password was used: it fails
+     * its check rather than asking for a password again.
      */
     @JvmStatic
-    fun fromRestoreCheck(check: ConfigArchive.Check, openPassword: String, encrypted: Boolean?): ConfigResult =
-        if (check == ConfigArchive.Check.CANNOT_OPEN && openPassword.isEmpty() && encrypted != true) {
+    fun fromRestoreCheck(check: ConfigArchive.Check, encrypted: Boolean?): ConfigResult =
+        if (check == ConfigArchive.Check.CANNOT_OPEN && encrypted != true) {
             ConfigResult.Failed(FailureReason.CHECK_FAILED)
         } else {
             fromCheck(check)

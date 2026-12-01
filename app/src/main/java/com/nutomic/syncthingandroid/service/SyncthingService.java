@@ -1015,7 +1015,7 @@ public class SyncthingService extends Service {
             Log.e(TAG, "importConfig: Precheck failed: " + check);
             Boolean encrypted = check == ConfigArchive.Check.CANNOT_OPEN
                     ? RestoreSources.isEncrypted(zipFilePath) : null;
-            return ConfigResults.fromRestoreCheck(check, zipEncryptionPassword, encrypted);
+            return ConfigResults.fromRestoreCheck(check, encrypted);
         }
 
         // Extract and check the whole archive while Syncthing keeps running; nothing live changes.

@@ -257,6 +257,11 @@ fun SettingsBackupScreen() {
             } catch (e: CancellationException) {
                 exporting = false
                 throw e
+            } catch (e: Exception) {
+                // The file could not be looked at (e.g. SecurityException): the row stays usable.
+                Log.w(TAG, "Cannot check the export file", e)
+                exporting = false
+                return@launch
             }
             if (existing != null) {
                 exporting = false
