@@ -1,6 +1,7 @@
 package com.nutomic.syncthingandroid.settings.backup
 
 import android.os.Environment
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -27,11 +28,12 @@ import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.ui.BackupDates
 import com.nutomic.syncthingandroid.backup.ui.ConfigResult
-import com.nutomic.syncthingandroid.backup.ui.ConfigResults
 import com.nutomic.syncthingandroid.backup.ui.RestoreConfirmModel
 import com.nutomic.syncthingandroid.backup.ui.RestoreEntry
+import com.nutomic.syncthingandroid.backup.ui.RestoreOutcome
 import com.nutomic.syncthingandroid.backup.ui.RestoreSources
 import com.nutomic.syncthingandroid.service.Constants
+import com.nutomic.syncthingandroid.service.SyncthingService
 import com.nutomic.syncthingandroid.settings.LocalServiceUpdateTick
 import com.nutomic.syncthingandroid.settings.LocalSyncthingService
 import com.nutomic.syncthingandroid.settings.SettingsRoute
@@ -40,7 +42,6 @@ import com.nutomic.syncthingandroid.util.LocalActivityScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.zhanghai.compose.preference.LocalPreferenceFlow
 import java.io.File
 
 fun EntryProviderScope<SettingsRoute>.settingsRestoreBackupEntry() {
@@ -50,12 +51,20 @@ fun EntryProviderScope<SettingsRoute>.settingsRestoreBackupEntry() {
 }
 
 /** A backup the user chose, waiting for the confirmation. */
-private class PendingRestore(
+private data class PendingRestore(
     val zip: File,
     val timeMillis: Long,
     val needsPassword: Boolean,
     val passwordSet: Boolean,
+    val fromExportFile: Boolean,
 )
+
+/**
+ * Restores the export file when it is missing: no confirmation, just the failed result (spec R32).
+ * Calling [SyncthingService.restoreConfigFrom] records the failure.
+ */
+internal suspend fun restoreMissingFile(service: SyncthingService, zip: File): ConfigResult =
+    withContext(Dispatchers.IO) { service.restoreConfigFrom(zip, "") }
 
 /** The restore list (spec ui-design R31): one row per automatic backup, then the confirmation. */
 @Composable
@@ -65,7 +74,6 @@ fun RestoreBackupScreen() {
     val scope = LocalActivityScope.current
     val service = LocalSyncthingService.current
     @Suppress("UNUSED_VARIABLE") val tick = LocalServiceUpdateTick.current
-    val settingsPrefs = LocalPreferenceFlow.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val root = remember { Environment.getExternalStorageDirectory() }
 
@@ -81,8 +89,14 @@ fun RestoreBackupScreen() {
     }
 
     /** Works out whether the confirmation needs a password field, then opens it. */
-    fun choose(zip: File, timeMillis: Long) {
+    fun choose(zip: File, timeMillis: Long, fromExportFile: Boolean) {
         scope.launch {
+            if (fromExportFile && !zip.exists()) {
+                val svc = service ?: return@launch
+                snackbar.showSnackbar(
+                    RestoreOutcome.resultText(res, restoreMissingFile(svc, zip), true))
+                return@launch
+            }
             val setPassword = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
             val needs = withContext(Dispatchers.IO) {
                 val scratch = File(context.cacheDir, "restore-check-${System.nanoTime()}").apply { mkdirs() }
@@ -93,38 +107,43 @@ fun RestoreBackupScreen() {
                 }
             }
             wrongPassword = false
-            pending = PendingRestore(zip, timeMillis, needs, setPassword.isNotEmpty())
+            pending = PendingRestore(zip, timeMillis, needs, setPassword.isNotEmpty(), fromExportFile)
         }
     }
 
     fun restore(p: PendingRestore, entered: String) {
         val svc = service ?: return
+        if (busy) return
         busy = true
         scope.launch {
             val password = if (p.needsPassword) entered
             else prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
-            val result = withContext(Dispatchers.IO) { svc.restoreConfigFrom(p.zip, password) }
-            busy = false
-            when (result) {
-                ConfigResult.WrongPassword -> wrongPassword = true
-                else -> {
-                    pending = null
-                    wrongPassword = false
-                    if (result == ConfigResult.Done) {
-                        // apply theme from restored config, as the import does
-                        val raw: Any? = settingsPrefs.value[Constants.PREF_APP_THEME]
-                        val theme = when (raw) {
-                            is Int -> raw
-                            is String -> raw.toIntOrNull()
-                            else -> null
-                        } ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                        AppCompatDelegate.setDefaultNightMode(theme)
-                        svc.evaluateRunConditions()
-                    }
-                    reload++
-                    snackbar.showSnackbar(ConfigResults.snackbar(res, result, false))
-                }
+            val result = try {
+                withContext(Dispatchers.IO) { svc.restoreConfigFrom(p.zip, password) }
+            } finally {
+                busy = false
             }
+            if (result == ConfigResult.WrongPassword) {
+                // Show the field when none was shown, so the user can type the password.
+                if (!p.needsPassword) pending = p.copy(needsPassword = true)
+                wrongPassword = true
+                return@launch
+            }
+            pending = null
+            wrongPassword = false
+            reload++
+            val text = RestoreOutcome.resultText(res, result, p.fromExportFile)
+            var recreates = false
+            if (result == ConfigResult.Done) {
+                // apply theme from restored config, as the import does
+                val theme = RestoreOutcome.themeMode(prefs)
+                recreates = theme != AppCompatDelegate.getDefaultNightMode()
+                AppCompatDelegate.setDefaultNightMode(theme)
+                svc.evaluateRunConditions()
+            }
+            // A changed theme recreates the activity, which would drop a snackbar: use a toast then.
+            if (recreates) Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            else snackbar.showSnackbar(text)
         }
     }
 
@@ -141,7 +160,7 @@ fun RestoreBackupScreen() {
                 item(key = entry.file.path) {
                     ListItem(
                         modifier = Modifier.clickable(enabled = service != null) {
-                            choose(entry.file, entry.timeMillis)
+                            choose(entry.file, entry.timeMillis, false)
                         },
                         headlineContent = { Text(BackupDates.dateTime(entry.timeMillis)) },
                         supportingContent = if (entry.newest) {
@@ -155,7 +174,7 @@ fun RestoreBackupScreen() {
                     ListItem(
                         modifier = Modifier.clickable(enabled = service != null) {
                             val zip = service?.backupZipFile ?: return@clickable
-                            choose(zip, zip.lastModified())
+                            choose(zip, zip.lastModified(), true)
                         },
                         headlineContent = { Text(stringResource(R.string.fork_backup_restore_from_file_title)) },
                     )

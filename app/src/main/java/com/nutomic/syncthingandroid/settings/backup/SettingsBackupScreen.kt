@@ -210,8 +210,16 @@ fun SettingsBackupScreen() {
 
     /** Works out whether the confirmation needs a password field, then opens it (R31, R32). */
     fun chooseExportFile() {
-        val zip = service?.backupZipFile ?: return
+        val svc = service ?: return
+        val zip = svc.backupZipFile
         scope.launch {
+            if (!zip.exists()) {
+                // No confirmation for a missing file: show the failed result (R32).
+                val result = restoreMissingFile(svc, zip)
+                reload++
+                showResult(result, false)
+                return@launch
+            }
             val setPassword = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
             val needs = withContext(Dispatchers.IO) {
                 val scratch = File(context.cacheDir, "restore-check-${System.nanoTime()}").apply { mkdirs() }

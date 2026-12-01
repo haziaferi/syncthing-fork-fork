@@ -58,4 +58,37 @@ class RestoreConfirmModelTest {
         assertThat(model(needsPassword = true, passwordSet = true).showHelper).isFalse()
         assertThat(model(needsPassword = false, passwordSet = false).showHelper).isFalse()
     }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun resultText_listRestoreSaysBackupRestored() {
+        assertThat(RestoreOutcome.resultText(context.resources, ConfigResult.Done, false))
+            .isEqualTo("Backup restored")
+    }
+
+    // SPEC:ui-design:R32
+    @Test
+    fun resultText_exportFileRestoreSaysConfigurationRestored() {
+        assertThat(RestoreOutcome.resultText(context.resources, ConfigResult.Done, true))
+            .isEqualTo("Configuration restored")
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun resultText_failureIsTheSameForBoth() {
+        assertThat(RestoreOutcome.resultText(context.resources, ConfigResult.WrongPassword, false))
+            .isEqualTo("Restore failed: wrong password")
+        assertThat(RestoreOutcome.resultText(context.resources, ConfigResult.Failed(null), true))
+            .isEqualTo("Restore failed. Nothing changed.")
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun themeMode_readsTheStoredPreference() {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        prefs.edit().clear().putString(com.nutomic.syncthingandroid.service.Constants.PREF_APP_THEME, "2").commit()
+        assertThat(RestoreOutcome.themeMode(prefs)).isEqualTo(2)
+        prefs.edit().clear().commit()
+        assertThat(RestoreOutcome.themeMode(prefs)).isEqualTo(-1)
+    }
 }
