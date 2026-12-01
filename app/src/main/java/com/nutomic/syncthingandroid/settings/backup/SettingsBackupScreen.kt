@@ -8,6 +8,7 @@ import android.os.Environment
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.LocalActivity
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +62,7 @@ import com.nutomic.syncthingandroid.backup.ui.OpenedFrom
 import com.nutomic.syncthingandroid.backup.ui.PasswordDialogActions
 import com.nutomic.syncthingandroid.backup.ui.PasswordDialogModel
 import com.nutomic.syncthingandroid.backup.ui.RestoreConfirmModel
+import com.nutomic.syncthingandroid.backup.ui.RestoreOutcome
 import com.nutomic.syncthingandroid.backup.ui.RestoreSources
 import com.nutomic.syncthingandroid.backup.ui.RowKind
 import com.nutomic.syncthingandroid.service.Constants
@@ -74,7 +77,6 @@ import com.nutomic.syncthingandroid.util.PermissionUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.zhanghai.compose.preference.LocalPreferenceFlow
 import me.zhanghai.compose.preference.Preference
 import me.zhanghai.compose.preference.PreferenceCategory
 import me.zhanghai.compose.preference.SwitchPreference
@@ -94,7 +96,7 @@ fun EntryProviderScope<SettingsRoute>.settingsBackupEntry() {
 private enum class PathDialog { FOLDER, EXPORT_FILE }
 
 /** The export file, waiting for the restore confirmation. */
-private class PendingFileRestore(
+private data class PendingFileRestore(
     val zip: File,
     val needsPassword: Boolean,
     val passwordSet: Boolean,
@@ -125,11 +127,11 @@ fun SettingsBackupScreen() {
     val res = context.resources
     val activity = LocalActivity.current
     val scope = LocalActivityScope.current
+    val uiScope = rememberCoroutineScope()
     val navigator = LocalSettingsNavigator.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val service = LocalSyncthingService.current
     val tick = LocalServiceUpdateTick.current
-    val settingsPrefs = LocalPreferenceFlow.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val root = remember { Environment.getExternalStorageDirectory() }
     val serviceRunning = remember(service, tick) {
@@ -186,10 +188,11 @@ fun SettingsBackupScreen() {
     }
 
     fun showResult(result: ConfigResult, export: Boolean) {
-        scope.launch {
+        uiScope.launch {
             val action = ConfigResults.snackbarAction(result)
             val shown = snackbar.showSnackbar(
-                message = ConfigResults.snackbar(res, result, export),
+                message = if (export) ConfigResults.snackbar(res, result, true)
+                else RestoreOutcome.resultText(res, result, true),
                 actionLabel = action?.let { res.getString(it.label) },
                 duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short,
             )
@@ -236,31 +239,39 @@ fun SettingsBackupScreen() {
 
     fun restoreFromFile(p: PendingFileRestore, entered: String) {
         val svc = service ?: return
+        if (restoring) return
         restoring = true
         scope.launch {
             val password = if (p.needsPassword) entered
             else prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
-            val result = withContext(Dispatchers.IO) { svc.restoreConfigFrom(p.zip, password) }
-            restoring = false
+            val result = try {
+                withContext(Dispatchers.IO) { svc.restoreConfigFrom(p.zip, password) }
+            } finally {
+                restoring = false
+            }
             if (result == ConfigResult.WrongPassword) {
+                // Show the field when none was shown, so the user can type the password.
+                if (!p.needsPassword) pendingRestore = p.copy(needsPassword = true)
                 wrongPassword = true
                 return@launch
             }
             pendingRestore = null
             wrongPassword = false
+            reload++
+            var recreates = false
             if (result == ConfigResult.Done) {
                 // apply theme from restored config, as the import does
-                val raw: Any? = settingsPrefs.value[Constants.PREF_APP_THEME]
-                val theme = when (raw) {
-                    is Int -> raw
-                    is String -> raw.toIntOrNull()
-                    else -> null
-                } ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                val theme = RestoreOutcome.themeMode(prefs)
+                recreates = theme != AppCompatDelegate.getDefaultNightMode()
                 AppCompatDelegate.setDefaultNightMode(theme)
                 svc.evaluateRunConditions()
             }
-            reload++
-            showResult(result, false)
+            // A changed theme recreates the activity, which would drop a snackbar: use a toast then.
+            if (recreates) {
+                Toast.makeText(context, RestoreOutcome.resultText(res, result, true), Toast.LENGTH_LONG).show()
+            } else {
+                showResult(result, false)
+            }
         }
     }
 
@@ -302,7 +313,7 @@ fun SettingsBackupScreen() {
                         RowKind.SWITCH -> SwitchPreference(
                             value = state.enabled,
                             onValueChange = { on ->
-                                if (!state.passwordSet) {
+                                if (on && !state.passwordSet) {
                                     passwordFrom = OpenedFrom.SWITCH
                                 } else {
                                     AutoBackupPrefs.setEnabled(prefs, on)
@@ -383,7 +394,7 @@ fun SettingsBackupScreen() {
             initial = (if (folder) state?.relFolder else state?.exportRelPath) ?: "",
             onSave = { value ->
                 if (folder) {
-                    prefs.edit().putString(AutoBackupPrefs.KEY_REL_FOLDER, value).commit()
+                    prefs.edit().putString(AutoBackupPrefs.KEY_REL_FOLDER, value).apply()
                     if (AutoBackupPrefs.lastFailure(prefs)?.reason ==
                         AutoBackupPrefs.FailureReason.FOLDER_NOT_WRITABLE
                     ) {
@@ -391,7 +402,7 @@ fun SettingsBackupScreen() {
                             context, Clock.SYSTEM, PermissionUtil.haveStoragePermission(context))
                     }
                 } else {
-                    prefs.edit().putString(Constants.PREF_BACKUP_REL_PATH_TO_ZIP, value).commit()
+                    prefs.edit().putString(Constants.PREF_BACKUP_REL_PATH_TO_ZIP, value).apply()
                 }
                 pathDialog = null
                 reload++
