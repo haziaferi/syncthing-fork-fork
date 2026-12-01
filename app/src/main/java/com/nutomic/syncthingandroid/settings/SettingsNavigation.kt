@@ -21,6 +21,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.navigation3.ui.NavDisplay
+import com.nutomic.syncthingandroid.settings.backup.settingsBackupEntry
+import com.nutomic.syncthingandroid.settings.backup.settingsRestoreBackupEntry
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -49,6 +51,8 @@ sealed interface SettingsRoute : NavKey {
     data object About : SettingsRoute
     @Serializable
     data object Licenses : SettingsRoute
+    @Serializable
+    data object RestoreBackup : SettingsRoute
 
 
     companion object {
@@ -67,6 +71,7 @@ sealed interface SettingsRoute : NavKey {
             "About" -> About
             "Licenses" -> Licenses
             "Root" -> Root
+            "restore_backup" -> RestoreBackup
             else -> {
                 Log.d(TAG, "Unknown settings path provided: $route. Defaulting to Root.")
                 Root
@@ -116,7 +121,8 @@ fun SettingsNavDisplay(
             settingsBehaviorEntry()
             settingsSyncthingOptionsEntry()
             settingsCustomCertificateEntry()
-            settingsImportExportEntry()
+            settingsBackupEntry()
+            settingsRestoreBackupEntry()
             settingsTroubleshootingEntry()
             settingsExperimentalEntry()
             settingsAboutEntry()

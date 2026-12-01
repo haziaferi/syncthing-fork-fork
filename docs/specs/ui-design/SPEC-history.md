@@ -71,3 +71,6 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-11-25 · R38 · changed · resource check named Fork checks / resources · owner
 - 2026-11-26 · R05 · changed · primary #004872 / #68ccff, 7:1 on dialog backgrounds; was #005b86 / #39a8e7 · owner
 - 2026-11-27 · R21 · changed · rows for the reasons that let Syncthing run; shown while running · owner
+- 2026-12-01 · R29 · changed · two rows for no backup yet with a change waiting, and failing · owner
+- 2026-12-01 · R15 · changed · Values table with the eight root summaries · owner
+- 2026-12-01 · R32 · changed · export asks before overwriting an existing file · owner

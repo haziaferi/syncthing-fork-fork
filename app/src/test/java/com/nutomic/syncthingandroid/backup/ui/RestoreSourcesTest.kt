@@ -1,0 +1,216 @@
+package com.nutomic.syncthingandroid.backup.ui
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.preference.PreferenceManager
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
+import com.nutomic.syncthingandroid.backup.AutoBackupWriter
+import com.nutomic.syncthingandroid.backup.BackupFolder
+import com.nutomic.syncthingandroid.service.Constants
+import com.nutomic.syncthingandroid.util.ConfigArchive
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class, sdk = [37])
+class RestoreSourcesTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val utc = TimeZone.getTimeZone("UTC")
+    private lateinit var context: Context
+    private lateinit var prefs: SharedPreferences
+    private lateinit var storage: File
+    private lateinit var folder: File
+    private lateinit var source: File
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        prefs.edit().clear().commit()
+        storage = tmp.newFolder("storage")
+        folder = File(storage, AutoBackupPrefs.DEFAULT_REL_FOLDER).apply { mkdirs() }
+        source = tmp.newFolder("source")
+        File(source, Constants.CONFIG_FILE).writeText("<configuration/>")
+        File(source, Constants.PUBLIC_KEY_FILE).writeText("CERT")
+        File(source, Constants.PRIVATE_KEY_FILE).writeText("KEY")
+    }
+
+    private fun at(day: Int, hour: Int, minute: Int): Long =
+        Calendar.getInstance(utc).apply {
+            clear()
+            set(2026, Calendar.NOVEMBER, day, hour, minute)
+        }.timeInMillis
+
+    private fun backup(millis: Long, password: String = ""): File {
+        val target = BackupFolder.nextFile(folder, millis)
+        ConfigArchive.writeZip(
+            target,
+            AutoBackupWriter.REQUIRED_ENTRIES.map { File(source, it) },
+            password,
+        )
+        return target
+    }
+
+    private fun entry(file: File, millis: Long = 0, newest: Boolean = false) =
+        RestoreEntry(file, millis, newest)
+
+    // SPEC:ui-design:R31
+    @Test
+    fun list_newestFirstOnlyAutomaticBackups() {
+        val old = backup(at(20, 10, 0))
+        val newest = backup(at(24, 21, 40))
+        val middle = backup(at(22, 8, 5))
+        File(folder, "config.zip").writeText("manual")
+        File(folder, "config-auto-20261125T100000Z.zip.tmp").writeText("partial")
+
+        val list = RestoreSources.list(prefs, storage)
+
+        assertThat(list.map { it.file }).containsExactly(newest, middle, old).inOrder()
+        assertThat(list.map { it.newest }).containsExactly(true, false, false).inOrder()
+        assertThat(list.map { it.timeMillis })
+            .containsExactly(at(24, 21, 40), at(22, 8, 5), at(20, 10, 0)).inOrder()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun list_noFolderGivesNothing() {
+        folder.deleteRecursively()
+        assertThat(RestoreSources.list(prefs, storage)).isEmpty()
+    }
+
+    // SPEC:ui-design:R28
+    @Test
+    fun restoreRowSummary_countAndNewestDate() {
+        val entries = listOf(
+            entry(File("a"), at(20, 9, 0), true),
+            entry(File("b"), at(19, 9, 0)),
+            entry(File("c"), at(18, 9, 0)),
+            entry(File("d"), at(17, 9, 0)),
+            entry(File("e"), at(16, 9, 0)),
+        )
+        assertThat(RestoreSources.restoreRowSummary(context.resources, entries, Locale.UK, utc))
+            .isEqualTo("5 automatic backups, newest 20 Nov 2026")
+        assertThat(RestoreSources.restoreRowSummary(context.resources, entries.take(1), Locale.UK, utc))
+            .isEqualTo("1 automatic backup, from 20 Nov 2026")
+    }
+
+    // SPEC:ui-design:R28
+    @Test
+    fun restoreRowSummary_none() {
+        assertThat(RestoreSources.restoreRowSummary(context.resources, emptyList()))
+            .isEqualTo("No automatic backups yet")
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun emptyText_namesTheFolder() {
+        assertThat(RestoreSources.emptyText(context.resources, "backups/syncthing/auto")).isEqualTo(
+            "No backups in Internal storage/backups/syncthing/auto. " +
+                "Copy your backup files there, or restore from an export file.",
+        )
+    }
+
+    // SPEC:ui-design:R28
+    @Test
+    fun displayPath_prefixesInternalStorage() {
+        assertThat(RestoreSources.displayPath(context.resources, "backups/syncthing/auto"))
+            .isEqualTo("Internal storage/backups/syncthing/auto")
+    }
+
+    // SPEC:ui-design:R28
+    @Test
+    fun rowsEnabled_onlyWhileServiceRuns() {
+        assertThat(RestoreSources.rowsEnabled(true)).isTrue()
+        assertThat(RestoreSources.rowsEnabled(false)).isFalse()
+        assertThat(RestoreSources.disabledSummary(context.resources))
+            .isEqualTo("Available while Syncthing runs")
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun needsPassword_whenNoneSet() {
+        val zip = backup(at(20, 10, 0), "old")
+        assertThat(RestoreSources.needsPassword(zip, "", tmp.newFolder("scratch"), false)).isTrue()
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun unencryptedFileWithPasswordSet_restoresWithoutOne() {
+        val zip = backup(at(20, 10, 0), "")
+        val scratch = tmp.newFolder("scratch")
+        assertThat(RestoreSources.needsPassword(zip, "pw", scratch, true)).isFalse()
+        val open = RestoreSources.openPassword(zip, "pw", true)
+        assertThat(open).isEmpty()
+        assertThat(ConfigArchive.check(zip, open, AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch))
+            .isEqualTo(ConfigArchive.Check.OK)
+    }
+
+    // SPEC:auto-config-backup:R17 (an unencrypted automatic backup is refused)
+    @Test
+    fun unencryptedAutomaticBackup_isRefused() {
+        val zip = backup(at(20, 10, 0), "")
+        val scratch = tmp.newFolder("scratch")
+        assertThat(RestoreSources.refusesUnencrypted(zip, false)).isTrue()
+        assertThat(RestoreSources.openPassword(zip, "pw", false)).isEqualTo("pw")
+        // With no password set the field shows, as for any automatic backup.
+        assertThat(RestoreSources.needsPassword(zip, "", scratch, false)).isTrue()
+        // The same file as the export file is not refused.
+        assertThat(RestoreSources.refusesUnencrypted(zip, true)).isFalse()
+        // An encrypted automatic backup is not refused.
+        assertThat(RestoreSources.refusesUnencrypted(backup(at(21, 10, 0), "pw"), false)).isFalse()
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun encryptedFile_opensWithTheGivenPassword() {
+        val zip = backup(at(20, 10, 0), "pw")
+        assertThat(RestoreSources.openPassword(zip, "pw", true)).isEqualTo("pw")
+        assertThat(RestoreSources.openPassword(zip, "", true)).isEmpty()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun needsPassword_falseWhenNoneSetAndFileUnencrypted() {
+        val zip = backup(at(20, 10, 0), "")
+        assertThat(RestoreSources.needsPassword(zip, "", tmp.newFolder("scratch"), true)).isFalse()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun needsPassword_whenSetOneDoesNotOpen() {
+        val zip = backup(at(20, 10, 0), "old")
+        assertThat(RestoreSources.needsPassword(zip, "new", tmp.newFolder("scratch"), false)).isTrue()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun needsPassword_falseWhenItOpens() {
+        val zip = backup(at(20, 10, 0), "same")
+        assertThat(RestoreSources.needsPassword(zip, "same", tmp.newFolder("scratch"), false)).isFalse()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun stampMillis_parsesUtcNameAndSuffix() {
+        val t = at(24, 21, 40) + 5_000
+        assertThat(BackupFolder.stampMillis(File("config-auto-20261124T214005Z.zip"))).isEqualTo(t)
+        assertThat(BackupFolder.stampMillis(File("config-auto-20261124T214005Z-2.zip"))).isEqualTo(t)
+        assertThat(BackupFolder.stampMillis(File("config.zip"))).isEqualTo(-1)
+        assertThat(BackupFolder.stampMillis(File("config-auto-20261324T214005Z.zip"))).isEqualTo(-1)
+        assertThat(BackupFolder.stampMillis(File("config-auto-20261124T214005Z.zip.tmp"))).isEqualTo(-1)
+    }
+}

@@ -343,11 +343,24 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Why:** Ordered by how often each is opened. Today only Run conditions and Syncthing options have summaries (`SettingsRootScreen.kt:20-85`).
 
+**Values:**
+
+| Entry | Summary (`fork_settings_*_summary`) |
+|---|---|
+| Run conditions | "When Syncthing runs: networks, power and schedule" |
+| Backup and restore | "Automatic backup, password and restore" |
+| User interface | "Theme, density and colours" |
+| Behaviour | "Start at boot, control by other apps, overwriting files" |
+| Syncthing options | "Device name, connections and Web GUI"; while Syncthing is not running, "Available while Syncthing runs" (`fork_settings_needs_syncthing`) |
+| Troubleshooting | "Log, issue report and database reset" |
+| Experimental | "Tor and proxies" |
+| About | "Versions, licences and privacy policy" |
+
 **Acceptance:** The root shows the eight entries in this order, each with a summary.
 
 **Not:** Today's order, with Backup and restore fifth.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · summaries drafted in the backup-screen plan
 
 ### D-R16 · Per-folder and per-device run conditions
 
@@ -674,6 +687,8 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | on, newest backup holds the current setup | "Up to date · last backup 25 Nov 2026, 14:02" |
 | on, a change is waiting for its backup | "Change waiting · last backup 25 Nov 2026, 14:02" |
 | on, no backup yet | "No backup yet · the first follows your next change" |
+| on, no backup yet, a change already waiting (as right after turning on) | "No backup yet · the first is on its way" |
+| on, failing, no backup yet | "No backup yet" (the failure row says why) |
 | on, failing | "Last backup 20 Nov 2026, 09:14" (the failure has its own row, R30) |
 | off, backups exist | "Off · last backup 20 Nov 2026, 09:14" |
 | off, none | "Off" |
@@ -684,7 +699,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Not:** Relative times ("2 hours ago"): backup R17 rules them out.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · confirmed with the backup-screen plan
 
 ### D-R30 · Backup failure row
 
@@ -732,9 +747,15 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R32 · Manual export and import feedback
 
-**Rule:** After "Export configuration" or "Restore from export file" the screen stays open. The result shows as a snackbar and stays on the row: success as the row's last-export date, failure as the row's summary in the error colour with the fix of R30's table as the snackbar action. Restoring from the export file uses R31's confirmation.
+**Rule:** After "Export configuration" or "Restore from export file" the screen stays open. The result shows as a snackbar and stays on the row: success as the row's last-export date, failure as the row's summary in the error colour with the fix of R30's table as the snackbar action. Restoring from the export file uses R31's confirmation, and "Export configuration" asks "Replace the export file?" first only when the export file already exists (with no file it exports at once).
 
 **Values:**
+
+| Export confirmation | Text |
+|---|---|
+| title | "Replace the export file?" |
+| body | "The export from 18 Nov 2026, 20:31 is overwritten. To keep it, copy it somewhere else first." (the existing file's date and time) |
+| buttons | "Replace", "Cancel" |
 
 | Result | Snackbar | Action |
 |---|---|---|
@@ -748,11 +769,11 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Evidence:** Today a success closes all of Settings and a failure opens the log after a toast with a menu path (`SettingsImportExportScreen.kt:237`, `:313`, `:239-245`; `SettingsActivity.kt:72-74`), confirmed 2026-11-25.
 
-**Acceptance:** After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success.
+**Acceptance:** After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
 
 **Not:** A timed snackbar as the only trace of a failure: it is gone before a TV user can reach it.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · export asks before overwriting an existing file
 
 ### D-R33 · Backup password dialog
 
@@ -899,7 +920,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 - R29 · Automatic backup status: A unit test of the summary builder returns each row's text for its state.
 - R30 · Backup failure row: With each failure recorded, the row shows its title and action, and selecting it opens the listed target; selecting the switch row still toggles the switch.
 - R31 · Restore list and dialogs: On the device run, restoring the second-newest backup onto a cleared debug install shows the confirmation with the password field and ends with "Backup restored".
-- R32 · Manual export and import feedback: After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success.
+- R32 · Manual export and import feedback: After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
 - R33 · Backup password dialog: The field masks its input until the toggle is selected; removing the password turns automatic backup off (backup R19).
 - R34 · Backup on Status and in the notification: With a failure recorded, Status shows the card; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
 - R36 · Floors and targets: Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme.

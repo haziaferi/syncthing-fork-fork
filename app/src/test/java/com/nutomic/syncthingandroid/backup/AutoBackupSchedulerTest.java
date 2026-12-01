@@ -171,4 +171,52 @@ public class AutoBackupSchedulerTest {
             assertThat(job.getId()).isNotEqualTo(JobUtils.SYNC_TRIGGER_JOB_ID);
         }
     }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void backupAfterFix_storageGranted_schedulesAtOnce() {
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+
+        assertThat(AutoBackupScheduler.backupAfterFix(context, clock, true)).isTrue();
+
+        JobInfo job = pendingBackup(jobs);
+        assertThat(job).isNotNull();
+        assertThat(job.getMinLatencyMillis()).isEqualTo(0L);
+    }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void backupAfterFix_noFailure_doesNothing() {
+        assertThat(AutoBackupScheduler.backupAfterFix(context, clock, true)).isFalse();
+        assertThat(pendingBackup(jobs)).isNull();
+    }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void backupAfterFix_featureOff_doesNothing() {
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+        AutoBackupPrefs.setEnabled(prefs, false);
+
+        assertThat(AutoBackupScheduler.backupAfterFix(context, clock, true)).isFalse();
+        assertThat(pendingBackup(jobs)).isNull();
+    }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void backupAfterFix_storageStillMissing_doesNothing() {
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+
+        assertThat(AutoBackupScheduler.backupAfterFix(context, clock, false)).isFalse();
+        assertThat(pendingBackup(jobs)).isNull();
+    }
+
+    // SPEC:auto-config-backup:R13 ("returning from a fix" row: only while the failure is current)
+    @Test
+    public void backupAfterFix_failureOlderThanSuccess_doesNothing() {
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+        AutoBackupPrefs.recordSuccess(prefs, T0 + 1000L, "hash");
+
+        assertThat(AutoBackupScheduler.backupAfterFix(context, clock, true)).isFalse();
+        assertThat(pendingBackup(jobs)).isNull();
+    }
 }

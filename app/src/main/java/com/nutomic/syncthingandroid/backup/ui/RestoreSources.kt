@@ -1,0 +1,95 @@
+package com.nutomic.syncthingandroid.backup.ui
+
+import android.content.SharedPreferences
+import android.content.res.Resources
+import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
+import com.nutomic.syncthingandroid.backup.AutoBackupWriter
+import com.nutomic.syncthingandroid.backup.BackupFolder
+import com.nutomic.syncthingandroid.util.ConfigArchive
+import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.exception.ZipException
+import java.io.File
+import java.util.Locale
+import java.util.TimeZone
+
+/** One automatic backup in the restore list; [newest] is true on the first (spec ui-design R31). */
+data class RestoreEntry(val file: File, val timeMillis: Long, val newest: Boolean)
+
+/** What the restore rows list and say (spec ui-design R28, R31). */
+object RestoreSources {
+
+    /** The automatic backups in the backup folder, newest first. */
+    @JvmStatic
+    fun list(prefs: SharedPreferences, sharedStorageRoot: File): List<RestoreEntry> =
+        BackupFolder.list(AutoBackupPrefs.backupFolder(prefs, sharedStorageRoot))
+            .mapIndexed { i, file -> RestoreEntry(file, BackupFolder.stampMillis(file), i == 0) }
+
+    /**
+     * True when the confirmation needs a password field: none is set for an automatic backup,
+     * or the set password (no password for the [exportFile] when none is set) does not open
+     * it (spec R31). An export made without a password opens without one, whether or not a
+     * password is set ([openPassword]). Reads the file: call it off the main thread.
+     */
+    @JvmStatic
+    fun needsPassword(zip: File, setPassword: String, scratch: File, exportFile: Boolean): Boolean =
+        // An automatic backup is always encrypted: with no password set the field always shows.
+        (!exportFile && setPassword.isEmpty()) || ConfigArchive.check(
+            zip, setPassword, AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch,
+        ) == ConfigArchive.Check.CANNOT_OPEN
+
+    /** Whether [zip] is encrypted; null when it cannot be read. Reads the file. */
+    @JvmStatic
+    fun isEncrypted(zip: File): Boolean? = try {
+        ZipFile(zip).use { it.isEncrypted }
+    } catch (e: ZipException) {
+        null
+    }
+
+    /**
+     * The password that opens [zip] for a restore with [password] entered or set: none for an
+     * unencrypted file (a manual export made with no password), which the set password does not
+     * apply to (spec auto-config-backup R17). Reads the file: call it off the main thread.
+     */
+    @JvmStatic
+    fun openPassword(zip: File, password: String, exportFile: Boolean): String {
+        if (!exportFile || password.isEmpty()) return password
+        // Unreadable: the restore's own check reports it.
+        return if (isEncrypted(zip) == false) "" else password
+    }
+
+    /**
+     * True for an unencrypted automatic backup: the app writes them encrypted only (backup R05),
+     * so the restore refuses one (backup R17). The export file may be unencrypted.
+     */
+    @JvmStatic
+    fun refusesUnencrypted(zip: File, exportFile: Boolean): Boolean =
+        !exportFile && isEncrypted(zip) == false
+
+    @JvmStatic
+    @JvmOverloads
+    fun restoreRowSummary(
+        res: Resources,
+        entries: List<RestoreEntry>,
+        locale: Locale = Locale.getDefault(),
+        zone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        if (entries.isEmpty()) return res.getString(R.string.fork_backup_restore_none)
+        val newest = BackupDates.date(entries.first().timeMillis, locale, zone)
+        return res.getQuantityString(R.plurals.fork_backup_restore_count, entries.size, entries.size, newest)
+    }
+
+    @JvmStatic
+    fun emptyText(res: Resources, relFolder: String): String =
+        res.getString(R.string.fork_backup_restore_empty, displayPath(res, relFolder))
+
+    @JvmStatic
+    fun displayPath(res: Resources, relPath: String): String =
+        res.getString(R.string.fork_backup_internal_path, relPath)
+
+    @JvmStatic
+    fun rowsEnabled(serviceRunning: Boolean): Boolean = serviceRunning
+
+    @JvmStatic
+    fun disabledSummary(res: Resources): String = res.getString(R.string.fork_settings_needs_syncthing)
+}

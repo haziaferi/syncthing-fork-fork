@@ -9,6 +9,8 @@ import androidx.preference.PreferenceManager;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs;
+import com.nutomic.syncthingandroid.backup.AutoBackupScheduler;
+import com.nutomic.syncthingandroid.backup.ui.RestorePassword;
 import com.nutomic.syncthingandroid.service.Constants;
 
 import org.junit.Before;
@@ -413,6 +415,62 @@ public class ConfigImporterTest {
         assertThat(prefs.getString(AutoBackupPrefs.KEY_LAST_HASH, null)).isEqualTo("device");
         assertThat(prefs.contains(AutoBackupPrefs.KEY_LAST_FAILURE)).isFalse();
         assertThat(prefs.getBoolean("run_on_wifi", true)).isFalse();
+    }
+
+    // SPEC:auto-config-backup:R16
+    @Test
+    public void importKeepsExportStatusKeys() throws Exception {
+        writeLiveSet(filesDir, "live", VALID_CONFIG);
+        prefs.edit()
+                .putLong(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 5L)
+                .putString(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, "6;EXPORT;OTHER")
+                .commit();
+        Map<String, Object> exported = new HashMap<>();
+        exported.put(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 9L);
+        exported.put(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, "1;RESTORE;CHECK_FAILED");
+        exported.put("run_on_wifi", false);
+        ConfigImporter.Staged staged = stageFull(exported);
+
+        ConfigImporter.commit(staged, filesDir, prefs, RENAME);
+
+        assertThat(prefs.getLong(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 0L)).isEqualTo(5L);
+        assertThat(prefs.getString(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, null))
+                .isEqualTo("6;EXPORT;OTHER");
+        assertThat(prefs.getBoolean("run_on_wifi", true)).isFalse();
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    public void restoreOntoClearedInstall_keepsAutoBackupOnWithEnteredPassword() throws Exception {
+        AutoBackupScheduler.register(ApplicationProvider.getApplicationContext());
+        Map<String, Object> exported = new HashMap<>();
+        exported.put(AutoBackupPrefs.KEY_ENABLED, true);
+        ConfigImporter.Staged staged = stageFull(exported);
+        String setBefore = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "");
+
+        ConfigImporter.commit(staged, filesDir, prefs, RENAME, RestorePassword.keep("secret", setBefore));
+
+        assertThat(AutoBackupPrefs.isEnabled(prefs)).isTrue();
+        assertThat(prefs.getString(Constants.PREF_BACKUP_PASSWORD, "")).isEqualTo("secret");
+        assertThat(AutoBackupPrefs.lastFailure(prefs)).isNull();
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    public void restoreWithPasswordSet_neverChangesIt() throws Exception {
+        AutoBackupScheduler.register(ApplicationProvider.getApplicationContext());
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "old").commit();
+        Map<String, Object> exported = new HashMap<>();
+        exported.put(AutoBackupPrefs.KEY_ENABLED, true);
+        exported.put(Constants.PREF_BACKUP_PASSWORD, "from-backup");
+        ConfigImporter.Staged staged = stageFull(exported);
+        String setBefore = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "");
+
+        ConfigImporter.commit(staged, filesDir, prefs, RENAME, RestorePassword.keep("entered", setBefore));
+
+        assertThat(prefs.getString(Constants.PREF_BACKUP_PASSWORD, "")).isEqualTo("old");
+        assertThat(AutoBackupPrefs.isEnabled(prefs)).isTrue();
+        assertThat(AutoBackupPrefs.lastFailure(prefs)).isNull();
     }
 
     @Test

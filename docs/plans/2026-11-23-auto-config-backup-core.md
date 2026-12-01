@@ -3,7 +3,7 @@
 **Goal:** while the feature is on, the app writes an encrypted, checked backup of its configuration about 10 minutes after each change, keeps the newest 5, and records its status. Nothing is visible on screen yet.
 **Approach:** a new package `com.nutomic.syncthingandroid.backup` holds all the feature's logic in small classes that need no running Syncthing, so Robolectric can test them. A one-off `JobScheduler` job runs the backup off the main thread. Three hooks report changes: the `ConfigSaved` event, `ConfigXml.saveChanges()` and a shared-preferences listener. The archive is written with the manual export's `ConfigArchive.writeZip`, so the existing all-or-nothing import reads it unchanged.
 **Stack:** Java (app code is Java, minSdk 23, no core-library desugaring), JUnit 4, Robolectric (`sdk = 37`), Truth, zip4j.
-**Spec:** `docs/specs/auto-config-backup/SPEC.md` (R03 to R16, R19, R22). The screen items of R17 and the device run of R18 (R07, R17) belong to a second plan, written after the interface discussion (R02).
+**Spec:** `docs/specs/auto-config-backup/SPEC.md` (R03 to R16, R19, R22). The screen items of R17 and the device run of R18 (R07, R17) belong to a second plan, written after the interface discussion (R02). The backup-screen plan of 2026-12-01 changed R13, R15, R16, R17 and R22; see the spec.
 **Carry out with:** `dev-engineering-suite:plan-runner`; tick each step as it is done.
 
 ## Applies to every task

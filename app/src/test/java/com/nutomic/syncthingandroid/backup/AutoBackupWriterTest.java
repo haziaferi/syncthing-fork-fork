@@ -293,7 +293,7 @@ public class AutoBackupWriterTest {
         assertThat(writer(REAL).run()).isEqualTo(AutoBackupWriter.Outcome.SKIPPED_UNCHANGED);
     }
 
-    // SPEC:auto-config-backup:R13
+    // SPEC:auto-config-backup:R13 (unchanged hash with a backup present writes nothing)
     @Test
     public void run_unchangedContent_writesNothing() throws Exception {
         assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
@@ -310,7 +310,7 @@ public class AutoBackupWriterTest {
         assertThat(BackupFolder.list(defaultFolder)).hasSize(1);
     }
 
-    // SPEC:auto-config-backup:R13
+    // SPEC:auto-config-backup:R13 (a failure records its reason and leaves the backups untouched)
     @Test
     public void run_failureRows_recordReasonAndKeepBackups() throws Exception {
         assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
