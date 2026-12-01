@@ -488,7 +488,6 @@ fun SettingsBackupScreen() {
             onDismissRequest = { replaceExportAt = null },
             title = { Text(stringResource(R.string.fork_backup_export_confirm_title)) },
             text = { Text(ExportConfirm.body(res, existing)) },
-            textContentColor = dialogTextColour(),
             confirmButton = {
                 TextButton(onClick = { confirmExport() }) {
                     Text(stringResource(R.string.fork_backup_export_confirm_action))
@@ -532,10 +531,8 @@ private fun PathEditDialog(
                 onValueChange = { text = it },
                 label = { Text(label) },
                 singleLine = true,
-                colors = dialogFieldColours(),
             )
         },
-        textContentColor = dialogTextColour(),
         confirmButton = {
             TextButton(onClick = { onSave(text.trim()) }) {
                 Text(stringResource(R.string.fork_action_save))

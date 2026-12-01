@@ -50,7 +50,6 @@ fun RestoreConfirmDialog(
                         isError = wrongPassword,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        colors = dialogFieldColours(),
                         supportingText = {
                             if (wrongPassword) {
                                 DialogErrorText(stringResource(R.string.fork_backup_restore_wrong_password))
@@ -62,9 +61,7 @@ fun RestoreConfirmDialog(
                 }
             }
         },
-        textContentColor = dialogTextColour(),
         confirmButton = {
-            // The default button colour (primary) keeps 7:1 on the dialog; the error colour does not (R36).
             TextButton(enabled = !busy, onClick = { onRestore(password) }) {
                 Text(stringResource(R.string.fork_action_restore))
             }

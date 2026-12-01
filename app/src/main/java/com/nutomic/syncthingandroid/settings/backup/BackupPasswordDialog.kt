@@ -53,7 +53,6 @@ fun BackupPasswordDialog(
                     modifier = Modifier.padding(top = 16.dp),
                     label = { Text(stringResource(R.string.fork_backup_password_field)) },
                     singleLine = true,
-                    colors = dialogFieldColours(),
                     visualTransformation =
                         if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -80,7 +79,6 @@ fun BackupPasswordDialog(
                 }
             }
         },
-        textContentColor = dialogTextColour(),
         confirmButton = {
             TextButton(onClick = { onSave(password) }) {
                 Text(stringResource(R.string.fork_action_save))
