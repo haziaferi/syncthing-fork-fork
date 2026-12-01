@@ -1,0 +1,438 @@
+package com.nutomic.syncthingandroid.settings.backup
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.os.Environment
+import android.provider.Settings
+import android.util.Log
+import androidx.activity.compose.LocalActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.preference.PreferenceManager
+import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.activities.LogActivity
+import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
+import com.nutomic.syncthingandroid.backup.AutoBackupScheduler
+import com.nutomic.syncthingandroid.backup.Clock
+import com.nutomic.syncthingandroid.backup.ui.AutoBackupStatus
+import com.nutomic.syncthingandroid.backup.ui.BackupRow
+import com.nutomic.syncthingandroid.backup.ui.BackupScreenRows
+import com.nutomic.syncthingandroid.backup.ui.BackupScreenState
+import com.nutomic.syncthingandroid.backup.ui.ConfigResult
+import com.nutomic.syncthingandroid.backup.ui.ConfigResults
+import com.nutomic.syncthingandroid.backup.ui.FixAction
+import com.nutomic.syncthingandroid.backup.ui.OpenedFrom
+import com.nutomic.syncthingandroid.backup.ui.PasswordDialogActions
+import com.nutomic.syncthingandroid.backup.ui.PasswordDialogModel
+import com.nutomic.syncthingandroid.backup.ui.RestoreConfirmModel
+import com.nutomic.syncthingandroid.backup.ui.RestoreSources
+import com.nutomic.syncthingandroid.backup.ui.RowKind
+import com.nutomic.syncthingandroid.service.Constants
+import com.nutomic.syncthingandroid.service.SyncthingService
+import com.nutomic.syncthingandroid.settings.LocalServiceUpdateTick
+import com.nutomic.syncthingandroid.settings.LocalSettingsNavigator
+import com.nutomic.syncthingandroid.settings.LocalSyncthingService
+import com.nutomic.syncthingandroid.settings.SettingsRoute
+import com.nutomic.syncthingandroid.settings.SettingsScaffold
+import com.nutomic.syncthingandroid.util.LocalActivityScope
+import com.nutomic.syncthingandroid.util.PermissionUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.zhanghai.compose.preference.LocalPreferenceFlow
+import me.zhanghai.compose.preference.Preference
+import me.zhanghai.compose.preference.PreferenceCategory
+import me.zhanghai.compose.preference.SwitchPreference
+import java.io.File
+
+private const val TAG = "SettingsBackupScreen"
+private const val REQUEST_WRITE_STORAGE = 144
+private const val DEFAULT_EXPORT_REL_PATH = "backups/syncthing/config.zip"
+
+fun EntryProviderScope<SettingsRoute>.settingsBackupEntry() {
+    entry<SettingsRoute.ImportExport> {
+        SettingsBackupScreen()
+    }
+}
+
+/** Which text-field dialog is open. */
+private enum class PathDialog { FOLDER, EXPORT_FILE }
+
+/** The export file, waiting for the restore confirmation. */
+private class PendingFileRestore(
+    val zip: File,
+    val needsPassword: Boolean,
+    val passwordSet: Boolean,
+)
+
+/** Reads what the rows show; [BackupScreenState.serviceRunning] is set by the caller. */
+private fun readState(context: Context, prefs: SharedPreferences, root: File): BackupScreenState =
+    BackupScreenState(
+        enabled = AutoBackupPrefs.isEnabled(prefs),
+        lastSuccess = prefs.getLong(AutoBackupPrefs.KEY_LAST_SUCCESS, 0L),
+        changeWaiting = AutoBackupScheduler.pendingChangeAt(context) > 0,
+        failure = AutoBackupPrefs.lastFailure(prefs),
+        relFolder = (prefs.getString(AutoBackupPrefs.KEY_REL_FOLDER, null) ?: "")
+            .ifBlank { AutoBackupPrefs.DEFAULT_REL_FOLDER },
+        passwordSet = !prefs.getString(Constants.PREF_BACKUP_PASSWORD, "").isNullOrEmpty(),
+        entries = RestoreSources.list(prefs, root),
+        exportRelPath = (prefs.getString(Constants.PREF_BACKUP_REL_PATH_TO_ZIP, null) ?: "")
+            .ifBlank { DEFAULT_EXPORT_REL_PATH },
+        exportSuccess = prefs.getLong(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 0L),
+        exportFailure = AutoBackupPrefs.lastManualFailure(prefs),
+        serviceRunning = false,
+    )
+
+/** "Backup and restore" (spec ui-design R28, R30, R32). */
+@Composable
+fun SettingsBackupScreen() {
+    val context = LocalContext.current
+    val res = context.resources
+    val activity = LocalActivity.current
+    val scope = LocalActivityScope.current
+    val navigator = LocalSettingsNavigator.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val service = LocalSyncthingService.current
+    val tick = LocalServiceUpdateTick.current
+    val settingsPrefs = LocalPreferenceFlow.current
+    val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
+    val root = remember { Environment.getExternalStorageDirectory() }
+    val serviceRunning = remember(service, tick) {
+        service != null && service.currentState == SyncthingService.State.ACTIVE
+    }
+
+    val snackbar = remember { SnackbarHostState() }
+    var reload by remember { mutableIntStateOf(0) }
+    var loaded by remember { mutableStateOf<BackupScreenState?>(null) }
+    var passwordFrom by rememberSaveable { mutableStateOf<OpenedFrom?>(null) }
+    var pathDialog by rememberSaveable { mutableStateOf<PathDialog?>(null) }
+    var pendingRestore by remember { mutableStateOf<PendingFileRestore?>(null) }
+    var wrongPassword by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(reload) {
+        loaded = withContext(Dispatchers.IO) { readState(context, prefs, root) }
+    }
+
+    // The job and the scheduler write the status while the screen is open.
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload++ }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    // Back from the permission screen, storage settings or the log: re-read and retry (backup R13).
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reload++
+                AutoBackupScheduler.backupAfterFix(
+                    context, Clock.SYSTEM, PermissionUtil.haveStoragePermission(context))
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun runFix(action: FixAction) {
+        when (action) {
+            FixAction.ALLOW_STORAGE ->
+                activity?.let { PermissionUtil.requestStoragePermission(it, REQUEST_WRITE_STORAGE) }
+            FixAction.CHANGE_FOLDER -> pathDialog = PathDialog.FOLDER
+            FixAction.OPEN_STORAGE_SETTINGS -> try {
+                context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+            } catch (e: ActivityNotFoundException) {
+                Log.w(TAG, "No storage settings screen", e)
+            }
+            FixAction.OPEN_LOG -> context.startActivity(Intent(context, LogActivity::class.java))
+            FixAction.SET_PASSWORD -> passwordFrom = OpenedFrom.FAILURE_ROW
+        }
+    }
+
+    fun showResult(result: ConfigResult, export: Boolean) {
+        scope.launch {
+            val action = ConfigResults.snackbarAction(result)
+            val shown = snackbar.showSnackbar(
+                message = ConfigResults.snackbar(res, result, export),
+                actionLabel = action?.let { res.getString(it.label) },
+                duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (shown == SnackbarResult.ActionPerformed && action != null) runFix(action)
+        }
+    }
+
+    fun export() {
+        val svc = service ?: return
+        exporting = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { svc.exportConfigResult() }
+            exporting = false
+            reload++
+            showResult(result, true)
+        }
+    }
+
+    /** Works out whether the confirmation needs a password field, then opens it (R31, R32). */
+    fun chooseExportFile() {
+        val zip = service?.backupZipFile ?: return
+        scope.launch {
+            val setPassword = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
+            val needs = withContext(Dispatchers.IO) {
+                val scratch = File(context.cacheDir, "restore-check-${System.nanoTime()}").apply { mkdirs() }
+                try {
+                    RestoreSources.needsPassword(zip, setPassword, scratch)
+                } finally {
+                    scratch.deleteRecursively()
+                }
+            }
+            wrongPassword = false
+            pendingRestore = PendingFileRestore(zip, needs, setPassword.isNotEmpty())
+        }
+    }
+
+    fun restoreFromFile(p: PendingFileRestore, entered: String) {
+        val svc = service ?: return
+        restoring = true
+        scope.launch {
+            val password = if (p.needsPassword) entered
+            else prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
+            val result = withContext(Dispatchers.IO) { svc.restoreConfigFrom(p.zip, password) }
+            restoring = false
+            if (result == ConfigResult.WrongPassword) {
+                wrongPassword = true
+                return@launch
+            }
+            pendingRestore = null
+            wrongPassword = false
+            if (result == ConfigResult.Done) {
+                // apply theme from restored config, as the import does
+                val raw: Any? = settingsPrefs.value[Constants.PREF_APP_THEME]
+                val theme = when (raw) {
+                    is Int -> raw
+                    is String -> raw.toIntOrNull()
+                    else -> null
+                } ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                AppCompatDelegate.setDefaultNightMode(theme)
+                svc.evaluateRunConditions()
+            }
+            reload++
+            showResult(result, false)
+        }
+    }
+
+    fun onRowClick(row: BackupRow, state: BackupScreenState) {
+        when (row.kind) {
+            RowKind.FAILURE ->
+                AutoBackupStatus.failureRow(state.lastSuccess, state.failure)?.let { runFix(it.action) }
+            RowKind.FOLDER -> pathDialog = PathDialog.FOLDER
+            RowKind.PASSWORD -> passwordFrom = OpenedFrom.PASSWORD_ROW
+            RowKind.RESTORE -> navigator.navigateTo(SettingsRoute.RestoreBackup)
+            RowKind.RESTORE_FROM_FILE -> chooseExportFile()
+            RowKind.EXPORT_FILE -> pathDialog = PathDialog.EXPORT_FILE
+            RowKind.EXPORT -> export()
+            RowKind.DESCRIPTION, RowKind.SWITCH -> Unit
+        }
+    }
+
+    val state = loaded?.copy(serviceRunning = serviceRunning)
+
+    Box {
+        SettingsScaffold(title = stringResource(R.string.fork_settings_backup_title)) {
+            if (state == null) return@SettingsScaffold
+            for (row in BackupScreenRows.build(res, state)) {
+                val section = when (row.kind) {
+                    RowKind.SWITCH -> R.string.fork_backup_section_automatic
+                    RowKind.PASSWORD -> R.string.fork_backup_section_password
+                    RowKind.RESTORE -> R.string.fork_backup_section_restore
+                    RowKind.EXPORT_FILE -> R.string.fork_backup_section_export
+                    else -> null
+                }
+                if (section != null) {
+                    item(key = "section-$section") {
+                        PreferenceCategory(title = { Text(stringResource(section)) })
+                    }
+                }
+                item(key = row.kind.name) {
+                    when (row.kind) {
+                        RowKind.DESCRIPTION -> Preference(title = { Text(row.summary) })
+                        RowKind.SWITCH -> SwitchPreference(
+                            value = state.enabled,
+                            onValueChange = { on ->
+                                if (!state.passwordSet) {
+                                    passwordFrom = OpenedFrom.SWITCH
+                                } else {
+                                    AutoBackupPrefs.setEnabled(prefs, on)
+                                    reload++
+                                }
+                            },
+                            title = { Text(stringResource(row.title)) },
+                            summary = { Text(row.summary) },
+                        )
+                        RowKind.FAILURE -> {
+                            val action = AutoBackupStatus.failureRow(state.lastSuccess, state.failure)?.action
+                            Preference(
+                                icon = {
+                                    Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+                                },
+                                title = {
+                                    Text(stringResource(row.title), color = MaterialTheme.colorScheme.error)
+                                },
+                                summary = {
+                                    Column {
+                                        Text(row.summary)
+                                        if (action != null) {
+                                            Text(stringResource(action.label), color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                },
+                                onClick = { onRowClick(row, state) },
+                            )
+                        }
+                        else -> Preference(
+                            enabled = row.enabled && when (row.kind) {
+                                RowKind.EXPORT -> service != null && !exporting
+                                else -> true
+                            },
+                            title = { Text(stringResource(row.title)) },
+                            summary = {
+                                Text(
+                                    row.summary,
+                                    color = if (row.error) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                )
+                            },
+                            onClick = { onRowClick(row, state) },
+                        )
+                    }
+                }
+            }
+        }
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        )
+    }
+
+    passwordFrom?.let { from ->
+        BackupPasswordDialog(
+            model = PasswordDialogModel.of(state?.passwordSet ?: false, from),
+            onSave = {
+                PasswordDialogActions.save(context, prefs, it, from, Clock.SYSTEM)
+                passwordFrom = null
+                reload++
+            },
+            onRemove = {
+                PasswordDialogActions.remove(prefs)
+                passwordFrom = null
+                reload++
+            },
+            onDismiss = { passwordFrom = null },
+        )
+    }
+
+    pathDialog?.let { dialog ->
+        val folder = dialog == PathDialog.FOLDER
+        PathEditDialog(
+            title = stringResource(
+                if (folder) R.string.fork_backup_folder_title else R.string.fork_backup_export_file_title),
+            label = stringResource(
+                if (folder) R.string.fork_backup_folder_label else R.string.fork_backup_export_file_label),
+            initial = (if (folder) state?.relFolder else state?.exportRelPath) ?: "",
+            onSave = { value ->
+                if (folder) {
+                    prefs.edit().putString(AutoBackupPrefs.KEY_REL_FOLDER, value).commit()
+                    if (AutoBackupPrefs.lastFailure(prefs)?.reason ==
+                        AutoBackupPrefs.FailureReason.FOLDER_NOT_WRITABLE
+                    ) {
+                        AutoBackupScheduler.backupAfterFix(
+                            context, Clock.SYSTEM, PermissionUtil.haveStoragePermission(context))
+                    }
+                } else {
+                    prefs.edit().putString(Constants.PREF_BACKUP_REL_PATH_TO_ZIP, value).commit()
+                }
+                pathDialog = null
+                reload++
+            },
+            onDismiss = { pathDialog = null },
+        )
+    }
+
+    pendingRestore?.let { p ->
+        RestoreConfirmDialog(
+            model = RestoreConfirmModel.of(res, p.zip.lastModified(), p.needsPassword, p.passwordSet),
+            wrongPassword = wrongPassword,
+            busy = restoring,
+            onRestore = { restoreFromFile(p, it) },
+            onDismiss = { pendingRestore = null; wrongPassword = false },
+        )
+    }
+}
+
+/** A text-field dialog for a path in internal storage. */
+@Composable
+private fun PathEditDialog(
+    title: String,
+    label: String,
+    initial: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(label) },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text.trim()) }) {
+                Text(stringResource(R.string.fork_action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.fork_action_cancel))
+            }
+        },
+    )
+}

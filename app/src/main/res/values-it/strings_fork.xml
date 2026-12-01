@@ -147,4 +147,16 @@
     <string name="fork_backup_restore_password_label">Password di questo backup</string>
     <string name="fork_backup_restore_password_helper">Diventa anche la tua password dei backup.</string>
     <string name="fork_action_restore">Ripristina</string>
+    <string name="fork_settings_backup_title">Backup e ripristino</string>
+    <string name="fork_backup_description">I backup contengono l\'ID del dispositivo, le cartelle, i dispositivi e le impostazioni dell\'app, mai i file sincronizzati.</string>
+    <string name="fork_backup_section_automatic">Backup automatico</string>
+    <string name="fork_backup_section_password">Password</string>
+    <string name="fork_backup_section_restore">Ripristino</string>
+    <string name="fork_backup_section_export">Esportazione manuale</string>
+    <string name="fork_backup_switch_title">Esegui il backup automaticamente</string>
+    <string name="fork_backup_folder_title">Cartella dei backup</string>
+    <string name="fork_backup_folder_summary">%1$s · ne conserva 5</string>
+    <string name="fork_backup_folder_label">Cartella nella memoria interna</string>
+    <string name="fork_backup_export_file_title">File di esportazione</string>
+    <string name="fork_backup_export_file_label">File nella memoria interna</string>
 </resources>

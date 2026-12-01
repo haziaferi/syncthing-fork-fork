@@ -147,4 +147,16 @@
     <string name="fork_backup_restore_password_label">This backup\'s password</string>
     <string name="fork_backup_restore_password_helper">It also becomes your backup password.</string>
     <string name="fork_action_restore">Restore</string>
+    <string name="fork_settings_backup_title">Backup and restore</string>
+    <string name="fork_backup_description">Backups hold your device ID, folders, devices and app settings, never your synced files.</string>
+    <string name="fork_backup_section_automatic">Automatic backup</string>
+    <string name="fork_backup_section_password">Password</string>
+    <string name="fork_backup_section_restore">Restore</string>
+    <string name="fork_backup_section_export">Manual export</string>
+    <string name="fork_backup_switch_title">Back up automatically</string>
+    <string name="fork_backup_folder_title">Backup folder</string>
+    <string name="fork_backup_folder_summary">%1$s · keeps 5</string>
+    <string name="fork_backup_folder_label">Folder in internal storage</string>
+    <string name="fork_backup_export_file_title">Export file</string>
+    <string name="fork_backup_export_file_label">File in internal storage</string>
 </resources>

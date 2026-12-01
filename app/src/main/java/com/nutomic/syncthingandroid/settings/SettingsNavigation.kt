@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.navigation3.ui.NavDisplay
+import com.nutomic.syncthingandroid.settings.backup.settingsBackupEntry
 import com.nutomic.syncthingandroid.settings.backup.settingsRestoreBackupEntry
 import kotlinx.serialization.Serializable
 
@@ -120,7 +121,7 @@ fun SettingsNavDisplay(
             settingsBehaviorEntry()
             settingsSyncthingOptionsEntry()
             settingsCustomCertificateEntry()
-            settingsImportExportEntry()
+            settingsBackupEntry()
             settingsRestoreBackupEntry()
             settingsTroubleshootingEntry()
             settingsExperimentalEntry()
