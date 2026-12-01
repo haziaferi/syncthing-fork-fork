@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,9 +50,10 @@ fun RestoreConfirmDialog(
                         isError = wrongPassword,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = dialogFieldColours(),
                         supportingText = {
                             if (wrongPassword) {
-                                Text(stringResource(R.string.fork_backup_restore_wrong_password))
+                                DialogErrorText(stringResource(R.string.fork_backup_restore_wrong_password))
                             } else if (model.showHelper) {
                                 Text(stringResource(R.string.fork_backup_restore_password_helper))
                             }
@@ -62,12 +62,11 @@ fun RestoreConfirmDialog(
                 }
             }
         },
+        textContentColor = dialogTextColour(),
         confirmButton = {
+            // The default button colour (primary) keeps 7:1 on the dialog; the error colour does not (R36).
             TextButton(enabled = !busy, onClick = { onRestore(password) }) {
-                Text(
-                    stringResource(R.string.fork_action_restore),
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Text(stringResource(R.string.fork_action_restore))
             }
         },
         dismissButton = {

@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -433,7 +434,8 @@ fun SettingsBackupScreen() {
         }
         SnackbarHost(
             hostState = snackbar,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            // Edge to edge: keep the snackbar above the navigation bar.
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
         )
     }
 
@@ -486,6 +488,7 @@ fun SettingsBackupScreen() {
             onDismissRequest = { replaceExportAt = null },
             title = { Text(stringResource(R.string.fork_backup_export_confirm_title)) },
             text = { Text(ExportConfirm.body(res, existing)) },
+            textContentColor = dialogTextColour(),
             confirmButton = {
                 TextButton(onClick = { confirmExport() }) {
                     Text(stringResource(R.string.fork_backup_export_confirm_action))
@@ -529,8 +532,10 @@ private fun PathEditDialog(
                 onValueChange = { text = it },
                 label = { Text(label) },
                 singleLine = true,
+                colors = dialogFieldColours(),
             )
         },
+        textContentColor = dialogTextColour(),
         confirmButton = {
             TextButton(onClick = { onSave(text.trim()) }) {
                 Text(stringResource(R.string.fork_action_save))
