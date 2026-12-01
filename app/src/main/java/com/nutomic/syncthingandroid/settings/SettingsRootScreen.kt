@@ -28,7 +28,6 @@ fun SettingsRootScreen() {
         derivedStateOf { stService != null && stService.currentState == SyncthingService.State.ACTIVE }
     }
 
-
     SettingsScaffold(
         title = stringResource(R.string.settings_title),
     ) {

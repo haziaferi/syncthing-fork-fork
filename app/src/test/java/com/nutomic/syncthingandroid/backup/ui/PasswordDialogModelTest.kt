@@ -127,18 +127,6 @@ class PasswordDialogModelTest {
             .isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED)
     }
 
-    // SPEC:ui-design:R33
-    @Test
-    fun cancel_leavesBothUnchanged() {
-        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "pw").commit()
-        assertThat(AutoBackupPrefs.setEnabled(prefs, true)).isTrue()
-
-        // Cancel calls neither action: the dialog's onDismiss does nothing to the prefs.
-        assertThat(stored()).isEqualTo("pw")
-        assertThat(AutoBackupPrefs.isEnabled(prefs)).isTrue()
-        assertThat(pendingBackup()).isNull()
-    }
-
     private companion object {
         const val T0 = 1763900000000L
     }

@@ -28,6 +28,31 @@ class SettingsRootEntriesTest {
 
     // SPEC:ui-design:R15
     @Test
+    fun entries_haveTheR15TitlesAndSummaries() {
+        assertThat(RootEntry.entries.map { it.title }).containsExactly(
+            R.string.run_conditions_title,
+            R.string.fork_settings_backup_title,
+            R.string.category_user_interface,
+            R.string.category_behaviour,
+            R.string.category_syncthing_options,
+            R.string.category_debug,
+            R.string.category_experimental,
+            R.string.category_about,
+        ).inOrder()
+        assertThat(RootEntry.entries.map { it.summary }).containsExactly(
+            R.string.fork_settings_run_conditions_summary,
+            R.string.fork_settings_backup_summary,
+            R.string.fork_settings_ui_summary,
+            R.string.fork_settings_behaviour_summary,
+            R.string.fork_settings_syncthing_options_summary,
+            R.string.fork_settings_troubleshooting_summary,
+            R.string.fork_settings_experimental_summary,
+            R.string.fork_settings_about_summary,
+        ).inOrder()
+    }
+
+    // SPEC:ui-design:R15
+    @Test
     fun everyEntry_hasASummary() {
         for (entry in RootEntry.entries) {
             for (running in listOf(true, false)) {
