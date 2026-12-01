@@ -129,4 +129,17 @@
     <string name="fork_backup_restore_from_file_title">Ripristina dal file di esportazione</string>
     <string name="fork_backup_restore_newest">Più recente</string>
     <string name="fork_backup_restore_empty">Nessun backup in %1$s. Copia lì i file di backup, oppure ripristina da un file di esportazione.</string>
+    <string name="fork_backup_password_title">Password dei backup</string>
+    <string name="fork_backup_password_set">Impostata · protegge la chiave del dispositivo in ogni backup</string>
+    <string name="fork_backup_password_not_set">Non impostata · necessaria per il backup automatico</string>
+    <string name="fork_backup_password_set_title">Imposta una password dei backup</string>
+    <string name="fork_backup_password_needed">Il backup automatico richiede una password.</string>
+    <string name="fork_backup_password_explanation">Cifra la chiave del dispositivo in ogni esportazione e backup. Serve per il ripristino. I backup più vecchi mantengono la password con cui sono stati creati.</string>
+    <string name="fork_backup_password_remove">Rimuovi la password</string>
+    <string name="fork_backup_password_remove_warning">Senza password il backup automatico si disattiva.</string>
+    <string name="fork_backup_password_field">Password</string>
+    <string name="fork_backup_password_show">Mostra la password</string>
+    <string name="fork_backup_password_hide">Nascondi la password</string>
+    <string name="fork_action_cancel">Annulla</string>
+    <string name="fork_action_save">Salva</string>
 </resources>

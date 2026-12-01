@@ -129,4 +129,17 @@
     <string name="fork_backup_restore_from_file_title">Restore from export file</string>
     <string name="fork_backup_restore_newest">Newest</string>
     <string name="fork_backup_restore_empty">No backups in %1$s. Copy your backup files there, or restore from an export file.</string>
+    <string name="fork_backup_password_title">Backup password</string>
+    <string name="fork_backup_password_set">Set · protects the device key in every backup</string>
+    <string name="fork_backup_password_not_set">Not set · needed for automatic backup</string>
+    <string name="fork_backup_password_set_title">Set a backup password</string>
+    <string name="fork_backup_password_needed">Automatic backup needs a password.</string>
+    <string name="fork_backup_password_explanation">Encrypts the device key in every export and backup. You need it to restore. Older backups keep the password they were made with.</string>
+    <string name="fork_backup_password_remove">Remove password</string>
+    <string name="fork_backup_password_remove_warning">Automatic backup turns off without a password.</string>
+    <string name="fork_backup_password_field">Password</string>
+    <string name="fork_backup_password_show">Show password</string>
+    <string name="fork_backup_password_hide">Hide password</string>
+    <string name="fork_action_cancel">Cancel</string>
+    <string name="fork_action_save">Save</string>
 </resources>
