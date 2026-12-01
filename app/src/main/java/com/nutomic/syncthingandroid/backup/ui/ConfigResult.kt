@@ -46,6 +46,19 @@ object ConfigResults {
         ConfigArchive.Check.NOT_ENCRYPTED_BUT_PASSWORD_SET -> ConfigResult.Failed(FailureReason.CHECK_FAILED)
     }
 
+    /**
+     * [fromCheck] for a restore opened with [openPassword]; [encrypted] is null when unknown.
+     * A file that does not open with no password and is not known to be encrypted is broken,
+     * not locked: it fails its check rather than asking for a password again.
+     */
+    @JvmStatic
+    fun fromRestoreCheck(check: ConfigArchive.Check, openPassword: String, encrypted: Boolean?): ConfigResult =
+        if (check == ConfigArchive.Check.CANNOT_OPEN && openPassword.isEmpty() && encrypted != true) {
+            ConfigResult.Failed(FailureReason.CHECK_FAILED)
+        } else {
+            fromCheck(check)
+        }
+
     @StringRes
     private fun reasonText(reason: FailureReason?): Int? = when (reason) {
         FailureReason.NO_STORAGE_ACCESS -> R.string.fork_backup_reason_no_storage

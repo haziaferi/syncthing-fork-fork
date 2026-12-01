@@ -337,7 +337,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | restore from export file | restores the manual export through the same confirmation and password rules as a backup |
 | failure tap | opens the fix: no storage access opens the permission screen, an unwritable folder opens the folder editor, a removed password opens the password dialog; any other reason opens the log |
 | restore | available whenever Syncthing runs, whether the feature is on or off; lists the backups in the backup folder newest first and imports the chosen one through the all-or-nothing import |
-| restore password | when no password is set or the set one does not open the backup, a dialog asks for that backup's password; if the restore works and no password was set before, the entered one becomes the backup password |
+| restore password | when no password is set or the set one does not open the backup, a dialog asks for that backup's password; if the restore works and no password was set before, the entered one becomes the backup password. An unencrypted export file restores without a password; an unencrypted automatic backup is refused. |
 | restored on or off | the backup's own `auto_backup_enabled` is restored like any other setting (R16) |
 | notification | shown only while the feature is on and no backup has succeeded for 7 days with a change waiting; gives the reason, opens the backup settings on tap, and goes away after the next good backup |
 

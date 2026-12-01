@@ -26,16 +26,25 @@ object RestoreSources {
             .mapIndexed { i, file -> RestoreEntry(file, BackupFolder.stampMillis(file), i == 0) }
 
     /**
-     * True when the confirmation needs a password field: the set password, or no password when
-     * none is set, does not open this backup (spec R31). An export made without a password
-     * opens without one, whether or not a password is set ([openPassword]). Reads the file:
-     * call it off the main thread.
+     * True when the confirmation needs a password field: none is set for an automatic backup,
+     * or the set password (no password for the [exportFile] when none is set) does not open
+     * it (spec R31). An export made without a password opens without one, whether or not a
+     * password is set ([openPassword]). Reads the file: call it off the main thread.
      */
     @JvmStatic
-    fun needsPassword(zip: File, setPassword: String, scratch: File): Boolean =
-        ConfigArchive.check(
+    fun needsPassword(zip: File, setPassword: String, scratch: File, exportFile: Boolean): Boolean =
+        // An automatic backup is always encrypted: with no password set the field always shows.
+        (!exportFile && setPassword.isEmpty()) || ConfigArchive.check(
             zip, setPassword, AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch,
         ) == ConfigArchive.Check.CANNOT_OPEN
+
+    /** Whether [zip] is encrypted; null when it cannot be read. Reads the file. */
+    @JvmStatic
+    fun isEncrypted(zip: File): Boolean? = try {
+        ZipFile(zip).use { it.isEncrypted }
+    } catch (e: ZipException) {
+        null
+    }
 
     /**
      * The password that opens [zip] for a restore with [password] entered or set: none for an
@@ -43,15 +52,19 @@ object RestoreSources {
      * apply to (spec auto-config-backup R17). Reads the file: call it off the main thread.
      */
     @JvmStatic
-    fun openPassword(zip: File, password: String): String {
-        if (password.isEmpty()) return password
-        return try {
-            if (ZipFile(zip).use { it.isEncrypted }) password else ""
-        } catch (e: ZipException) {
-            // Unreadable: the restore's own check reports it.
-            password
-        }
+    fun openPassword(zip: File, password: String, exportFile: Boolean): String {
+        if (!exportFile || password.isEmpty()) return password
+        // Unreadable: the restore's own check reports it.
+        return if (isEncrypted(zip) == false) "" else password
     }
+
+    /**
+     * True for an unencrypted automatic backup: the app writes them encrypted only (backup R05),
+     * so the restore refuses one (backup R17). The export file may be unencrypted.
+     */
+    @JvmStatic
+    fun refusesUnencrypted(zip: File, exportFile: Boolean): Boolean =
+        !exportFile && isEncrypted(zip) == false
 
     @JvmStatic
     @JvmOverloads

@@ -210,7 +210,7 @@ public class AutoBackupSchedulerTest {
         assertThat(pendingBackup(jobs)).isNull();
     }
 
-    // SPEC:auto-config-backup:R13 (returning from a fix acts only on a current failure)
+    // SPEC:auto-config-backup:R13 ("returning from a fix" row: only while the failure is current)
     @Test
     public void backupAfterFix_failureOlderThanSuccess_doesNothing() {
         AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);

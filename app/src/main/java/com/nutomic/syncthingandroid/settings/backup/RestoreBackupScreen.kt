@@ -133,7 +133,7 @@ fun RestoreBackupScreen() {
             val (needs, time) = withContext(Dispatchers.IO) {
                 val scratch = File(context.cacheDir, "restore-check-${System.nanoTime()}").apply { mkdirs() }
                 try {
-                    RestoreSources.needsPassword(zip, setPassword, scratch) to (timeMillis ?: zip.lastModified())
+                    RestoreSources.needsPassword(zip, setPassword, scratch, fromExportFile) to (timeMillis ?: zip.lastModified())
                 } finally {
                     scratch.deleteRecursively()
                 }

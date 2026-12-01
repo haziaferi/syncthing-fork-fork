@@ -81,6 +81,20 @@ class ConfigResultTest {
 
     // SPEC:ui-design:R32
     @Test
+    fun fromRestoreCheck_unopenableWithoutPasswordIsCheckFailed() {
+        val cannotOpen = ConfigArchive.Check.CANNOT_OPEN
+        val checkFailed = ConfigResult.Failed(FailureReason.CHECK_FAILED)
+        // A corrupt unencrypted (or unreadable) file opened with no password: no password field.
+        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, "", false)).isEqualTo(checkFailed)
+        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, "", null)).isEqualTo(checkFailed)
+        // An encrypted file still asks for its password.
+        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, "", true)).isEqualTo(ConfigResult.WrongPassword)
+        assertThat(ConfigResults.fromRestoreCheck(cannotOpen, "pw", true)).isEqualTo(ConfigResult.WrongPassword)
+        assertThat(ConfigResults.fromRestoreCheck(ConfigArchive.Check.OK, "", false)).isEqualTo(ConfigResult.Done)
+    }
+
+    // SPEC:ui-design:R32
+    @Test
     fun exportRowSummary_successFailureAndNever() {
         val ok = at(18, 20, 31)
         assertThat(exportRow(ok, null)).isEqualTo("Last exported 18 Nov 2026, 20:31")

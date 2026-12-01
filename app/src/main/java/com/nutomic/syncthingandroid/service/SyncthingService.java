@@ -974,10 +974,16 @@ public class SyncthingService extends Service {
      * (spec auto-config-backup R17).
      */
     public ConfigResult restoreConfigFrom(File zip, String password) {
+        boolean exportFile = zip.equals(getBackupZipFile());
         // One manual export or restore at a time, and no automatic backup beside it (spec R14).
         ConfigResult result = AutoBackupGate.runManualOperation(() -> {
-            // An unencrypted export opens with no password, even when one is set.
-            String openPassword = RestoreSources.openPassword(zip, password);
+            // The app writes automatic backups encrypted only; an unencrypted one is refused.
+            if (RestoreSources.refusesUnencrypted(zip, exportFile)) {
+                Log.e(TAG, "importConfig: an automatic backup that is not encrypted is refused");
+                return new ConfigResult.Failed(FailureReason.CHECK_FAILED);
+            }
+            // An unencrypted export file opens with no password, even when one is set.
+            String openPassword = RestoreSources.openPassword(zip, password, exportFile);
             // Decided before the import, so it lands in the same commit as the restored settings.
             String keepPassword = RestorePassword.keep(
                     openPassword, mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, ""));
@@ -987,7 +993,7 @@ public class SyncthingService extends Service {
             Log.w(TAG, "importConfig: another export or restore is running; nothing changed");
             return new ConfigResult.Failed(null);
         }
-        if (zip.equals(getBackupZipFile())) {
+        if (exportFile) {
             ConfigResults.recordRestoreFromFile(mPreferences, System.currentTimeMillis(), result);
         }
         return result;
@@ -1007,7 +1013,9 @@ public class SyncthingService extends Service {
         ConfigArchive.Check check = ConfigArchive.check(zipFilePath, zipEncryptionPassword, requiredEntries, this.getCacheDir());
         if (check != ConfigArchive.Check.OK) {
             Log.e(TAG, "importConfig: Precheck failed: " + check);
-            return ConfigResults.fromCheck(check);
+            Boolean encrypted = check == ConfigArchive.Check.CANNOT_OPEN
+                    ? RestoreSources.isEncrypted(zipFilePath) : null;
+            return ConfigResults.fromRestoreCheck(check, zipEncryptionPassword, encrypted);
         }
 
         // Extract and check the whole archive while Syncthing keeps running; nothing live changes.

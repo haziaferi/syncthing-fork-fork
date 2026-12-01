@@ -77,6 +77,7 @@ import com.nutomic.syncthingandroid.settings.SettingsRoute
 import com.nutomic.syncthingandroid.settings.SettingsScaffold
 import com.nutomic.syncthingandroid.util.LocalActivityScope
 import com.nutomic.syncthingandroid.util.PermissionUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -229,12 +230,14 @@ fun SettingsBackupScreen() {
         }
     }
 
-    fun export() {
-        val svc = service ?: return
-        exporting = true
+    /** Runs the export; the caller has set [exporting], so a second tap starts nothing. */
+    fun runExport(svc: SyncthingService) {
         scope.launch {
-            val result = withContext(Dispatchers.IO) { svc.exportConfigResult() }
-            exporting = false
+            val result = try {
+                withContext(Dispatchers.IO) { svc.exportConfigResult() }
+            } finally {
+                exporting = false
+            }
             reload++
             showResult(result, true)
         }
@@ -244,13 +247,33 @@ fun SettingsBackupScreen() {
     fun requestExport() {
         val svc = service ?: return
         if (exporting) return
+        exporting = true
         uiScope.launch {
-            val existing = withContext(Dispatchers.IO) {
-                val zip = svc.backupZipFile
-                if (ExportConfirm.needed(zip)) zip.lastModified() else null
+            val existing = try {
+                withContext(Dispatchers.IO) {
+                    val zip = svc.backupZipFile
+                    if (ExportConfirm.needed(zip)) zip.lastModified() else null
+                }
+            } catch (e: CancellationException) {
+                exporting = false
+                throw e
             }
-            if (existing != null) replaceExportAt = existing else export()
+            if (existing != null) {
+                exporting = false
+                replaceExportAt = existing
+            } else {
+                runExport(svc)
+            }
         }
+    }
+
+    /** "Replace" in the confirmation. */
+    fun confirmExport() {
+        replaceExportAt = null
+        val svc = service ?: return
+        if (exporting) return
+        exporting = true
+        runExport(svc)
     }
 
     /** Works out whether the confirmation needs a password field, then opens it (R31, R32). */
@@ -269,7 +292,7 @@ fun SettingsBackupScreen() {
             val (needs, changed) = withContext(Dispatchers.IO) {
                 val scratch = File(context.cacheDir, "restore-check-${System.nanoTime()}").apply { mkdirs() }
                 try {
-                    RestoreSources.needsPassword(zip, setPassword, scratch) to zip.lastModified()
+                    RestoreSources.needsPassword(zip, setPassword, scratch, true) to zip.lastModified()
                 } finally {
                     scratch.deleteRecursively()
                 }
@@ -459,10 +482,7 @@ fun SettingsBackupScreen() {
             title = { Text(stringResource(R.string.fork_backup_export_confirm_title)) },
             text = { Text(ExportConfirm.body(res, existing)) },
             confirmButton = {
-                TextButton(onClick = {
-                    replaceExportAt = null
-                    export()
-                }) {
+                TextButton(onClick = { confirmExport() }) {
                     Text(stringResource(R.string.fork_backup_export_confirm_action))
                 }
             },

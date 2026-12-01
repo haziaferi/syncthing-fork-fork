@@ -46,3 +46,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-01 · R16 · changed · manual_export_last_success and manual_export_last_failure status keys · owner
 - 2026-12-01 · R17 · changed · status follows ui-design R29; restore from export file row · owner
 - 2026-12-01 · R22 · changed · manual_export_last_* status keys join the runtime keys · owner
+- 2026-12-01 · R17 · changed · unencrypted export file restores without a password · runner
