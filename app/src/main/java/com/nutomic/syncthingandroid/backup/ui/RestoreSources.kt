@@ -7,6 +7,8 @@ import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.AutoBackupWriter
 import com.nutomic.syncthingandroid.backup.BackupFolder
 import com.nutomic.syncthingandroid.util.ConfigArchive
+import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.exception.ZipException
 import java.io.File
 import java.util.Locale
 import java.util.TimeZone
@@ -26,13 +28,30 @@ object RestoreSources {
     /**
      * True when the confirmation needs a password field: the set password, or no password when
      * none is set, does not open this backup (spec R31). An export made without a password
-     * opens without one. Reads the file: call it off the main thread.
+     * opens without one, whether or not a password is set ([openPassword]). Reads the file:
+     * call it off the main thread.
      */
     @JvmStatic
     fun needsPassword(zip: File, setPassword: String, scratch: File): Boolean =
         ConfigArchive.check(
             zip, setPassword, AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch,
         ) == ConfigArchive.Check.CANNOT_OPEN
+
+    /**
+     * The password that opens [zip] for a restore with [password] entered or set: none for an
+     * unencrypted file (a manual export made with no password), which the set password does not
+     * apply to (spec auto-config-backup R17). Reads the file: call it off the main thread.
+     */
+    @JvmStatic
+    fun openPassword(zip: File, password: String): String {
+        if (password.isEmpty()) return password
+        return try {
+            if (ZipFile(zip).use { it.isEncrypted }) password else ""
+        } catch (e: ZipException) {
+            // Unreadable: the restore's own check reports it.
+            password
+        }
+    }
 
     @JvmStatic
     @JvmOverloads

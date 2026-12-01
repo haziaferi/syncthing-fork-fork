@@ -147,6 +147,26 @@ class RestoreSourcesTest {
         assertThat(RestoreSources.needsPassword(zip, "", tmp.newFolder("scratch"))).isTrue()
     }
 
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun unencryptedFileWithPasswordSet_restoresWithoutOne() {
+        val zip = backup(at(20, 10, 0), "")
+        val scratch = tmp.newFolder("scratch")
+        assertThat(RestoreSources.needsPassword(zip, "pw", scratch)).isFalse()
+        val open = RestoreSources.openPassword(zip, "pw")
+        assertThat(open).isEmpty()
+        assertThat(ConfigArchive.check(zip, open, AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch))
+            .isEqualTo(ConfigArchive.Check.OK)
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun encryptedFile_opensWithTheGivenPassword() {
+        val zip = backup(at(20, 10, 0), "pw")
+        assertThat(RestoreSources.openPassword(zip, "pw")).isEqualTo("pw")
+        assertThat(RestoreSources.openPassword(zip, "")).isEmpty()
+    }
+
     // SPEC:ui-design:R31
     @Test
     fun needsPassword_falseWhenNoneSetAndFileUnencrypted() {

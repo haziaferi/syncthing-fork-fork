@@ -18,6 +18,7 @@ import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.ManualOp;
 import com.nutomic.syncthingandroid.backup.ui.ConfigResult;
 import com.nutomic.syncthingandroid.backup.ui.ConfigResults;
 import com.nutomic.syncthingandroid.backup.ui.RestorePassword;
+import com.nutomic.syncthingandroid.backup.ui.RestoreSources;
 import com.nutomic.syncthingandroid.R;
 import com.nutomic.syncthingandroid.SyncthingApp;
 import com.nutomic.syncthingandroid.http.PollWebGuiAvailableTask;
@@ -975,10 +976,12 @@ public class SyncthingService extends Service {
     public ConfigResult restoreConfigFrom(File zip, String password) {
         // One manual export or restore at a time, and no automatic backup beside it (spec R14).
         ConfigResult result = AutoBackupGate.runManualOperation(() -> {
+            // An unencrypted export opens with no password, even when one is set.
+            String openPassword = RestoreSources.openPassword(zip, password);
             // Decided before the import, so it lands in the same commit as the restored settings.
             String keepPassword = RestorePassword.keep(
-                    password, mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, ""));
-            return importConfigGated(zip, password, keepPassword);
+                    openPassword, mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, ""));
+            return importConfigGated(zip, openPassword, keepPassword);
         }, null);
         if (result == null) {
             Log.w(TAG, "importConfig: another export or restore is running; nothing changed");
