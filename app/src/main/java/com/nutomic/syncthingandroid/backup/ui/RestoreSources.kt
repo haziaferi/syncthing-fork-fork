@@ -24,12 +24,13 @@ object RestoreSources {
             .mapIndexed { i, file -> RestoreEntry(file, BackupFolder.stampMillis(file), i == 0) }
 
     /**
-     * True when the confirmation needs a password field: none is set, or the set one does not
-     * open this backup (spec R31).
+     * True when the confirmation needs a password field: the set password, or no password when
+     * none is set, does not open this backup (spec R31). An export made without a password
+     * opens without one. Reads the file: call it off the main thread.
      */
     @JvmStatic
     fun needsPassword(zip: File, setPassword: String, scratch: File): Boolean =
-        setPassword.isEmpty() || ConfigArchive.check(
+        ConfigArchive.check(
             zip, setPassword, AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch,
         ) == ConfigArchive.Check.CANNOT_OPEN
 

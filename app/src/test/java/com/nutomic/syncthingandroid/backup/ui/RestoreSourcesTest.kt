@@ -149,6 +149,13 @@ class RestoreSourcesTest {
 
     // SPEC:ui-design:R31
     @Test
+    fun needsPassword_falseWhenNoneSetAndFileUnencrypted() {
+        val zip = backup(at(20, 10, 0), "")
+        assertThat(RestoreSources.needsPassword(zip, "", tmp.newFolder("scratch"))).isFalse()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
     fun needsPassword_whenSetOneDoesNotOpen() {
         val zip = backup(at(20, 10, 0), "old")
         assertThat(RestoreSources.needsPassword(zip, "new", tmp.newFolder("scratch"))).isTrue()

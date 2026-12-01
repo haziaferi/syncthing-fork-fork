@@ -51,10 +51,19 @@ object AutoBackupStatus {
         }
     }
 
-    /** Null unless the failure is newer than [lastSuccess]. */
+    /**
+     * True when the failure is newer than [lastSuccess], or, for RETENTION_FAILED, as new (the
+     * writer records that run's success and the retention failure at one time).
+     */
+    @JvmStatic
+    fun isCurrent(lastSuccess: Long, failure: Failure): Boolean =
+        if (failure.reason == FailureReason.RETENTION_FAILED) failure.timeMillis >= lastSuccess
+        else failure.timeMillis > lastSuccess
+
+    /** Null unless the failure is current ([isCurrent]). */
     @JvmStatic
     fun failureRow(lastSuccess: Long, failure: Failure?): FailureRow? {
-        if (failure == null || failure.timeMillis <= lastSuccess) return null
+        if (failure == null || !isCurrent(lastSuccess, failure)) return null
         val title = when (failure.reason) {
             FailureReason.NO_STORAGE_ACCESS -> R.string.fork_backup_failure_no_storage
             FailureReason.FOLDER_NOT_WRITABLE -> R.string.fork_backup_failure_folder

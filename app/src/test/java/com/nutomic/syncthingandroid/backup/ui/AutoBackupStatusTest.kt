@@ -115,6 +115,17 @@ class AutoBackupStatusTest {
 
     // SPEC:ui-design:R30
     @Test
+    fun failureRow_retentionFailedWithSameTimeAsSuccess_isShown() {
+        // The writer records the success and the retention failure with the same time.
+        val t = at(21, 10, 2)
+        val f = failure(t, FailureReason.RETENTION_FAILED)
+        val shown = AutoBackupStatus.failureRow(t, f)!!
+        assertThat(res.getString(shown.title)).isEqualTo("Old backups couldn't be removed")
+        assertThat(AutoBackupStatus.failureRow(at(21, 10, 3), f)).isNull()
+    }
+
+    // SPEC:ui-design:R30
+    @Test
     fun failureRow_hiddenWhenOlderThanLastSuccess() {
         val f = failure(at(21, 10, 2), FailureReason.OUT_OF_SPACE)
         assertThat(AutoBackupStatus.failureRow(at(22, 8, 0), f)).isNull()

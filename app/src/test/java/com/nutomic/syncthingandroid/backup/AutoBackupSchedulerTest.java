@@ -209,4 +209,14 @@ public class AutoBackupSchedulerTest {
         assertThat(AutoBackupScheduler.backupAfterFix(context, clock, false)).isFalse();
         assertThat(pendingBackup(jobs)).isNull();
     }
+
+    // SPEC:auto-config-backup:R13 (returning from a fix acts only on a current failure)
+    @Test
+    public void backupAfterFix_failureOlderThanSuccess_doesNothing() {
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+        AutoBackupPrefs.recordSuccess(prefs, T0 + 1000L, "hash");
+
+        assertThat(AutoBackupScheduler.backupAfterFix(context, clock, true)).isFalse();
+        assertThat(pendingBackup(jobs)).isNull();
+    }
 }
