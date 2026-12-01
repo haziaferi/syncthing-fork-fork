@@ -108,6 +108,7 @@
     <string name="fork_backup_export_never">Not exported yet</string>
     <string name="fork_backup_exported">Configuration exported</string>
     <string name="fork_backup_restored_from_file">Configuration restored</string>
+    <string name="fork_backup_restored">Backup restored</string>
     <string name="fork_backup_export_failed_reason">Export failed: %1$s</string>
     <string name="fork_backup_export_failed">Export failed</string>
     <string name="fork_backup_restore_failed_reason">Restore failed: %1$s</string>
