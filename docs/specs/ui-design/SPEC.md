@@ -769,7 +769,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Evidence:** Today a success closes all of Settings and a failure opens the log after a toast with a menu path (`SettingsImportExportScreen.kt:237`, `:313`, `:239-245`; `SettingsActivity.kt:72-74`), confirmed 2026-11-25.
 
-**Acceptance:** After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success.
+**Acceptance:** After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
 
 **Not:** A timed snackbar as the only trace of a failure: it is gone before a TV user can reach it.
 
@@ -920,7 +920,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 - R29 · Automatic backup status: A unit test of the summary builder returns each row's text for its state.
 - R30 · Backup failure row: With each failure recorded, the row shows its title and action, and selecting it opens the listed target; selecting the switch row still toggles the switch.
 - R31 · Restore list and dialogs: On the device run, restoring the second-newest backup onto a cleared debug install shows the confirmation with the password field and ends with "Backup restored".
-- R32 · Manual export and import feedback: After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success.
+- R32 · Manual export and import feedback: After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
 - R33 · Backup password dialog: The field masks its input until the toggle is selected; removing the password turns automatic backup off (backup R19).
 - R34 · Backup on Status and in the notification: With a failure recorded, Status shows the card; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
 - R36 · Floors and targets: Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme.

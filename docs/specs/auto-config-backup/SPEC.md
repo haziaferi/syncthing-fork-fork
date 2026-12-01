@@ -345,7 +345,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 **Not:** A system folder picker: writing through document URIs would rework the writer, retention and the restore list (R09 to R12). A "Back up now" control: backups follow changes (R13), and the manual export covers an on-demand copy. Asking to delete backups when turning off: it risks deleting the only copy. Relative times such as "2 hours ago": they do not match the dated names in the restore list.
 
-**Since:** 2026-12-01 · owner · backup screen controls
+**Since:** 2026-12-01 · owner · backup screen controls; runner · unencrypted export file restores without a password
 
 ## 6. Edge cases
 
