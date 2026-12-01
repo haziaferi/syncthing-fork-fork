@@ -232,6 +232,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | `ConfigSaved` event from Syncthing (`EventProcessor.java:113`) | yes |
 | `ConfigXml.saveChanges()` while Syncthing is stopped | yes |
 | a shared-preferences change | yes, except the runtime keys of R22 |
+| returning from a fix (storage access granted, backup folder changed, password set), feature on | yes, the job is scheduled with no delay |
 | a failure, from the table below | no |
 
 | Failure | Recorded reason |
@@ -242,11 +243,11 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | R10's check fails | backup failed its check |
 | old backups cannot be deleted (R10 step 4) | old backups could not be removed |
 
-**Acceptance:** Unit tests: three changes within 10 minutes schedule one job; a change every 5 minutes still runs the job within 60 minutes of the first; a run with an unchanged hash writes nothing; each failure row records its reason and leaves the existing backups as they were.
+**Acceptance:** Unit tests: three changes within 10 minutes schedule one job; a change every 5 minutes still runs the job within 60 minutes of the first; a run with an unchanged hash writes nothing; each failure row records its reason and leaves the existing backups as they were; with a "no storage access" failure recorded and access granted, returning to the screen schedules the job with no delay.
 
 **Not:** A daily, weekly or monthly interval, as researchxxl/syncthing-android#240 and #413 asked: it leaves up to a full period of changes unprotected and writes identical copies. Backing up inside `ConfigXml.saveChanges()` itself: it runs on the caller's thread, often the UI.
 
-**Since:** 2026-11-24 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · backup screen controls
 
 ### D-R22 · Runtime preference keys
 
@@ -267,13 +268,13 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | `btnStateForceStartStop` | `PREF_BTNSTATE_FORCE_START_STOP` | `QuickSettingsTileForce.java:76`, `AppConfigReceiver.java:95` |
 | `previously_selected_syncthing_folder` | `ShareActivity.PREF_PREVIOUSLY_SELECTED_SYNCTHING_FOLDER` | `ShareActivity.java:249`, the share screen's last folder |
 | `saved_sub_directory_` + folder ID | `ShareActivity.PREF_FOLDER_SAVED_SUBDIRECTORY` | `ShareActivity.java:266`, the share screen's last subfolder |
-| the status keys of R16 | `auto_backup_last_*` | the backup job |
+| the status keys of R16 | `auto_backup_last_*`, `manual_export_last_*` | the backup job and the manual export |
 
 **Evidence:** Found by searching `app/src/main/java` for `.edit()` outside the settings screens, 2026-11-23. A key added later that the app writes while running must join this table.
 
 **Acceptance:** A unit test writes each key in the table and finds no job scheduled and the content hash unchanged; writing a user setting such as `PREF_RUN_ON_WIFI` schedules the job.
 
-**Since:** 2026-11-24 · builder · own words
+**Since:** 2026-12-01 · owner · backup screen controls
 
 ### D-R14 · No backup during import or export
 
@@ -287,7 +288,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 ### D-R15 · Off by default
 
-**Rule:** The feature is off on a new install and stays off after an update. The user turns it on in the Import & Export screen, which first asks for a backup password if none is set (R05).
+**Rule:** The feature is off on a new install and stays off after an update. The user turns it on in Backup and restore, which first asks for a backup password if none is set (R05).
 
 **Why:** It needs a password nobody has set yet, and it writes files to shared storage that the user did not ask for.
 
@@ -295,7 +296,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 **Not:** On by default: it would protect users who never open the settings, but it would write unencrypted or unasked-for files.
 
-**Since:** 2026-11-23 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · backup screen controls
 
 ## 5. Status and restore
 
@@ -312,10 +313,12 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | `auto_backup_last_success` | time of the last good backup | status |
 | `auto_backup_last_failure` | time and reason of the last failure | status |
 | `auto_backup_last_hash` | content hash of the newest backup | status |
+| `manual_export_last_success` | time of the last good manual export | status |
+| `manual_export_last_failure` | time and reason of the last failed manual export or restore from the export file | status |
 
 **Acceptance:** A unit test imports an archive whose settings hold the status keys, and the device's own status values are unchanged.
 
-**Since:** 2026-11-23 · builder · own words
+**Since:** 2026-12-01 · owner · backup screen controls
 
 ### D-R17 · Settings and restore controls
 
@@ -330,7 +333,8 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | switch | turns the feature on or off (R15); with no backup password set, a tap opens the password dialog, and the switch turns on only once a password is saved there |
 | turning off | stops new backups only; existing backups stay in the folder and in the restore list, with no prompt |
 | backup folder | a typed path relative to shared storage, like the manual export's path (R09) |
-| status | the switch's summary: the time of the last good backup as date and time in the phone's date format, or the last failure and its reason, or that no backup exists yet |
+| status | the switch's summary follows the ui-design spec, rule "Automatic backup status" ("Up to date" or "Change waiting" with the last backup's date and time) |
+| restore from export file | restores the manual export through the same confirmation and password rules as a backup |
 | failure tap | opens the fix: no storage access opens the permission screen, an unwritable folder opens the folder editor, a removed password opens the password dialog; any other reason opens the log |
 | restore | available whenever Syncthing runs, whether the feature is on or off; lists the backups in the backup folder newest first and imports the chosen one through the all-or-nothing import |
 | restore password | when no password is set or the set one does not open the backup, a dialog asks for that backup's password; if the restore works and no password was set before, the entered one becomes the backup password |
@@ -341,7 +345,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 **Not:** A system folder picker: writing through document URIs would rework the writer, retention and the restore list (R09 to R12). A "Back up now" control: backups follow changes (R13), and the manual export covers an on-demand copy. Asking to delete backups when turning off: it risks deleting the only copy. Relative times such as "2 hours ago": they do not match the dated names in the restore list.
 
-**Since:** 2026-11-24 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · backup screen controls
 
 ## 6. Edge cases
 
@@ -381,7 +385,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 - R10 · Writing and checking a backup: Unit tests make step 2 fail (a truncated archive, a malformed `config.xml`). Each time, no new `.zip` appears and the existing backups are unchanged.
 - R11 · Retention: A unit test with 6 backups, a day-old `.tmp` file and a manual `config.zip` in the folder writes a new backup. 5 backups remain, the oldest two and the `.tmp` file are gone, and `config.zip` is untouched. A failed backup deletes nothing.
 - R12 · File names: Unit tests: the name for a fixed clock; a second backup in the same second gets `-2` and orders after the first; with the clock set back an hour, the new backup still orders newest and survives retention.
-- R13 · Trigger: Unit tests: three changes within 10 minutes schedule one job; a change every 5 minutes still runs the job within 60 minutes of the first; a run with an unchanged hash writes nothing; each failure row records its reason and leaves the existing backups as they were.
+- R13 · Trigger: Unit tests: three changes within 10 minutes schedule one job; a change every 5 minutes still runs the job within 60 minutes of the first; a run with an unchanged hash writes nothing; each failure row records its reason and leaves the existing backups as they were; with a "no storage access" failure recorded and access granted, returning to the screen schedules the job with no delay.
 - R22 · Runtime preference keys: A unit test writes each key in the table and finds no job scheduled and the content hash unchanged; writing a user setting such as `PREF_RUN_ON_WIFI` schedules the job.
 - R14 · No backup during import or export: A unit test with a pending rollback marker runs the backup job. It writes no file and schedules itself again.
 - R15 · Off by default: A unit test reads `auto_backup_enabled` on fresh preferences and gets false; no job is scheduled until it is turned on.

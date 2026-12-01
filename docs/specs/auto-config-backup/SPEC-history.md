@@ -41,3 +41,8 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-11-24 · R22 · changed · share screen keys added, owner-approved · builder
 - 2026-11-24 · R02 · changed · layout and wording from an app-wide design pass · owner
 - 2026-11-24 · R17 · changed · behaviour of each control settled, placement left to R02 · owner
+- 2026-12-01 · R13 · changed · returning from a fix schedules a backup at once · owner
+- 2026-12-01 · R15 · changed · the feature is turned on in Backup and restore · owner
+- 2026-12-01 · R16 · changed · manual_export_last_success and manual_export_last_failure status keys · owner
+- 2026-12-01 · R17 · changed · status follows ui-design R29; restore from export file row · owner
+- 2026-12-01 · R22 · changed · manual_export_last_* status keys join the runtime keys · owner

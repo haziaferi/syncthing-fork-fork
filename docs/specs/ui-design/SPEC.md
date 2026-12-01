@@ -343,11 +343,24 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Why:** Ordered by how often each is opened. Today only Run conditions and Syncthing options have summaries (`SettingsRootScreen.kt:20-85`).
 
+**Values:**
+
+| Entry | Summary (`fork_settings_*_summary`) |
+|---|---|
+| Run conditions | "When Syncthing runs: networks, power and schedule" |
+| Backup and restore | "Automatic backup, password and restore" |
+| User interface | "Theme, density and colours" |
+| Behaviour | "Start at boot, control by other apps, overwriting files" |
+| Syncthing options | "Device name, connections and Web GUI"; while Syncthing is not running, "Available while Syncthing runs" (`fork_settings_needs_syncthing`) |
+| Troubleshooting | "Log, issue report and database reset" |
+| Experimental | "Tor and proxies" |
+| About | "Versions, licences and privacy policy" |
+
 **Acceptance:** The root shows the eight entries in this order, each with a summary.
 
 **Not:** Today's order, with Backup and restore fifth.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · summaries drafted in the backup-screen plan
 
 ### D-R16 · Per-folder and per-device run conditions
 
@@ -674,6 +687,8 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | on, newest backup holds the current setup | "Up to date · last backup 25 Nov 2026, 14:02" |
 | on, a change is waiting for its backup | "Change waiting · last backup 25 Nov 2026, 14:02" |
 | on, no backup yet | "No backup yet · the first follows your next change" |
+| on, no backup yet, a change already waiting (as right after turning on) | "No backup yet · the first is on its way" |
+| on, failing, no backup yet | "No backup yet" (the failure row says why) |
 | on, failing | "Last backup 20 Nov 2026, 09:14" (the failure has its own row, R30) |
 | off, backups exist | "Off · last backup 20 Nov 2026, 09:14" |
 | off, none | "Off" |
@@ -684,7 +699,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Not:** Relative times ("2 hours ago"): backup R17 rules them out.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · confirmed with the backup-screen plan
 
 ### D-R30 · Backup failure row
 
