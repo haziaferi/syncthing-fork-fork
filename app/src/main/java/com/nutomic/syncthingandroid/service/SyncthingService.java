@@ -835,7 +835,7 @@ public class SyncthingService extends Service {
      * Get backup zip file.
      * Default: /storage/emulated0/backups/syncthing/config.zip
      */
-    private final File getBackupZipFile() {
+    public File getBackupZipFile() {
         String defaultPath = "backups/syncthing/config.zip";
         String relPathToZip = mPreferences.getString(Constants.PREF_BACKUP_REL_PATH_TO_ZIP, defaultPath);
         // NOTE: somehow we get empty string from the prefs, which crashes the app, use default when that happens

@@ -142,4 +142,9 @@
     <string name="fork_backup_password_hide">Nascondi la password</string>
     <string name="fork_action_cancel">Annulla</string>
     <string name="fork_action_save">Salva</string>
+    <string name="fork_backup_restore_confirm_title">Ripristinare questo backup?</string>
+    <string name="fork_backup_restore_confirm_body">La tua configurazione viene sostituita con quella del %1$s e questo telefono assume l\'ID dispositivo di quella configurazione. Prima spegni Syncthing sul vecchio telefono. Se il ripristino non riesce, non cambia nulla.</string>
+    <string name="fork_backup_restore_password_label">Password di questo backup</string>
+    <string name="fork_backup_restore_password_helper">Diventa anche la tua password dei backup.</string>
+    <string name="fork_action_restore">Ripristina</string>
 </resources>
