@@ -159,4 +159,12 @@
     <string name="fork_backup_folder_label">Cartella nella memoria interna</string>
     <string name="fork_backup_export_file_title">File di esportazione</string>
     <string name="fork_backup_export_file_label">File nella memoria interna</string>
+    <string name="fork_settings_run_conditions_summary">Quando eseguire Syncthing: reti, alimentazione e pianificazione</string>
+    <string name="fork_settings_backup_summary">Backup automatico, password e ripristino</string>
+    <string name="fork_settings_ui_summary">Tema, densità e colori</string>
+    <string name="fork_settings_behaviour_summary">Avvio all\'accensione, controllo da altre app, sovrascrittura dei file</string>
+    <string name="fork_settings_syncthing_options_summary">Nome del dispositivo, connessioni e Web GUI</string>
+    <string name="fork_settings_troubleshooting_summary">Log, segnalazione di problemi e azzeramento del database</string>
+    <string name="fork_settings_experimental_summary">Tor e proxy</string>
+    <string name="fork_settings_about_summary">Versioni, licenze e informativa sulla privacy</string>
 </resources>

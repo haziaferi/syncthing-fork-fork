@@ -1,5 +1,6 @@
 package com.nutomic.syncthingandroid.settings
 
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -27,59 +28,28 @@ fun SettingsRootScreen() {
         derivedStateOf { stService != null && stService.currentState == SyncthingService.State.ACTIVE }
     }
 
+
     SettingsScaffold(
         title = stringResource(R.string.settings_title),
     ) {
-        item {
+        items(RootEntry.entries) { entry ->
             Preference(
-                title = { Text(stringResource(R.string.run_conditions_title)) },
-                summary = { Text(stringResource(R.string.run_conditions_summary)) },
-                onClick = { navigator.navigateTo(SettingsRoute.RunConditions) },
-            )
-        }
-        item {
-            Preference(
-                title = { Text(stringResource(R.string.category_user_interface)) },
-                onClick = { navigator.navigateTo(SettingsRoute.UserInterface) },
-            )
-        }
-        item {
-            Preference(
-                title = { Text(stringResource(R.string.category_behaviour)) },
-                onClick = { navigator.navigateTo(SettingsRoute.Behavior) },
-            )
-        }
-        item {
-            Preference(
-                title = { Text(stringResource(R.string.category_syncthing_options)) },
-                summary = { Text(stringResource(R.string.category_syncthing_options_summary)) },
-                onClick = { navigator.navigateTo(SettingsRoute.SyncthingOptions) },
-                enabled = isSyncthingOptionsEnabled,
-            )
-        }
-        item {
-            Preference(
-                title = { Text(stringResource(R.string.category_backup)) },
-                onClick = { navigator.navigateTo(SettingsRoute.ImportExport) },
-            )
-        }
-        item {
-            Preference(
-                title = { Text(stringResource(R.string.category_debug)) },
-                onClick = { navigator.navigateTo(SettingsRoute.Troubleshooting) },
-            )
-        }
-        item {
-            Preference(
-                title = { Text(stringResource(R.string.category_experimental)) },
-                onClick = { navigator.navigateTo(SettingsRoute.Experimental) },
-            )
-        }
-        item {
-            Preference(
-                title = { Text(stringResource(R.string.category_about)) },
-                onClick = { navigator.navigateTo(SettingsRoute.About) },
+                title = { Text(stringResource(entry.title)) },
+                summary = { Text(stringResource(entry.summary(isSyncthingOptionsEnabled))) },
+                onClick = { navigator.navigateTo(entry.route()) },
+                enabled = entry != RootEntry.SYNCTHING_OPTIONS || isSyncthingOptionsEnabled,
             )
         }
     }
+}
+
+private fun RootEntry.route(): SettingsRoute = when (this) {
+    RootEntry.RUN_CONDITIONS -> SettingsRoute.RunConditions
+    RootEntry.BACKUP -> SettingsRoute.ImportExport
+    RootEntry.USER_INTERFACE -> SettingsRoute.UserInterface
+    RootEntry.BEHAVIOUR -> SettingsRoute.Behavior
+    RootEntry.SYNCTHING_OPTIONS -> SettingsRoute.SyncthingOptions
+    RootEntry.TROUBLESHOOTING -> SettingsRoute.Troubleshooting
+    RootEntry.EXPERIMENTAL -> SettingsRoute.Experimental
+    RootEntry.ABOUT -> SettingsRoute.About
 }

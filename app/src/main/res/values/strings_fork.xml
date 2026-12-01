@@ -159,4 +159,12 @@
     <string name="fork_backup_folder_label">Folder in internal storage</string>
     <string name="fork_backup_export_file_title">Export file</string>
     <string name="fork_backup_export_file_label">File in internal storage</string>
+    <string name="fork_settings_run_conditions_summary">When Syncthing runs: networks, power and schedule</string>
+    <string name="fork_settings_backup_summary">Automatic backup, password and restore</string>
+    <string name="fork_settings_ui_summary">Theme, density and colours</string>
+    <string name="fork_settings_behaviour_summary">Start at boot, control by other apps, overwriting files</string>
+    <string name="fork_settings_syncthing_options_summary">Device name, connections and Web GUI</string>
+    <string name="fork_settings_troubleshooting_summary">Log, issue report and database reset</string>
+    <string name="fork_settings_experimental_summary">Tor and proxies</string>
+    <string name="fork_settings_about_summary">Versions, licences and privacy policy</string>
 </resources>
