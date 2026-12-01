@@ -1,5 +1,6 @@
 package com.nutomic.syncthingandroid.theme
 
+import androidx.annotation.RequiresApi
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -10,7 +11,10 @@ import com.nutomic.syncthingandroid.theme.mcu.hct.Hct
  * scheme: Material Color Utilities targets its contrast at the scheme's extreme surface, which
  * leaves surfaceVariant (dark) and the on-container labels short of 7:1. Colours that fall short
  * move in HCT tone only, so their hue and chroma stay; nothing that already clears the floor moves.
+ * API 31 like the vendored Material Color Utilities: at runtime only the wallpaper scheme uses it;
+ * the brand scheme's constants were built with it in a test.
  */
+@RequiresApi(31)
 object ContrastFloors {
 
     const val TEXT = 7.0

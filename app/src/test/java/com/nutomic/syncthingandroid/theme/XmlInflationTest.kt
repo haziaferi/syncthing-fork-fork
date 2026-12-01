@@ -133,6 +133,36 @@ class XmlInflationTest {
     @Config(qualifiers = "night")
     fun alertDialog_usesForkColours_night() = checkAlertDialog()
 
+    /** The XML dialog theme's text colours on its own container: secondary text and errors included. */
+    private fun checkDialogTextOnContainer() {
+        val themed = ContextThemeWrapper(ApplicationProvider.getApplicationContext(), R.style.Theme_SyncthingFork_Dialog)
+        val a = themed.theme.obtainStyledAttributes(
+            intArrayOf(
+                R.attr.colorSurfaceContainerHigh,
+                android.R.attr.textColorPrimary,
+                android.R.attr.textColorSecondary,
+                R.attr.colorError,
+                R.attr.colorPrimary,
+            ),
+        )
+        val container = a.getColor(0, 0)
+        val names = listOf("textColorPrimary", "textColorSecondary", "colorError", "colorPrimary")
+        val colours = names.indices.map { a.getColor(it + 1, 0) }
+        a.recycle()
+        for ((name, colour) in names.zip(colours)) {
+            assertWithMessage("$name on the dialog container").that(Contrast.ratio(colour, container)).isAtLeast(7.0)
+        }
+    }
+
+    // SPEC:ui-design:R36
+    @Test
+    fun dialogText_readableOnDialogContainer() = checkDialogTextOnContainer()
+
+    // SPEC:ui-design:R36
+    @Test
+    @Config(qualifiers = "night")
+    fun dialogText_readableOnDialogContainer_night() = checkDialogTextOnContainer()
+
     // SPEC:ui-design:R36
     @Test
     fun mainTabs_readableOnPrimary() = checkMainTabs()
