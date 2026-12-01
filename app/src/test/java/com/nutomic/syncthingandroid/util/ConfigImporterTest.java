@@ -415,6 +415,28 @@ public class ConfigImporterTest {
         assertThat(prefs.getBoolean("run_on_wifi", true)).isFalse();
     }
 
+    // SPEC:auto-config-backup:R16
+    @Test
+    public void importKeepsExportStatusKeys() throws Exception {
+        writeLiveSet(filesDir, "live", VALID_CONFIG);
+        prefs.edit()
+                .putLong(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 5L)
+                .putString(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, "6;EXPORT;OTHER")
+                .commit();
+        Map<String, Object> exported = new HashMap<>();
+        exported.put(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 9L);
+        exported.put(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, "1;RESTORE;CHECK_FAILED");
+        exported.put("run_on_wifi", false);
+        ConfigImporter.Staged staged = stageFull(exported);
+
+        ConfigImporter.commit(staged, filesDir, prefs, RENAME);
+
+        assertThat(prefs.getLong(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 0L)).isEqualTo(5L);
+        assertThat(prefs.getString(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, null))
+                .isEqualTo("6;EXPORT;OTHER");
+        assertThat(prefs.getBoolean("run_on_wifi", true)).isFalse();
+    }
+
     @Test
     public void configProblems_validAndMalformed() throws Exception {
         File config = new File(source, Constants.CONFIG_FILE);

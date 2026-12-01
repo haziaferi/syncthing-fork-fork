@@ -76,6 +76,8 @@ public class ContentHashTest {
             AutoBackupPrefs.KEY_LAST_SUCCESS,
             AutoBackupPrefs.KEY_LAST_FAILURE,
             AutoBackupPrefs.KEY_LAST_HASH,
+            AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS,
+            AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE,
     };
 
     // SPEC:auto-config-backup:R22
@@ -89,6 +91,16 @@ public class ContentHashTest {
             added.put(key, "second");
             assertWithMessage(key).that(ContentHash.of(files, added)).isEqualTo(hash);
         }
+    }
+
+    // SPEC:auto-config-backup:R22
+    @Test
+    public void exportStatusKeys_leftOutOfTheHash() throws Exception {
+        String hash = ContentHash.of(files, prefs());
+        Map<String, Object> added = prefs();
+        added.put(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 1234L);
+        added.put(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, "5;EXPORT;OTHER");
+        assertThat(ContentHash.of(files, added)).isEqualTo(hash);
     }
 
     @Test

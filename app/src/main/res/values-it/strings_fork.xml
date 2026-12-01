@@ -103,4 +103,18 @@
     <string name="fork_action_open_storage_settings">Apri le impostazioni della memoria</string>
     <string name="fork_action_open_log">Apri il log</string>
     <string name="fork_action_set_password">Imposta la password</string>
+    <string name="fork_backup_export_title">Esporta la configurazione</string>
+    <string name="fork_backup_export_last">Ultima esportazione %1$s</string>
+    <string name="fork_backup_export_never">Non ancora esportata</string>
+    <string name="fork_backup_exported">Configurazione esportata</string>
+    <string name="fork_backup_restored_from_file">Configurazione ripristinata</string>
+    <string name="fork_backup_export_failed_reason">Esportazione non riuscita: %1$s</string>
+    <string name="fork_backup_export_failed">Esportazione non riuscita</string>
+    <string name="fork_backup_restore_failed_reason">Ripristino non riuscito: %1$s</string>
+    <string name="fork_backup_restore_failed">Ripristino non riuscito. Non è cambiato nulla.</string>
+    <string name="fork_backup_restore_wrong_password">Ripristino non riuscito: password errata</string>
+    <string name="fork_backup_reason_no_storage">nessun accesso alla memoria</string>
+    <string name="fork_backup_reason_folder">impossibile scrivere nella cartella</string>
+    <string name="fork_backup_reason_space">memoria del telefono piena</string>
+    <string name="fork_backup_reason_check">il file non ha superato il controllo</string>
 </resources>

@@ -103,4 +103,18 @@
     <string name="fork_action_open_storage_settings">Open storage settings</string>
     <string name="fork_action_open_log">Open log</string>
     <string name="fork_action_set_password">Set password</string>
+    <string name="fork_backup_export_title">Export configuration</string>
+    <string name="fork_backup_export_last">Last exported %1$s</string>
+    <string name="fork_backup_export_never">Not exported yet</string>
+    <string name="fork_backup_exported">Configuration exported</string>
+    <string name="fork_backup_restored_from_file">Configuration restored</string>
+    <string name="fork_backup_export_failed_reason">Export failed: %1$s</string>
+    <string name="fork_backup_export_failed">Export failed</string>
+    <string name="fork_backup_restore_failed_reason">Restore failed: %1$s</string>
+    <string name="fork_backup_restore_failed">Restore failed. Nothing changed.</string>
+    <string name="fork_backup_restore_wrong_password">Restore failed: wrong password</string>
+    <string name="fork_backup_reason_no_storage">no storage access</string>
+    <string name="fork_backup_reason_folder">can\'t write to the folder</string>
+    <string name="fork_backup_reason_space">phone storage is full</string>
+    <string name="fork_backup_reason_check">the file failed its check</string>
 </resources>

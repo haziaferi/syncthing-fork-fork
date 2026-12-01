@@ -3,6 +3,8 @@ package com.nutomic.syncthingandroid.backup;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import android.app.job.JobScheduler;
+import android.content.Context;
 import android.content.SharedPreferences;
 
 import androidx.preference.PreferenceManager;
@@ -63,6 +65,8 @@ public class AutoBackupPrefsTest {
                 AutoBackupPrefs.KEY_LAST_SUCCESS,
                 AutoBackupPrefs.KEY_LAST_FAILURE,
                 AutoBackupPrefs.KEY_LAST_HASH,
+                AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS,
+                AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE,
         };
         for (String key : runtime) {
             assertWithMessage(key).that(AutoBackupPrefs.isRuntimeKey(key)).isTrue();
@@ -106,5 +110,55 @@ public class AutoBackupPrefsTest {
         assertThat(AutoBackupPrefs.lastFailure(prefs)).isNull();
         prefs.edit().putString(AutoBackupPrefs.KEY_LAST_FAILURE, "garbage").commit();
         assertThat(AutoBackupPrefs.lastFailure(prefs)).isNull();
+    }
+
+    // SPEC:auto-config-backup:R16
+    @Test
+    public void exportStatusKeys_areStatusKeys() {
+        assertThat(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS).isEqualTo("manual_export_last_success");
+        assertThat(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE).isEqualTo("manual_export_last_failure");
+        assertThat(AutoBackupPrefs.STATUS_KEYS).containsAtLeast(
+                AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE);
+        assertThat(AutoBackupPrefs.isRuntimeKey(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS)).isTrue();
+        assertThat(AutoBackupPrefs.isRuntimeKey(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE)).isTrue();
+    }
+
+    // SPEC:auto-config-backup:R22
+    @Test
+    public void exportStatusKeys_doNotScheduleABackup() {
+        Context context = ApplicationProvider.getApplicationContext();
+        JobScheduler jobs = context.getSystemService(JobScheduler.class);
+        jobs.cancelAll();
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "pw").commit();
+        assertThat(AutoBackupPrefs.setEnabled(prefs, true)).isTrue();
+        AutoBackupScheduler.cancel(context);
+        Clock clock = () -> 1763900000000L;
+
+        AutoBackupPrefs.recordExportSuccess(prefs, 1000L);
+        AutoBackupScheduler.onPreferenceChanged(context, prefs,
+                AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, clock);
+        AutoBackupPrefs.recordManualFailure(prefs, 2000L, AutoBackupPrefs.ManualOp.EXPORT,
+                AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+        AutoBackupScheduler.onPreferenceChanged(context, prefs,
+                AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, clock);
+
+        assertThat(AutoBackupSchedulerTest.pendingBackup(jobs)).isNull();
+    }
+
+    @Test
+    public void manualFailure_roundTripsWithNullReasonAsOther() {
+        assertThat(AutoBackupPrefs.lastManualFailure(prefs)).isNull();
+        AutoBackupPrefs.recordManualFailure(prefs, 77L, AutoBackupPrefs.ManualOp.RESTORE, null);
+        assertThat(prefs.getString(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, null))
+                .isEqualTo("77;RESTORE;OTHER");
+        AutoBackupPrefs.ManualFailure failure = AutoBackupPrefs.lastManualFailure(prefs);
+        assertThat(failure.time).isEqualTo(77L);
+        assertThat(failure.op).isEqualTo(AutoBackupPrefs.ManualOp.RESTORE);
+        assertThat(failure.reason).isNull();
+
+        prefs.edit().putString(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, "garbage").commit();
+        assertThat(AutoBackupPrefs.lastManualFailure(prefs)).isNull();
+        prefs.edit().putString(AutoBackupPrefs.KEY_EXPORT_LAST_FAILURE, "5;NOPE;OTHER").commit();
+        assertThat(AutoBackupPrefs.lastManualFailure(prefs)).isNull();
     }
 }
