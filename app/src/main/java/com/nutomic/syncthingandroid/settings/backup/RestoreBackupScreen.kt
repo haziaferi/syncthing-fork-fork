@@ -2,13 +2,16 @@ package com.nutomic.syncthingandroid.settings.backup
 
 import android.os.Environment
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,10 +19,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
@@ -28,6 +33,7 @@ import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.ui.BackupDates
 import com.nutomic.syncthingandroid.backup.ui.ConfigResult
+import com.nutomic.syncthingandroid.backup.ui.ConfigResults
 import com.nutomic.syncthingandroid.backup.ui.RestoreConfirmModel
 import com.nutomic.syncthingandroid.backup.ui.RestoreEntry
 import com.nutomic.syncthingandroid.backup.ui.RestoreOutcome
@@ -70,12 +76,18 @@ internal suspend fun restoreMissingFile(service: SyncthingService, zip: File): C
 @Composable
 fun RestoreBackupScreen() {
     val context = LocalContext.current
-    val res = context.resources
+    val res = LocalResources.current
+    val activity = LocalActivity.current
     val scope = LocalActivityScope.current
+    val uiScope = rememberCoroutineScope()
     val service = LocalSyncthingService.current
-    @Suppress("UNUSED_VARIABLE") val tick = LocalServiceUpdateTick.current
+    val tick = LocalServiceUpdateTick.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val root = remember { Environment.getExternalStorageDirectory() }
+    // Restoring is available while Syncthing runs (backup R17).
+    val rowsEnabled = remember(service, tick) {
+        RestoreSources.rowsEnabled(service != null && service.currentState == SyncthingService.State.ACTIVE)
+    }
 
     val snackbar = remember { SnackbarHostState() }
     var reload by remember { mutableIntStateOf(0) }
@@ -88,26 +100,46 @@ fun RestoreBackupScreen() {
         entries = withContext(Dispatchers.IO) { RestoreSources.list(prefs, root) }
     }
 
+    /**
+     * Shows a restore's result. A failed restore from the export file carries its fix (spec R32);
+     * the snackbar belongs to this screen, so it runs in the screen's scope.
+     */
+    fun showResult(result: ConfigResult, fromExportFile: Boolean) {
+        uiScope.launch {
+            val action = if (fromExportFile) {
+                ConfigResults.snackbarAction(result)?.takeIf { it.opensAnotherScreen() }
+            } else null
+            val shown = snackbar.showSnackbar(
+                message = RestoreOutcome.resultText(res, result, fromExportFile),
+                actionLabel = action?.let { res.getString(it.label) },
+                duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (shown == SnackbarResult.ActionPerformed && action != null) {
+                openFixScreen(context, activity, action)
+            }
+        }
+    }
+
     /** Works out whether the confirmation needs a password field, then opens it. */
-    fun choose(zip: File, timeMillis: Long, fromExportFile: Boolean) {
+    fun choose(zip: File, timeMillis: Long?, fromExportFile: Boolean) {
+        if (!rowsEnabled) return
         scope.launch {
             if (fromExportFile && !zip.exists()) {
                 val svc = service ?: return@launch
-                snackbar.showSnackbar(
-                    RestoreOutcome.resultText(res, restoreMissingFile(svc, zip), true))
+                showResult(restoreMissingFile(svc, zip), true)
                 return@launch
             }
             val setPassword = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
-            val needs = withContext(Dispatchers.IO) {
+            val (needs, time) = withContext(Dispatchers.IO) {
                 val scratch = File(context.cacheDir, "restore-check-${System.nanoTime()}").apply { mkdirs() }
                 try {
-                    RestoreSources.needsPassword(zip, setPassword, scratch)
+                    RestoreSources.needsPassword(zip, setPassword, scratch) to (timeMillis ?: zip.lastModified())
                 } finally {
                     scratch.deleteRecursively()
                 }
             }
             wrongPassword = false
-            pending = PendingRestore(zip, timeMillis, needs, setPassword.isNotEmpty(), fromExportFile)
+            pending = PendingRestore(zip, time, needs, setPassword.isNotEmpty(), fromExportFile)
         }
     }
 
@@ -132,7 +164,6 @@ fun RestoreBackupScreen() {
             pending = null
             wrongPassword = false
             reload++
-            val text = RestoreOutcome.resultText(res, result, p.fromExportFile)
             var recreates = false
             if (result == ConfigResult.Done) {
                 // apply theme from restored config, as the import does
@@ -142,8 +173,12 @@ fun RestoreBackupScreen() {
                 svc.evaluateRunConditions()
             }
             // A changed theme recreates the activity, which would drop a snackbar: use a toast then.
-            if (recreates) Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-            else snackbar.showSnackbar(text)
+            if (recreates) {
+                Toast.makeText(context, RestoreOutcome.resultText(res, result, p.fromExportFile),
+                    Toast.LENGTH_LONG).show()
+            } else {
+                showResult(result, p.fromExportFile)
+            }
         }
     }
 
@@ -159,24 +194,29 @@ fun RestoreBackupScreen() {
             list?.forEach { entry ->
                 item(key = entry.file.path) {
                     ListItem(
-                        modifier = Modifier.clickable(enabled = service != null) {
+                        modifier = Modifier.clickable(enabled = rowsEnabled) {
                             choose(entry.file, entry.timeMillis, false)
                         },
                         headlineContent = { Text(BackupDates.dateTime(entry.timeMillis)) },
-                        supportingContent = if (entry.newest) {
-                            { Text(stringResource(R.string.fork_backup_restore_newest)) }
-                        } else null,
+                        supportingContent = when {
+                            !rowsEnabled -> { { Text(RestoreSources.disabledSummary(res)) } }
+                            entry.newest -> { { Text(stringResource(R.string.fork_backup_restore_newest)) } }
+                            else -> null
+                        },
                     )
                 }
             }
             if (list != null) {
                 item {
                     ListItem(
-                        modifier = Modifier.clickable(enabled = service != null) {
+                        modifier = Modifier.clickable(enabled = rowsEnabled) {
                             val zip = service?.backupZipFile ?: return@clickable
-                            choose(zip, zip.lastModified(), true)
+                            choose(zip, null, true)
                         },
                         headlineContent = { Text(stringResource(R.string.fork_backup_restore_from_file_title)) },
+                        supportingContent = if (!rowsEnabled) {
+                            { Text(RestoreSources.disabledSummary(res)) }
+                        } else null,
                     )
                 }
             }

@@ -1,5 +1,6 @@
 package com.nutomic.syncthingandroid.settings.backup
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -95,12 +97,34 @@ fun EntryProviderScope<SettingsRoute>.settingsBackupEntry() {
 /** Which text-field dialog is open. */
 private enum class PathDialog { FOLDER, EXPORT_FILE }
 
-/** The export file, waiting for the restore confirmation. */
+/** The export file, waiting for the restore confirmation; [timeMillis] is its last change. */
 private data class PendingFileRestore(
     val zip: File,
+    val timeMillis: Long,
     val needsPassword: Boolean,
     val passwordSet: Boolean,
 )
+
+/** The fixes that open another screen, so any screen can offer them (spec R30, R32). */
+internal fun FixAction.opensAnotherScreen(): Boolean = when (this) {
+    FixAction.ALLOW_STORAGE, FixAction.OPEN_STORAGE_SETTINGS, FixAction.OPEN_LOG -> true
+    FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD -> false
+}
+
+/** Opens the screen of a fix for which [opensAnotherScreen] is true. */
+internal fun openFixScreen(context: Context, activity: Activity?, action: FixAction) {
+    when (action) {
+        FixAction.ALLOW_STORAGE ->
+            activity?.let { PermissionUtil.requestStoragePermission(it, REQUEST_WRITE_STORAGE) }
+        FixAction.OPEN_STORAGE_SETTINGS -> try {
+            context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "No storage settings screen", e)
+        }
+        FixAction.OPEN_LOG -> context.startActivity(Intent(context, LogActivity::class.java))
+        FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD -> Unit
+    }
+}
 
 /** Reads what the rows show; [BackupScreenState.serviceRunning] is set by the caller. */
 private fun readState(context: Context, prefs: SharedPreferences, root: File): BackupScreenState =
@@ -124,7 +148,7 @@ private fun readState(context: Context, prefs: SharedPreferences, root: File): B
 @Composable
 fun SettingsBackupScreen() {
     val context = LocalContext.current
-    val res = context.resources
+    val res = LocalResources.current
     val activity = LocalActivity.current
     val scope = LocalActivityScope.current
     val uiScope = rememberCoroutineScope()
@@ -152,9 +176,12 @@ fun SettingsBackupScreen() {
         loaded = withContext(Dispatchers.IO) { readState(context, prefs, root) }
     }
 
-    // The job and the scheduler write the status while the screen is open.
+    // The job and the scheduler write the status while the screen is open. Other keys the app
+    // writes while it runs (backup R22) change nothing on this screen.
     DisposableEffect(prefs) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload++ }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (!AutoBackupPrefs.isRuntimeKey(key) || key in AutoBackupPrefs.STATUS_KEYS) reload++
+        }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
@@ -164,8 +191,14 @@ fun SettingsBackupScreen() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 reload++
-                AutoBackupScheduler.backupAfterFix(
-                    context, Clock.SYSTEM, PermissionUtil.haveStoragePermission(context))
+                // Only storage access is fixed on another screen; the folder and password
+                // fixes call backupAfterFix themselves.
+                if (AutoBackupPrefs.lastFailure(prefs)?.reason ==
+                    AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS
+                ) {
+                    AutoBackupScheduler.backupAfterFix(
+                        context, Clock.SYSTEM, PermissionUtil.haveStoragePermission(context))
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -174,16 +207,9 @@ fun SettingsBackupScreen() {
 
     fun runFix(action: FixAction) {
         when (action) {
-            FixAction.ALLOW_STORAGE ->
-                activity?.let { PermissionUtil.requestStoragePermission(it, REQUEST_WRITE_STORAGE) }
             FixAction.CHANGE_FOLDER -> pathDialog = PathDialog.FOLDER
-            FixAction.OPEN_STORAGE_SETTINGS -> try {
-                context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
-            } catch (e: ActivityNotFoundException) {
-                Log.w(TAG, "No storage settings screen", e)
-            }
-            FixAction.OPEN_LOG -> context.startActivity(Intent(context, LogActivity::class.java))
             FixAction.SET_PASSWORD -> passwordFrom = OpenedFrom.FAILURE_ROW
+            else -> openFixScreen(context, activity, action)
         }
     }
 
@@ -224,16 +250,16 @@ fun SettingsBackupScreen() {
                 return@launch
             }
             val setPassword = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
-            val needs = withContext(Dispatchers.IO) {
+            val (needs, changed) = withContext(Dispatchers.IO) {
                 val scratch = File(context.cacheDir, "restore-check-${System.nanoTime()}").apply { mkdirs() }
                 try {
-                    RestoreSources.needsPassword(zip, setPassword, scratch)
+                    RestoreSources.needsPassword(zip, setPassword, scratch) to zip.lastModified()
                 } finally {
                     scratch.deleteRecursively()
                 }
             }
             wrongPassword = false
-            pendingRestore = PendingFileRestore(zip, needs, setPassword.isNotEmpty())
+            pendingRestore = PendingFileRestore(zip, changed, needs, setPassword.isNotEmpty())
         }
     }
 
@@ -413,7 +439,7 @@ fun SettingsBackupScreen() {
 
     pendingRestore?.let { p ->
         RestoreConfirmDialog(
-            model = RestoreConfirmModel.of(res, p.zip.lastModified(), p.needsPassword, p.passwordSet),
+            model = RestoreConfirmModel.of(res, p.timeMillis, p.needsPassword, p.passwordSet),
             wrongPassword = wrongPassword,
             busy = restoring,
             onRestore = { restoreFromFile(p, it) },
