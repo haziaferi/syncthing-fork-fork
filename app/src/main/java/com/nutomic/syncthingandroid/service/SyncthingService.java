@@ -862,14 +862,12 @@ public class SyncthingService extends Service {
      * for the backup screen (spec ui-design R31, R32).
      */
     public ConfigResult exportConfigResult() {
-        // No automatic backup runs while a manual export or import does (spec R14).
-        AutoBackupGate.beginManualOperation();
+        // One manual export or restore at a time, and no automatic backup beside it (spec R14).
         Throwable[] cause = new Throwable[1];
-        boolean ok;
-        try {
-            ok = exportConfigGated(cause);
-        } finally {
-            AutoBackupGate.endManualOperation();
+        Boolean ok = AutoBackupGate.runManualOperation(() -> exportConfigGated(cause), null);
+        if (ok == null) {
+            Log.w(TAG, "exportConfig: another export or restore is running; nothing changed");
+            return new ConfigResult.Failed(null);
         }
         long now = System.currentTimeMillis();
         if (ok) {
@@ -975,32 +973,25 @@ public class SyncthingService extends Service {
      * (spec auto-config-backup R17).
      */
     public ConfigResult restoreConfigFrom(File zip, String password) {
-        String passwordSetBefore = mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, "");
-        // No automatic backup runs while a manual export or import does (spec R14).
-        AutoBackupGate.beginManualOperation();
-        ConfigResult result;
-        try {
-            result = importConfigGated(zip, password);
-        } finally {
-            AutoBackupGate.endManualOperation();
-        }
-        if (result == ConfigResult.Done.INSTANCE) {
-            RestorePassword.adopt(mPreferences, password, passwordSetBefore);
+        // One manual export or restore at a time, and no automatic backup beside it (spec R14).
+        ConfigResult result = AutoBackupGate.runManualOperation(() -> {
+            // Decided before the import, so it lands in the same commit as the restored settings.
+            String keepPassword = RestorePassword.keep(
+                    password, mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, ""));
+            return importConfigGated(zip, password, keepPassword);
+        }, null);
+        if (result == null) {
+            Log.w(TAG, "importConfig: another export or restore is running; nothing changed");
+            return new ConfigResult.Failed(null);
         }
         if (zip.equals(getBackupZipFile())) {
-            if (result == ConfigResult.Done.INSTANCE) {
-                AutoBackupPrefs.recordRestoreFromFileSuccess(mPreferences);
-            } else {
-                FailureReason reason = result instanceof ConfigResult.Failed
-                        ? ((ConfigResult.Failed) result).getReason() : null;
-                AutoBackupPrefs.recordManualFailure(
-                        mPreferences, System.currentTimeMillis(), ManualOp.RESTORE, reason);
-            }
+            ConfigResults.recordRestoreFromFile(mPreferences, System.currentTimeMillis(), result);
         }
         return result;
     }
 
-    private ConfigResult importConfigGated(File zipFilePath, String zipEncryptionPassword) {
+    private ConfigResult importConfigGated(File zipFilePath, String zipEncryptionPassword,
+                                           String keepPassword) {
         Log.d(TAG, "importConfig PRECHECK");
 
         // Check the ZIP exists, matches the password setting, holds the required files and decrypts.
@@ -1042,7 +1033,7 @@ public class SyncthingService extends Service {
         // Swap the staged files in; on any failure the previous configuration is put back.
         boolean success;
         try {
-            ConfigImporter.commit(staged, getFilesDir(), mPreferences, File::renameTo);
+            ConfigImporter.commit(staged, getFilesDir(), mPreferences, File::renameTo, keepPassword);
             success = true;
         } catch (ConfigImporter.ImportException e) {
             Log.e(TAG, "importConfig: " + e.getMessage() + ". The previous configuration was restored.");

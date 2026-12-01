@@ -1,8 +1,10 @@
 package com.nutomic.syncthingandroid.backup.ui
 
+import android.content.SharedPreferences
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.ManualFailure
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.ManualOp
@@ -79,9 +81,22 @@ object ConfigResults {
         else -> res.getString(R.string.fork_backup_export_never)
     }
 
+    /** Remembers the outcome of a restore from the export file for its row (spec R32). */
     @JvmStatic
-    fun restoreFromFileRowSummary(res: Resources, path: String, failure: ManualFailure?): String =
-        if (failure != null && failure.op == ManualOp.RESTORE) failed(res, false, failure.reason) else path
+    fun recordRestoreFromFile(prefs: SharedPreferences, now: Long, result: ConfigResult) {
+        when (result) {
+            ConfigResult.Done -> AutoBackupPrefs.recordRestoreFromFileSuccess(prefs)
+            ConfigResult.WrongPassword -> AutoBackupPrefs.recordRestoreWrongPassword(prefs, now)
+            is ConfigResult.Failed -> AutoBackupPrefs.recordManualFailure(prefs, now, ManualOp.RESTORE, result.reason)
+        }
+    }
+
+    @JvmStatic
+    fun restoreFromFileRowSummary(res: Resources, path: String, failure: ManualFailure?): String = when {
+        failure == null || failure.op != ManualOp.RESTORE -> path
+        failure.wrongPassword -> res.getString(R.string.fork_backup_restore_wrong_password)
+        else -> failed(res, false, failure.reason)
+    }
 
     @JvmStatic
     fun snackbar(res: Resources, result: ConfigResult, export: Boolean): String = when (result) {

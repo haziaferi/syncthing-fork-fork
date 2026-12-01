@@ -73,16 +73,23 @@ public final class AutoBackupPrefs {
         RESTORE
     }
 
+    /** Stored in place of a reason when a restore failed on the password. */
+    private static final String WRONG_PASSWORD = "WRONG_PASSWORD";
+
     public static final class ManualFailure {
         public final long time;
         public final ManualOp op;
+        /** Null for another reason, and when {@link #wrongPassword} is true. */
         @Nullable
         public final FailureReason reason;
+        /** The file did not open with the password (a restore only). */
+        public final boolean wrongPassword;
 
-        ManualFailure(long time, ManualOp op, @Nullable FailureReason reason) {
+        ManualFailure(long time, ManualOp op, @Nullable FailureReason reason, boolean wrongPassword) {
             this.time = time;
             this.op = op;
             this.reason = reason;
+            this.wrongPassword = wrongPassword;
         }
     }
 
@@ -172,6 +179,12 @@ public final class AutoBackupPrefs {
                 timeMillis + ";" + op.name() + ";" + (reason == null ? "OTHER" : reason.name())).commit();
     }
 
+    /** Stores {@code <millis>;RESTORE;WRONG_PASSWORD}: the export file did not open with the password. */
+    public static void recordRestoreWrongPassword(SharedPreferences prefs, long timeMillis) {
+        prefs.edit().putString(KEY_EXPORT_LAST_FAILURE,
+                timeMillis + ";" + ManualOp.RESTORE.name() + ";" + WRONG_PASSWORD).commit();
+    }
+
     /** Clears a restore failure only; a failed export stays. */
     public static void recordRestoreFromFileSuccess(SharedPreferences prefs) {
         ManualFailure failure = lastManualFailure(prefs);
@@ -193,8 +206,11 @@ public final class AutoBackupPrefs {
         try {
             long time = Long.parseLong(parts[0]);
             ManualOp op = ManualOp.valueOf(parts[1]);
+            if (WRONG_PASSWORD.equals(parts[2])) {
+                return new ManualFailure(time, op, null, true);
+            }
             FailureReason reason = "OTHER".equals(parts[2]) ? null : FailureReason.valueOf(parts[2]);
-            return new ManualFailure(time, op, reason);
+            return new ManualFailure(time, op, reason, false);
         } catch (IllegalArgumentException e) {
             return null;
         }

@@ -124,6 +124,16 @@ class ConfigResultTest {
 
     // SPEC:ui-design:R32
     @Test
+    fun restoreFromFileWrongPassword_rowReadsWrongPassword() {
+        ConfigResults.recordRestoreFromFile(prefs, at(19, 8, 0), ConfigResult.WrongPassword)
+        assertThat(ConfigResults.restoreFromFileRowSummary(res, "p", AutoBackupPrefs.lastManualFailure(prefs)))
+            .isEqualTo("Restore failed: wrong password")
+        // The export row is not touched by a restore failure.
+        assertThat(exportRow(0, AutoBackupPrefs.lastManualFailure(prefs))).isEqualTo("Not exported yet")
+    }
+
+    // SPEC:ui-design:R32
+    @Test
     fun fromCheck_missingFileIsOtherReason() {
         val result = ConfigResults.fromCheck(ConfigArchive.Check.MISSING_ZIP)
         assertThat(result).isEqualTo(ConfigResult.Failed(null))

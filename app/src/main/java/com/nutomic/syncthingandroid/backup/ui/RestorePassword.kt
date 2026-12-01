@@ -1,19 +1,14 @@
 package com.nutomic.syncthingandroid.backup.ui
 
-import android.content.SharedPreferences
-import com.nutomic.syncthingandroid.service.Constants
-
 /** Password handling after a restore (spec auto-config-backup R17). */
 object RestorePassword {
 
     /**
-     * When no backup password was set before the restore and one was entered to open the archive,
-     * the entered one becomes the backup password.
+     * The backup password to keep after a restore: the one set before, or, when none was set,
+     * the one entered to open the archive. The import writes it in the same commit as the
+     * restored settings, so the automatic backup never sees itself on without a password.
      */
     @JvmStatic
-    fun adopt(prefs: SharedPreferences, entered: String?, setBefore: String) {
-        if (setBefore.isEmpty() && !entered.isNullOrEmpty()) {
-            prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, entered).commit()
-        }
-    }
+    fun keep(entered: String?, setBefore: String): String =
+        if (setBefore.isEmpty()) entered.orEmpty() else setBefore
 }

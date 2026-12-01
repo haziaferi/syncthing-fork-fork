@@ -204,10 +204,21 @@ public final class ConfigImporter {
     /**
      * Moves each live item aside into {@code filesDir/import-rollback} and the staged item into
      * its place, then applies the prefs. If anything fails, every moved item is put back and
-     * the prefs are restored, so the live configuration is as before.
+     * the prefs are restored, so the live configuration is as before. Keeps the current backup
+     * password.
      */
     public static void commit(Staged staged, File filesDir, SharedPreferences prefs, Mover mover)
             throws ImportException {
+        commit(staged, filesDir, prefs, mover, prefs.getString(Constants.PREF_BACKUP_PASSWORD, ""));
+    }
+
+    /**
+     * Same as {@link #commit(Staged, File, SharedPreferences, Mover)}, but stores
+     * {@code keepPassword} as the backup password in the same commit as the imported prefs, so a
+     * preference listener never sees automatic backup on without its password (spec R17).
+     */
+    public static void commit(Staged staged, File filesDir, SharedPreferences prefs, Mover mover,
+                              String keepPassword) throws ImportException {
         Map<String, ?> prefsBefore = new HashMap<>(prefs.getAll());
         File rollbackDir = new File(filesDir, ROLLBACK_DIR);
         if (new File(rollbackDir, COMMIT_MARKER).exists()) {
@@ -258,7 +269,6 @@ public final class ConfigImporter {
             boolean prefsOk;
             if (staged.prefs != null) {
                 String relPathToZip = prefs.getString(Constants.PREF_BACKUP_REL_PATH_TO_ZIP, "");
-                String backupPassword = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "");
                 Map<String, Object> keepStatus = new HashMap<>();
                 for (String key : AutoBackupPrefs.STATUS_KEYS) {
                     if (prefsBefore.containsKey(key)) {
@@ -266,9 +276,13 @@ public final class ConfigImporter {
                     }
                 }
                 prefsOk = ConfigArchive.applyPrefs(prefs.edit(), ConfigArchive.importablePrefs(staged.prefs),
-                        relPathToZip, backupPassword, keepStatus);
+                        relPathToZip, keepPassword, keepStatus);
             } else {
-                prefsOk = prefs.edit().remove(Constants.PREF_LOCAL_DEVICE_ID).commit();
+                SharedPreferences.Editor editor = prefs.edit().remove(Constants.PREF_LOCAL_DEVICE_ID);
+                if (!keepPassword.equals(prefs.getString(Constants.PREF_BACKUP_PASSWORD, ""))) {
+                    editor.putString(Constants.PREF_BACKUP_PASSWORD, keepPassword);
+                }
+                prefsOk = editor.commit();
             }
             if (!prefsOk) {
                 failure = "Cannot save the imported settings";
