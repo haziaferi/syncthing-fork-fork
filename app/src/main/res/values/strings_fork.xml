@@ -83,4 +83,24 @@
     </plurals>
     <string name="fork_action_turn_on_location">Turn on location</string>
     <string name="fork_action_restart_app">Restart app</string>
+    <string name="fork_backup_status_up_to_date">Up to date · last backup %1$s</string>
+    <string name="fork_backup_status_change_waiting">Change waiting · last backup %1$s</string>
+    <string name="fork_backup_status_none_yet">No backup yet · the first follows your next change</string>
+    <string name="fork_backup_status_none_due">No backup yet · the first is on its way</string>
+    <string name="fork_backup_status_none_failing">No backup yet</string>
+    <string name="fork_backup_status_failing">Last backup %1$s</string>
+    <string name="fork_backup_status_off_with_backups">Off · last backup %1$s</string>
+    <string name="fork_backup_status_off">Off</string>
+    <string name="fork_backup_failure_no_storage">Backup failed: no storage access</string>
+    <string name="fork_backup_failure_folder">Backup failed: can\'t write to the backup folder</string>
+    <string name="fork_backup_failure_space">Backup failed: phone storage is full</string>
+    <string name="fork_backup_failure_check">Backup failed its check</string>
+    <string name="fork_backup_failure_retention">Old backups couldn\'t be removed</string>
+    <string name="fork_backup_failure_password">Automatic backup is off: no password</string>
+    <string name="fork_backup_last_tried">Last tried %1$s</string>
+    <string name="fork_action_allow_storage">Allow storage access</string>
+    <string name="fork_action_change_folder">Change folder</string>
+    <string name="fork_action_open_storage_settings">Open storage settings</string>
+    <string name="fork_action_open_log">Open log</string>
+    <string name="fork_action_set_password">Set password</string>
 </resources>

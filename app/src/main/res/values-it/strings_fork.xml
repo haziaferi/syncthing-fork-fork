@@ -83,4 +83,24 @@
     </plurals>
     <string name="fork_action_turn_on_location">Attiva la posizione</string>
     <string name="fork_action_restart_app">Riavvia l\'app</string>
+    <string name="fork_backup_status_up_to_date">Aggiornato · ultimo backup %1$s</string>
+    <string name="fork_backup_status_change_waiting">Modifica in attesa · ultimo backup %1$s</string>
+    <string name="fork_backup_status_none_yet">Nessun backup ancora · il primo seguirà la prossima modifica</string>
+    <string name="fork_backup_status_none_due">Nessun backup ancora · il primo è in arrivo</string>
+    <string name="fork_backup_status_none_failing">Nessun backup ancora</string>
+    <string name="fork_backup_status_failing">Ultimo backup %1$s</string>
+    <string name="fork_backup_status_off_with_backups">Disattivato · ultimo backup %1$s</string>
+    <string name="fork_backup_status_off">Disattivato</string>
+    <string name="fork_backup_failure_no_storage">Backup non riuscito: nessun accesso alla memoria</string>
+    <string name="fork_backup_failure_folder">Backup non riuscito: impossibile scrivere nella cartella dei backup</string>
+    <string name="fork_backup_failure_space">Backup non riuscito: memoria del telefono piena</string>
+    <string name="fork_backup_failure_check">Il backup non ha superato il controllo</string>
+    <string name="fork_backup_failure_retention">Impossibile rimuovere i backup vecchi</string>
+    <string name="fork_backup_failure_password">Backup automatico disattivato: nessuna password</string>
+    <string name="fork_backup_last_tried">Ultimo tentativo %1$s</string>
+    <string name="fork_action_allow_storage">Consenti l\'accesso alla memoria</string>
+    <string name="fork_action_change_folder">Cambia cartella</string>
+    <string name="fork_action_open_storage_settings">Apri le impostazioni della memoria</string>
+    <string name="fork_action_open_log">Apri il log</string>
+    <string name="fork_action_set_password">Imposta la password</string>
 </resources>
