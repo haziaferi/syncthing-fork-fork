@@ -747,9 +747,15 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R32 · Manual export and import feedback
 
-**Rule:** After "Export configuration" or "Restore from export file" the screen stays open. The result shows as a snackbar and stays on the row: success as the row's last-export date, failure as the row's summary in the error colour with the fix of R30's table as the snackbar action. Restoring from the export file uses R31's confirmation.
+**Rule:** After "Export configuration" or "Restore from export file" the screen stays open. The result shows as a snackbar and stays on the row: success as the row's last-export date, failure as the row's summary in the error colour with the fix of R30's table as the snackbar action. Restoring from the export file uses R31's confirmation. "Export configuration" asks "Replace the export file?" first only when the export file already exists; with no file it exports at once.
 
 **Values:**
+
+| Export confirmation | Text |
+|---|---|
+| title | "Replace the export file?" |
+| body | "The export from 18 Nov 2026, 20:31 is overwritten. To keep it, copy it somewhere else first." (the existing file's date and time) |
+| buttons | "Replace", "Cancel" |
 
 | Result | Snackbar | Action |
 |---|---|---|
@@ -767,7 +773,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Not:** A timed snackbar as the only trace of a failure: it is gone before a TV user can reach it.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-01 · owner · export asks before overwriting an existing file
 
 ### D-R33 · Backup password dialog
 

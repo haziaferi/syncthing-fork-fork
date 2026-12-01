@@ -59,6 +59,7 @@ import com.nutomic.syncthingandroid.backup.ui.BackupScreenRows
 import com.nutomic.syncthingandroid.backup.ui.BackupScreenState
 import com.nutomic.syncthingandroid.backup.ui.ConfigResult
 import com.nutomic.syncthingandroid.backup.ui.ConfigResults
+import com.nutomic.syncthingandroid.backup.ui.ExportConfirm
 import com.nutomic.syncthingandroid.backup.ui.FixAction
 import com.nutomic.syncthingandroid.backup.ui.OpenedFrom
 import com.nutomic.syncthingandroid.backup.ui.PasswordDialogActions
@@ -171,6 +172,8 @@ fun SettingsBackupScreen() {
     var wrongPassword by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
+    /** The existing export file's last change, while "Replace the export file?" is open. */
+    var replaceExportAt by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(reload) {
         loaded = withContext(Dispatchers.IO) { readState(context, prefs, root) }
@@ -234,6 +237,19 @@ fun SettingsBackupScreen() {
             exporting = false
             reload++
             showResult(result, true)
+        }
+    }
+
+    /** Exports at once, or first asks when the export file already exists (R32). */
+    fun requestExport() {
+        val svc = service ?: return
+        if (exporting) return
+        uiScope.launch {
+            val existing = withContext(Dispatchers.IO) {
+                val zip = svc.backupZipFile
+                if (ExportConfirm.needed(zip)) zip.lastModified() else null
+            }
+            if (existing != null) replaceExportAt = existing else export()
         }
     }
 
@@ -310,7 +326,7 @@ fun SettingsBackupScreen() {
             RowKind.RESTORE -> navigator.navigateTo(SettingsRoute.RestoreBackup)
             RowKind.RESTORE_FROM_FILE -> chooseExportFile()
             RowKind.EXPORT_FILE -> pathDialog = PathDialog.EXPORT_FILE
-            RowKind.EXPORT -> export()
+            RowKind.EXPORT -> requestExport()
             RowKind.DESCRIPTION, RowKind.SWITCH -> Unit
         }
     }
@@ -434,6 +450,27 @@ fun SettingsBackupScreen() {
                 reload++
             },
             onDismiss = { pathDialog = null },
+        )
+    }
+
+    replaceExportAt?.let { existing ->
+        AlertDialog(
+            onDismissRequest = { replaceExportAt = null },
+            title = { Text(stringResource(R.string.fork_backup_export_confirm_title)) },
+            text = { Text(ExportConfirm.body(res, existing)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    replaceExportAt = null
+                    export()
+                }) {
+                    Text(stringResource(R.string.fork_backup_export_confirm_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { replaceExportAt = null }) {
+                    Text(stringResource(R.string.fork_action_cancel))
+                }
+            },
         )
     }
 

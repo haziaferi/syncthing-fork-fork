@@ -111,6 +111,9 @@
     <string name="fork_backup_restored">Backup restored</string>
     <string name="fork_backup_export_failed_reason">Export failed: %1$s</string>
     <string name="fork_backup_export_failed">Export failed</string>
+    <string name="fork_backup_export_confirm_title">Replace the export file?</string>
+    <string name="fork_backup_export_confirm_body">The export from %1$s is overwritten. To keep it, copy it somewhere else first.</string>
+    <string name="fork_backup_export_confirm_action">Replace</string>
     <string name="fork_backup_restore_failed_reason">Restore failed: %1$s</string>
     <string name="fork_backup_restore_failed">Restore failed. Nothing changed.</string>
     <string name="fork_backup_restore_wrong_password">Restore failed: wrong password</string>

@@ -111,6 +111,9 @@
     <string name="fork_backup_restored">Backup ripristinato</string>
     <string name="fork_backup_export_failed_reason">Esportazione non riuscita: %1$s</string>
     <string name="fork_backup_export_failed">Esportazione non riuscita</string>
+    <string name="fork_backup_export_confirm_title">Sostituire il file di esportazione?</string>
+    <string name="fork_backup_export_confirm_body">L\'esportazione del %1$s viene sovrascritta. Per conservarla, prima copiala altrove.</string>
+    <string name="fork_backup_export_confirm_action">Sostituisci</string>
     <string name="fork_backup_restore_failed_reason">Ripristino non riuscito: %1$s</string>
     <string name="fork_backup_restore_failed">Ripristino non riuscito. Non è cambiato nulla.</string>
     <string name="fork_backup_restore_wrong_password">Ripristino non riuscito: password errata</string>
