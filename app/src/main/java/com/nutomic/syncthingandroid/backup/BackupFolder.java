@@ -81,6 +81,22 @@ public final class BackupFolder {
         return entries.isEmpty() ? nowMillis : Math.max(nowMillis, entries.get(0).time);
     }
 
+    /**
+     * The UTC time in the name of an automatic backup, or -1 if the name is not one
+     * (a counter suffix such as {@code -2} is ignored).
+     */
+    public static long stampMillis(File file) {
+        Matcher m = BACKUP_NAME.matcher(file.getName());
+        if (!m.matches()) {
+            return -1;
+        }
+        try {
+            return stampFormat().parse(m.group(1)).getTime();
+        } catch (ParseException e) {
+            return -1;
+        }
+    }
+
     /** The automatic backups in {@code folder}, newest first. */
     public static List<File> list(File folder) {
         List<Entry> entries = entries(folder);

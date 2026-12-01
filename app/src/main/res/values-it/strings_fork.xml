@@ -118,4 +118,15 @@
     <string name="fork_backup_reason_folder">impossibile scrivere nella cartella</string>
     <string name="fork_backup_reason_space">memoria del telefono piena</string>
     <string name="fork_backup_reason_check">il file non ha superato il controllo</string>
+    <string name="fork_settings_needs_syncthing">Disponibile mentre Syncthing è in esecuzione</string>
+    <string name="fork_backup_internal_path">Memoria interna/%1$s</string>
+    <string name="fork_backup_restore_title">Ripristina un backup</string>
+    <plurals name="fork_backup_restore_count">
+        <item quantity="one">%1$d backup automatico, del %2$s</item>
+        <item quantity="other">%1$d backup automatici, il più recente del %2$s</item>
+    </plurals>
+    <string name="fork_backup_restore_none">Ancora nessun backup automatico</string>
+    <string name="fork_backup_restore_from_file_title">Ripristina dal file di esportazione</string>
+    <string name="fork_backup_restore_newest">Più recente</string>
+    <string name="fork_backup_restore_empty">Nessun backup in %1$s. Copia lì i file di backup, oppure ripristina da un file di esportazione.</string>
 </resources>
