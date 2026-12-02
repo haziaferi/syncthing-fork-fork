@@ -46,7 +46,7 @@ import com.nutomic.syncthingandroid.fragments.DeviceIdDialogFragment;
 import com.nutomic.syncthingandroid.fragments.DeviceListFragment;
 import com.nutomic.syncthingandroid.fragments.DrawerFragment;
 import com.nutomic.syncthingandroid.fragments.FolderListFragment;
-import com.nutomic.syncthingandroid.fragments.StatusFragment;
+import com.nutomic.syncthingandroid.status.ForkStatusFragment;
 import com.nutomic.syncthingandroid.model.Device;
 import com.nutomic.syncthingandroid.onboarding.OnboardingActivity;
 import com.nutomic.syncthingandroid.service.AppPrefs;
@@ -105,7 +105,7 @@ public class MainActivity extends SyncthingActivity
 
     private FolderListFragment mFolderListFragment;
     private DeviceListFragment mDeviceListFragment;
-    private StatusFragment     mStatusFragment;
+    private ForkStatusFragment mStatusFragment;
     private DrawerFragment     mDrawerFragment;
 
     private ActionBarDrawerToggle mDrawerToggle;
@@ -232,8 +232,8 @@ public class MainActivity extends SyncthingActivity
                     savedInstanceState, FolderListFragment.class.getName());
             mDeviceListFragment = (DeviceListFragment) fm.getFragment(
                     savedInstanceState, DeviceListFragment.class.getName());
-            mStatusFragment = (StatusFragment) fm.getFragment(
-                    savedInstanceState, StatusFragment.class.getName());
+            mStatusFragment = (ForkStatusFragment) fm.getFragment(
+                    savedInstanceState, ForkStatusFragment.class.getName());
             mDrawerFragment = (DrawerFragment) fm.getFragment(
                     savedInstanceState, DrawerFragment.class.getName());
         }
@@ -244,7 +244,7 @@ public class MainActivity extends SyncthingActivity
             mDeviceListFragment = new DeviceListFragment();
         }
         if (mStatusFragment == null) {
-            mStatusFragment = new StatusFragment();
+            mStatusFragment = new ForkStatusFragment();
         }
         if (mDrawerFragment == null) {
             mDrawerFragment = new DrawerFragment();

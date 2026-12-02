@@ -203,4 +203,11 @@
     <string name="fork_action_open_folder">Open folder</string>
     <string name="fork_backup_overdue_title">No backup for 7 days</string>
     <string name="fork_backup_overdue_waiting">Changes are waiting to be backed up.</string>
+    <string name="fork_status_details">Details</string>
+    <string name="fork_status_uptime">Uptime</string>
+    <string name="fork_status_memory">Memory</string>
+    <string name="fork_status_download">Download</string>
+    <string name="fork_status_upload">Upload</string>
+    <string name="fork_status_announce">Announce servers</string>
+    <string name="fork_status_announce_value">%1$d of %2$d connected</string>
 </resources>
