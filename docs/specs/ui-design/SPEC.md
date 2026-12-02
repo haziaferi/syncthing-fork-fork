@@ -854,7 +854,7 @@ The Quick Settings tile:
 | reason sentences | "No storage access." · "Can't write to the backup folder." · "Phone storage is full." · "The backup failed its check." · "Old backups couldn't be removed." · "No password is set." |
 | removed password | the card reads "Automatic backup is off" in place of "Backup failed", with "No password is set." |
 | last good backup | "Last good backup 20 Nov 2026, 09:14." or "No good backup yet." |
-| when the 7 days count | from the last good backup, or from the first waiting change when there was none; the 7 days count as now, and the waiting change must also be older than the job's longest wait (60 minutes, `AutoBackupScheduler.MAX_WAIT_MS`), so a change the job still covers raises nothing |
+| when the 7 days count | from the last good backup, or from the first waiting change when there was none; the waiting change must also be older than the job's longest wait (60 minutes, `AutoBackupScheduler.MAX_WAIT_MS`), so a change the job still covers raises nothing |
 
 The card shows while a failure is current (backup R17). "Change folder" and "Set password" open the backup screen, because their dialogs live there; the other actions run as in R30. A tap on the notification opens the backup screen.
 
@@ -962,8 +962,8 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 - R21 · Reasons: A unit test finds every short form at 48 characters or fewer, in every language the app ships, and the run decision for each case returns its row's words: the reasons that let it run while it runs, the reasons that stop it while it is paused.
 - R22 · Help for beginners: Each step of "Where to begin" opens its screen; each info icon opens its glossary entry; both screens work by D-pad.
 - R23 · Status destination: With Syncthing paused by a rule, Status shows the card with the word, the long reason and "Run anyway" above the details.
-- R24 · Persistent notification: In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only.
-- R25 · State button: From each state, one tap on the widget, the tile or Status reaches the result in the table, and one more tap on "Follow rules" returns control to the run conditions.
+- R24 · Persistent notification: In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only; the lock-screen version shows the word only.
+- R25 · State button: From each state, one tap on the widget, the tile or Status reaches the result in the table, and one more tap on "Follow rules" returns control to the run conditions; the tile reads its glance word and the button label as subtitle, and "Syncthing" / "Not running" with the app exited.
 - R26 · Home-screen widget: On the owner's phone (`.debug` build beside the release), the widget shows each R20 state as the table says, the button does R25's action, and turning Wi-Fi off shows "Paused" with "No Wi-Fi" within the stop delay plus 2 s.
 - R27 · Launcher shortcuts: On the owner's phone the long press shows four shortcuts, and each does its action without opening another screen first, except Show device ID and Add device.
 - R43 · Live state on the Run conditions screen: With Syncthing running on mobile data, turning "Run on mobile data" off changes the card to "Paused by your rules · On mobile data" within the stop delay (run-conditions R09) plus 2 s.
