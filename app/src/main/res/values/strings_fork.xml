@@ -170,4 +170,14 @@
     <string name="fork_settings_troubleshooting_summary">Log, issue report and database reset</string>
     <string name="fork_settings_experimental_summary">Tor and proxies</string>
     <string name="fork_settings_about_summary">Versions, licences and privacy policy</string>
+    <string name="fork_status_backup_failed">Backup failed</string>
+    <string name="fork_status_backup_off">Automatic backup is off</string>
+    <string name="fork_status_backup_reason_no_storage">No storage access.</string>
+    <string name="fork_status_backup_reason_folder">Can\'t write to the backup folder.</string>
+    <string name="fork_status_backup_reason_space">Phone storage is full.</string>
+    <string name="fork_status_backup_reason_check">The backup failed its check.</string>
+    <string name="fork_status_backup_reason_retention">Old backups couldn\'t be removed.</string>
+    <string name="fork_status_backup_reason_password">No password is set.</string>
+    <string name="fork_status_backup_last_good">Last good backup %1$s.</string>
+    <string name="fork_status_backup_none_good">No good backup yet.</string>
 </resources>

@@ -170,4 +170,14 @@
     <string name="fork_settings_troubleshooting_summary">Log, segnalazione di problemi e azzeramento del database</string>
     <string name="fork_settings_experimental_summary">Tor e proxy</string>
     <string name="fork_settings_about_summary">Versioni, licenze e informativa sulla privacy</string>
+    <string name="fork_status_backup_failed">Backup non riuscito</string>
+    <string name="fork_status_backup_off">Backup automatico disattivato</string>
+    <string name="fork_status_backup_reason_no_storage">Nessun accesso alla memoria.</string>
+    <string name="fork_status_backup_reason_folder">Impossibile scrivere nella cartella dei backup.</string>
+    <string name="fork_status_backup_reason_space">La memoria del telefono è piena.</string>
+    <string name="fork_status_backup_reason_check">Il backup non ha superato la verifica.</string>
+    <string name="fork_status_backup_reason_retention">Non è stato possibile rimuovere i backup vecchi.</string>
+    <string name="fork_status_backup_reason_password">Nessuna password impostata.</string>
+    <string name="fork_status_backup_last_good">Ultimo backup riuscito: %1$s.</string>
+    <string name="fork_status_backup_none_good">Ancora nessun backup riuscito.</string>
 </resources>
