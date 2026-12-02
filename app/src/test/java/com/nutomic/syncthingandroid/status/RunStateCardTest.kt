@@ -132,6 +132,15 @@ class RunStateCardTest {
         assertThat(m.oneLine).isEqualTo("Stopped")
     }
 
+    // SPEC:ui-design:R23
+    @Test
+    fun notRunning_noFaultReason() {
+        // Before the service reports in (a cold start), there was no fault to explain.
+        val m = RunStateCards.of(res, RunSnapshot(false, RunState.STOPPED, null, -1, 0))
+        assertThat(m.reasons).isEmpty()
+        assertThat(m.reasonAction).isNull()
+    }
+
     // SPEC:ui-design:R43
     @Test
     fun forObject_objectPaused_whileAppRuns() {

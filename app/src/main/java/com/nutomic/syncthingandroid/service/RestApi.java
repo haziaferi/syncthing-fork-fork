@@ -1337,6 +1337,9 @@ public class RestApi {
         if ("error".equals(newState)) {
             // Fork: the event has no error text; the next getFolderStatus queries it (SPEC:ui-design:R23).
             cacheEntry.getKey().stateChanged = "";
+        } else {
+            // Fork: a folder that left the error state has no error, so its card goes (SPEC:ui-design:R23).
+            cacheEntry.getKey().error = "";
         }
         mLocalCompletion.setFolderStatus(folderId, cacheEntry.getKey());
     }

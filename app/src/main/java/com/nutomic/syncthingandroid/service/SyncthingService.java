@@ -333,6 +333,11 @@ public class SyncthingService extends Service {
         if (ACTION_RESTART.equals(intent.getAction()) && mCurrentState == State.ACTIVE) {
             shutdown(State.INIT);
             launchStartupTask(SyncthingRunnable.Command.main);
+        } else if (ACTION_RESTART.equals(intent.getAction()) && mCurrentState == State.DISABLED
+                && mLastDeterminedShouldRun) {
+            // Fork: "Restart app" after a fault, which leaves Syncthing stopped though the rules let it run
+            // (SPEC:ui-design:R23).
+            launchStartupTask(SyncthingRunnable.Command.main);
         } else if (ACTION_STOP.equals(intent.getAction())) {
             if (intent.getBooleanExtra(EXTRA_STOP_AFTER_CRASHED_NATIVE, false)) {
                 /**
