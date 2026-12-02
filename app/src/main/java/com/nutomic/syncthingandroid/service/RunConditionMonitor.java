@@ -52,6 +52,8 @@ public class RunConditionMonitor {
     private final Runnable mHoldEnd = this::updateShouldRunDecision;
     private NetworkTracker mNetworkTracker;
     private boolean mShutdown = false;
+    /** The monitor not yet shut down, read by {@link #read(Context)}; set and cleared on the main thread. */
+    private static volatile @Nullable RunConditionMonitor sRunning;
     /**
      * Whether the last decision was a stop that never waits: the user's force-stop, or the end
      * of a time-schedule window, whose job rescheduling relies on an immediate stop (spec R09).
@@ -265,11 +267,15 @@ public class RunConditionMonitor {
                         triggeredSyncSleepIntervalS - elapsedSecondsSinceLastSync,
                 !mTimeConditionMatch
         );
+        sRunning = this;
     }
 
     public void shutdown() {
         LogV("Shutting down");
         mShutdown = true;
+        if (sRunning == this) {
+            sRunning = null;
+        }
         mPreferences.unregisterOnSharedPreferenceChangeListener(mPrefListener);
         mHandler.removeCallbacksAndMessages(null);
         if (mNetworkTracker != null) {
@@ -598,26 +604,43 @@ public class RunConditionMonitor {
      * through {@link NetworkSnapshot} (spec R05, R07, R08).
      */
     private DeviceConditions readDeviceConditions() {
+        return readDeviceConditions(mContext, mNetworkTracker, ENABLE_VERBOSE_LOG);
+    }
+
+    private static DeviceConditions readDeviceConditions(Context context, NetworkTracker tracker, boolean verbose) {
         DeviceConditions.Builder builder = new DeviceConditions.Builder()
-                .charging(isCharging())
-                .powerSaving(isPowerSaving())
+                .charging(isCharging(context, verbose))
+                .powerSaving(isPowerSaving(context))
                 .masterSyncEnabled(ContentResolver.getMasterSyncAutomatically());
         // DO NOT RELEASE WITH A LOG LINE PRINTING THE SSID.
-        NetworkSnapshot.fill(builder, mNetworkTracker.snapshot());
+        NetworkSnapshot.fill(builder, tracker.snapshot());
         return builder.build();
+    }
+
+    /**
+     * The current device state, for a screen that shows a decision (spec ui-design R43). It reads
+     * through the running monitor, whose network callback holds the Wi-Fi name from API 31. With no
+     * monitor, a tracker without a callback reads the networks, and the Wi-Fi name may be missing.
+     */
+    public static DeviceConditions read(Context context) {
+        RunConditionMonitor running = sRunning;
+        if (running != null) {
+            return running.readDeviceConditions();
+        }
+        return readDeviceConditions(context, new NetworkTracker(context, () -> { }), false);
     }
 
     /**
      * Functions for run condition information retrieval.
      */
-    private boolean isCharging() {
-        Intent intent = mContext.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+    private static boolean isCharging(Context context, boolean verbose) {
+        Intent intent = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (intent == null) {
-            LogV("isCharging: Checking battery status intent returned null");
+            if (verbose) Log.v(TAG, "isCharging: Checking battery status intent returned null");
             return false;
         }
         int plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1);
-        LogV("isCharging: Battery status intent extras: " + (intent.getExtras() != null ? intent.getExtras().toString() : "null"));
+        if (verbose) Log.v(TAG, "isCharging: Battery status intent extras: " + (intent.getExtras() != null ? intent.getExtras().toString() : "null"));
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return plugged == BatteryManager.BATTERY_PLUGGED_AC ||
                 plugged == BatteryManager.BATTERY_PLUGGED_USB ||
@@ -629,8 +652,8 @@ public class RunConditionMonitor {
             plugged == BatteryManager.BATTERY_PLUGGED_DOCK;
     }
 
-    private boolean isPowerSaving() {
-        PowerManager powerManager = (PowerManager) mContext.getSystemService(Context.POWER_SERVICE);
+    private static boolean isPowerSaving(Context context) {
+        PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         if (powerManager == null) {
             Log.e(TAG, "getSystemService(POWER_SERVICE) unexpectedly returned NULL.");
             return false;

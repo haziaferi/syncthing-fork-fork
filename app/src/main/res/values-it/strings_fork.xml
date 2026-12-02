@@ -210,4 +210,5 @@
     <string name="fork_status_upload">Upload</string>
     <string name="fork_status_announce">Server di annuncio</string>
     <string name="fork_status_announce_value">%1$d di %2$d connessi</string>
+    <string name="fork_run_conditions_for">Condizioni di funzionamento: %1$s</string>
 </resources>

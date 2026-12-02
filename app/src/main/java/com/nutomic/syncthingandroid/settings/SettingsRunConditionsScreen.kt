@@ -7,6 +7,7 @@ import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,8 +50,11 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.rememberPermissionState
 import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.SyncthingService
+import com.nutomic.syncthingandroid.status.RunStateCard
+import com.nutomic.syncthingandroid.status.RunStateCards
 import me.zhanghai.compose.preference.ListPreference
 import me.zhanghai.compose.preference.Preference
 import me.zhanghai.compose.preference.PreferenceCategory
@@ -116,6 +122,13 @@ fun SettingsRunConditionsScreen() {
         title = stringResource(R.string.run_conditions_title),
         description = stringResource(R.string.run_conditions_summary),
     ) {
+        // The rules' live decision, as a one-line card (SPEC:ui-design:R43).
+        item {
+            val snapshot by LiveRunState.snapshot.collectAsState()
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                RunStateCard(RunStateCards.of(LocalResources.current, snapshot), full = false, onAction = {}, onReasonAction = {})
+            }
+        }
         item {
             PreferenceCategory(
                 title = { Text(stringResource(R.string.category_wifi)) },
