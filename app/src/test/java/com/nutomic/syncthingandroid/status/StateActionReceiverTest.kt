@@ -84,4 +84,16 @@ class StateActionReceiverTest {
         assertThat(force()).isEqualTo(-1)
         assertThat(decisionRequests).isEmpty()
     }
+
+    // SPEC:ui-design:R25
+    @Test
+    fun pendingIntents_differPerAction() {
+        val pause = StateActionReceiver.pendingIntent(context, StateAction.PAUSE)
+        val runAnyway = StateActionReceiver.pendingIntent(context, StateAction.RUN_ANYWAY)
+        val follow = StateActionReceiver.pendingIntent(context, StateAction.FOLLOW_RULES)
+
+        assertThat(pause).isNotEqualTo(runAnyway)
+        assertThat(pause).isNotEqualTo(follow)
+        assertThat(runAnyway).isNotEqualTo(follow)
+    }
 }

@@ -65,11 +65,20 @@ object RunReasons {
      * state is stale (for example during the stop delay) and shows nothing.
      */
     fun shown(decision: Decision, state: RunState): List<Reason> = when (state) {
-        RunState.PAUSED_BY_YOU -> listOf(Reason.FORCE_STOP)
-        RunState.RUNNING_ANYWAY -> listOf(Reason.FORCE_START)
+        RunState.PAUSED_BY_YOU, RunState.RUNNING_ANYWAY -> listOfNotNull(forcedReason(state))
         RunState.STARTING, RunState.STOPPED -> emptyList()
         RunState.RUNNING, RunState.SYNCING -> if (decision.shouldRun) letItRun(decision) else emptyList()
         RunState.PAUSED_BY_RULES -> if (decision.shouldRun) emptyList() else stopIt(decision)
+    }
+
+    /**
+     * The user's own choice in a forced state, or null in any other. It needs no decision, so a
+     * surface without one still shows it.
+     */
+    fun forcedReason(state: RunState): Reason? = when (state) {
+        RunState.PAUSED_BY_YOU -> Reason.FORCE_STOP
+        RunState.RUNNING_ANYWAY -> Reason.FORCE_START
+        else -> null
     }
 
     /** The trailing run of reasons that let it run: the branch of the decision that succeeded. */

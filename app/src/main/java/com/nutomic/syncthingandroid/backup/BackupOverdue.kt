@@ -53,12 +53,7 @@ object BackupOverdue {
     @Synchronized
     fun check(context: Context, clock: Clock) {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        // A value of another type counts as no good backup: noting a change must not crash.
-        val lastSuccess = try {
-            prefs.getLong(AutoBackupPrefs.KEY_LAST_SUCCESS, 0L)
-        } catch (e: ClassCastException) {
-            0L
-        }
+        val lastSuccess = prefs.getLong(AutoBackupPrefs.KEY_LAST_SUCCESS, 0L)
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!due(
                 AutoBackupPrefs.isEnabled(prefs),

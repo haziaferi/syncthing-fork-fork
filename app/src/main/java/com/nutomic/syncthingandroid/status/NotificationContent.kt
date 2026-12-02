@@ -48,7 +48,8 @@ object NotificationContents {
     }
 
     private fun shortReason(res: Resources, s: RunSnapshot): String? {
-        val decision = s.decision ?: return null
+        val decision = s.decision
+            ?: return RunReasons.forcedReason(s.state)?.let { RunReasons.shortText(res, it) }
         return RunReasons.shown(decision, s.state).firstOrNull()?.let { RunReasons.shortText(res, it) }
     }
 }

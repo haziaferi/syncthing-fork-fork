@@ -43,7 +43,9 @@ class StateActionReceiver : BroadcastReceiver() {
                 // notification's plain "open the app" intent uses 0.
                 return PendingIntent.getActivity(context, REQUEST_OPEN_STATUS, open, flags)
             }
-            return PendingIntent.getBroadcast(context, 0, intent(context, action), flags)
+            // One request code per action, past 0 and 1: extras do not tell pending intents apart,
+            // so with one shared code FLAG_UPDATE_CURRENT would rewrite every action's intent.
+            return PendingIntent.getBroadcast(context, action.ordinal + 2, intent(context, action), flags)
         }
 
         private const val REQUEST_OPEN_STATUS = 1

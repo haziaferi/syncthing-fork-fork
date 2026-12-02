@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Info
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
@@ -65,7 +66,37 @@ class RunStateCardTest {
                 .containsExactly("Run conditions didn't load. Restart the app; if this comes back, report it.")
             assertThat(m.reasonAction).isNotNull()
             assertThat(res.getString(m.reasonAction!!)).isEqualTo("Restart app")
+            // R21 marks this reason a fault, so the card looks like one (R06).
+            assertThat(m.icon).isEqualTo(Icons.Outlined.ErrorOutline)
+            assertThat(m.colourRole).isEqualTo(StateColour.ERROR)
         }
+    }
+
+    // SPEC:ui-design:R06
+    @Test
+    fun locationOff_info_warning() {
+        val decision = Decision(false, listOf(Reason.LOCATION_UNAVAILABLE), false, 0)
+        val m = RunStateCards.of(res, snapshot(RunState.PAUSED_BY_RULES, decision))
+        assertThat(m.icon).isEqualTo(Icons.Outlined.Info)
+        assertThat(m.colourRole).isEqualTo(StateColour.WARNING)
+        assertThat(res.getString(m.reasonAction!!)).isEqualTo("Turn on location")
+    }
+
+    // SPEC:ui-design:R23
+    @Test
+    fun pausedByYou_noDecision_showsYourChoice() {
+        val m = RunStateCards.of(res, snapshot(RunState.PAUSED_BY_YOU))
+        assertThat(m.reasons).hasSize(1)
+        assertThat(m.oneLine).isEqualTo("Paused by you · You chose Pause")
+        assertThat(m.reasonAction).isNull()
+    }
+
+    // SPEC:ui-design:R23
+    @Test
+    fun runningAnyway_noDecision_showsYourChoice() {
+        val m = RunStateCards.of(res, snapshot(RunState.RUNNING_ANYWAY))
+        assertThat(m.reasons).hasSize(1)
+        assertThat(m.oneLine).isEqualTo("Running anyway · You chose Run anyway")
     }
 
     // SPEC:ui-design:R06
@@ -104,5 +135,13 @@ class RunStateCardTest {
         val m = RunStateCards.forObject(res, app, onMobileDataNotAllowed)
         assertThat(m).isEqualTo(RunStateCards.of(res, app))
         assertThat(m.oneLine).isEqualTo("Paused by you · You chose Pause")
+    }
+
+    // SPEC:ui-design:R43
+    @Test
+    fun forObject_objectMayRun_appSyncing_keepsSyncing() {
+        val m = RunStateCards.forObject(res, snapshot(RunState.SYNCING, onWifi), onWifi)
+        assertThat(m.word).isEqualTo("Syncing")
+        assertThat(m.oneLine).isEqualTo("Syncing · On Wi-Fi")
     }
 }

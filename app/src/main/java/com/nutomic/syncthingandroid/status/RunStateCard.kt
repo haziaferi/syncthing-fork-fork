@@ -64,8 +64,14 @@ object RunStateCards {
         val decision = s.decision
         if (decision == null) {
             // No decision while Syncthing is active: the run-condition monitor didn't load (R21's fault).
-            val active = s.state == RunState.RUNNING || s.state == RunState.SYNCING || s.state == RunState.PAUSED_BY_RULES
-            val reasons = if (active) listOf(Reason.MONITOR_NOT_LOADED) else emptyList()
+            val active = s.state == RunState.RUNNING || s.state == RunState.SYNCING ||
+                s.state == RunState.PAUSED_BY_RULES
+            val reasons = if (active) {
+                listOf(Reason.MONITOR_NOT_LOADED)
+            } else {
+                // A forced state shows the user's choice, which needs no decision.
+                listOfNotNull(RunReasons.forcedReason(s.state))
+            }
             return build(res, s.state, reasons) { RunReasons.longText(res, it, NO_DECISION) }
         }
         return build(res, s.state, RunReasons.shown(decision, s.state)) { RunReasons.longText(res, it, decision) }

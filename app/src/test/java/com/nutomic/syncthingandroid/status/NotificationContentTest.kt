@@ -96,6 +96,13 @@ class NotificationContentTest {
 
     // SPEC:ui-design:R24
     @Test
+    fun pausedByYou_noDecision_hasYourChoice() {
+        val c = content(snapshot(RunState.PAUSED_BY_YOU))
+        assertThat(c.text).isEqualTo("You chose Pause")
+    }
+
+    // SPEC:ui-design:R24
+    @Test
     fun pausedByYou_showsYourChoice() {
         val decision = Decision(true, listOf(Reason.ON_WIFI), false, 0)
         val c = content(snapshot(RunState.PAUSED_BY_YOU, decision = decision))
