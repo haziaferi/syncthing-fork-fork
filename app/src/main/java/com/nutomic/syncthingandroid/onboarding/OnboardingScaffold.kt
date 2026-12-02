@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -434,6 +435,13 @@ private fun OnboardingControls(
     }
 }
 
+/**
+ * A page dot: the current page in primary, the others in outlineVariant. Both clear the 3:1
+ * floor for graphics on surface (SPEC:ui-design:R36); surfaceVariant, used before, did not.
+ */
+internal fun pageDotColour(scheme: ColorScheme, selected: Boolean): Color =
+    if (selected) scheme.primary else scheme.outlineVariant
+
 @Composable
 private fun PageIndicator(
     pageIndex: Int,
@@ -449,11 +457,7 @@ private fun PageIndicator(
                 modifier = Modifier
                     .size(if (selected) 10.dp else 8.dp)
                     .background(
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
+                        color = pageDotColour(MaterialTheme.colorScheme, selected),
                         shape = CircleShape,
                     ),
             )
