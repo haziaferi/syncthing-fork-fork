@@ -1526,13 +1526,13 @@ public class RestApi {
                 (totalSyncCompletion == mLastTotalSyncCompletion)) {
             return;
         }
+        LiveRunState.onCompletion(totalSyncCompletion, onlineDeviceCount);
         mNotificationHandler.updatePersistentNotification(
                 (SyncthingService) mContext,
                 false,                                              // Do not persist previous notification text.
                 onlineDeviceCount,
                 totalSyncCompletion
         );
-        LiveRunState.onCompletion(totalSyncCompletion, onlineDeviceCount);
         mLastOnlineDeviceCount = onlineDeviceCount;
         mLastTotalSyncCompletion = totalSyncCompletion;
     }

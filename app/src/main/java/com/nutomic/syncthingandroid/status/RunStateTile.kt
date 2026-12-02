@@ -37,6 +37,11 @@ class RunStateTile : TileService() {
         super.onStopListening()
     }
 
+    override fun onDestroy() {
+        LiveRunState.removeListener(listener)
+        super.onDestroy()
+    }
+
     override fun onClick() {
         super.onClick()
         val model = TileModels.of(resources, LiveRunState.current())

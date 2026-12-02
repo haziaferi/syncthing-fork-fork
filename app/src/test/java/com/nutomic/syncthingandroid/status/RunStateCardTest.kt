@@ -121,6 +121,17 @@ class RunStateCardTest {
         assertThat(m.action).isEqualTo(StateAction.OPEN_STATUS)
     }
 
+    // SPEC:ui-design:R23
+    @Test
+    fun stopped_reasonAndRestart() {
+        val m = RunStateCards.of(res, snapshot(RunState.STOPPED))
+        assertThat(m.reasons).containsExactly(
+            "Syncthing stopped because of an error. Restart the app; if this comes back, report it.",
+        )
+        assertThat(m.reasonAction).isEqualTo(com.nutomic.syncthingandroid.R.string.fork_action_restart_app)
+        assertThat(m.oneLine).isEqualTo("Stopped")
+    }
+
     // SPEC:ui-design:R43
     @Test
     fun forObject_objectPaused_whileAppRuns() {

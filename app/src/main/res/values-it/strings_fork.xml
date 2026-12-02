@@ -83,6 +83,7 @@
     </plurals>
     <string name="fork_action_turn_on_location">Attiva la posizione</string>
     <string name="fork_action_restart_app">Riavvia l\'app</string>
+    <string name="fork_reason_stopped_long">Syncthing si è fermato per un errore. Riavvia l\'app; se si ripete, segnalalo.</string>
     <string name="fork_backup_status_up_to_date">Aggiornato · ultimo backup %1$s</string>
     <string name="fork_backup_status_change_waiting">Modifica in attesa · ultimo backup %1$s</string>
     <string name="fork_backup_status_none_yet">Nessun backup ancora · il primo seguirà la prossima modifica</string>

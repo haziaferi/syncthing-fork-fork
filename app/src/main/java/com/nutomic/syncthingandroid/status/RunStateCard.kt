@@ -73,9 +73,18 @@ object RunStateCards {
                 listOfNotNull(RunReasons.forcedReason(s.state))
             }
             return build(res, s.state, reasons) { RunReasons.longText(res, it, NO_DECISION) }
+                .withStoppedHelp(res, s.state)
         }
         return build(res, s.state, RunReasons.shown(decision, s.state)) { RunReasons.longText(res, it, decision) }
+            .withStoppedHelp(res, s.state)
     }
+
+    /** A fault gives Status a reason and a way out (SPEC:ui-design:R23); the one-line card stays the word. */
+    private fun RunStateCardModel.withStoppedHelp(res: Resources, state: RunState): RunStateCardModel =
+        if (state != RunState.STOPPED) this else copy(
+            reasons = listOf(res.getString(R.string.fork_reason_stopped_long)),
+            reasonAction = R.string.fork_action_restart_app,
+        )
 
     /**
      * The card on a folder's or device's Run conditions screen (SPEC:ui-design:R43): while the app
