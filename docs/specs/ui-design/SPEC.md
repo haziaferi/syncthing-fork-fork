@@ -554,7 +554,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R23 · Status destination
 
-**Rule:** Status shows, from the top, a run-state card, one card per open fault, and the details. The gradient segmented button and the "Reason:\n- …" list (`StatusFragment.java:158-234`) go.
+**Rule:** Status shows, from the top, a run-state card, one card per open fault (including one card per folder with an error), and the details. The gradient segmented button and the "Reason:\n- …" list (`StatusFragment.java:158-234`) go.
 
 **Values:**
 
@@ -562,7 +562,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 |---|---|
 | run-state card | R06 icon, R20 word, every reason in long form (R21) as plain sentences, R25's button |
 | fault cards | one per open fault: a backup failure (R34), a folder error; each with its action |
-| folder card | one per folder whose status is "error" or that has pull errors; title is the folder label, or the id when the label is empty; text "Can't sync: …" (the error) or "N files couldn't sync" ("1 file couldn't sync"), the error text first when both apply; action "Open folder", which opens that folder |
+| folder card | one per folder whose status is "error" or that has pull errors; title is the folder label, or the id when the label is empty; text "Can't sync: …" (the error) or "N files couldn't sync" ("1 file couldn't sync"), the error text first when both apply; "Can't sync this folder." for an error with no text and no failed files; action "Open folder", which opens that folder |
 | details | label and value rows: "Uptime" (as "%dd %02dh %02dm"), "Memory", "Download" and "Upload" (rate and total), "Announce servers" (as "2 of 3 connected"); announce servers hidden when none are configured |
 
 **Acceptance:** With Syncthing paused by a rule, Status shows the card with the word, the long reason and "Run anyway" above the details.
@@ -592,13 +592,13 @@ Syncing with no devices left (completion below 0) counts as Running with "No dev
 
 **Evidence:** Today it shows a title only, with "Exit" as its one action (`NotificationHandler.java:146-219`); `:74` sets the lock-screen visibility on the wrong channel.
 
-**Acceptance:** In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only.
+**Acceptance:** In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only; the lock-screen version shows the word only.
 
 **Since:** 2026-12-02 · owner · text per state, public version, private channels
 
 ### D-R25 · State button
 
-**Rule:** Every surface that changes the run state shows one button whose action follows the state, as the table says. The Quick Settings Force tile uses the same logic: its label is the R20 word and a tap does the button's action.
+**Rule:** Every surface that changes the run state shows one button whose action follows the state, as the table says. The Quick Settings Force tile uses the same logic: its label is the R20 glance word and a tap does the button's action.
 
 **Values:**
 
@@ -623,7 +623,7 @@ The Quick Settings tile:
 
 **Evidence:** Owner ruling 23, 2026-11-25. Today the tile cycles Follow, Force start, Force stop (`QuickSettingsTileForce.java:54-102`).
 
-**Acceptance:** From each state, one tap on the widget, the tile or Status reaches the result in the table, and one more tap on "Follow rules" returns control to the run conditions.
+**Acceptance:** From each state, one tap on the widget, the tile or Status reaches the result in the table, and one more tap on "Follow rules" returns control to the run conditions; the tile reads its glance word and the button label as subtitle, and "Syncthing" / "Not running" with the app exited.
 
 **Not:** A three-way cycle: a forced state is two taps away from the rules.
 
@@ -854,7 +854,7 @@ The Quick Settings tile:
 | reason sentences | "No storage access." · "Can't write to the backup folder." · "Phone storage is full." · "The backup failed its check." · "Old backups couldn't be removed." · "No password is set." |
 | removed password | the card reads "Automatic backup is off" in place of "Backup failed", with "No password is set." |
 | last good backup | "Last good backup 20 Nov 2026, 09:14." or "No good backup yet." |
-| when the 7 days count | from the last good backup, or from the first waiting change when there was none |
+| when the 7 days count | from the last good backup, or from the first waiting change when there was none; the 7 days count as now, and the waiting change must also be older than the job's longest wait (60 minutes, `AutoBackupScheduler.MAX_WAIT_MS`), so a change the job still covers raises nothing |
 
 The card shows while a failure is current (backup R17). "Change folder" and "Set password" open the backup screen, because their dialogs live there; the other actions run as in R30. A tap on the notification opens the backup screen.
 
