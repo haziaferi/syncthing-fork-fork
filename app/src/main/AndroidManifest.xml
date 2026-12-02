@@ -272,9 +272,9 @@
              </meta-data>
          </provider>
         <service
-            android:name=".service.QuickSettingsTileForce"
-            android:label="@string/qs_force_label"
-            android:icon="@drawable/ic_qs_force"
+            android:name=".status.RunStateTile"
+            android:label="@string/fork_tile_app_label"
+            android:icon="@drawable/fork_ic_state_running"
             android:exported="true"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             tools:targetApi="24">

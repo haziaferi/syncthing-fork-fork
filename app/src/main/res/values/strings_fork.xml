@@ -192,4 +192,6 @@
     </plurals>
     <string name="fork_notification_no_devices">No devices connected</string>
     <string name="fork_notification_stopped_text">Open Status to see why.</string>
+    <string name="fork_tile_app_label">Syncthing</string>
+    <string name="fork_tile_not_running">Not running</string>
 </resources>

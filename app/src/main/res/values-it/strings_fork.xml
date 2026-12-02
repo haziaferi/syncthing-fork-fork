@@ -192,4 +192,6 @@
     </plurals>
     <string name="fork_notification_no_devices">Nessun dispositivo connesso</string>
     <string name="fork_notification_stopped_text">Apri Stato per vedere il motivo.</string>
+    <string name="fork_tile_app_label">Syncthing</string>
+    <string name="fork_tile_not_running">Non in esecuzione</string>
 </resources>
