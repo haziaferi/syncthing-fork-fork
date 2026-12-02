@@ -147,6 +147,30 @@ class LiveRunStateTest {
     }
 
     @Test
+    fun portTakenAfterRestart_isStopped() {
+        LiveRunState.onServiceState(State.INIT)
+        LiveRunState.onFault()
+
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
+    }
+
+    // SPEC:ui-design:R25
+    @Test
+    fun faultThenPause_isPausedByYou() {
+        LiveRunState.onServiceState(State.ERROR)
+        LiveRunState.onServiceState(State.DISABLED)
+
+        LiveRunState.onForceChoice(Constants.BTNSTATE_FORCE_STOP)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.PAUSED_BY_YOU)
+
+        LiveRunState.onForceChoice(Constants.BTNSTATE_FORCE_START)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.RUNNING_ANYWAY)
+
+        LiveRunState.onForceChoice(Constants.BTNSTATE_NO_FORCE_START_STOP)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
+    }
+
+    @Test
     fun completionAfterGone_ignored() {
         LiveRunState.onServiceState(State.ACTIVE)
         LiveRunState.onServiceGone()

@@ -114,7 +114,8 @@ class RunConditionMonitorPrefsTest {
 
         assertThat(monitor.lastDecision).isSameInstanceAs(before)
 
-        // The listener is gone too: a force change no longer reaches the live state.
+        // The half above also passes from mShutdown alone. This half is the proof that the
+        // listener is unregistered: a force change no longer reaches the live state.
         LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
         prefs.edit().putInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_FORCE_STOP).commit()
         idle()
