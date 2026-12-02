@@ -169,6 +169,7 @@ public final class AutoBackupScheduler {
         JobScheduler jobScheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         jobScheduler.cancel(JOB_ID);
         clearPendingChange(context);
+        BackupOverdue.check(context, Clock.SYSTEM);
     }
 
     public static synchronized void clearPendingChange(Context context) {

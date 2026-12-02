@@ -31,10 +31,13 @@ object BackupOverdue {
 
     /**
      * The feature is on, a change is waiting, and the last good backup (or, with none, the
-     * first waiting change) is 7 days old or more.
+     * first waiting change) is 7 days old or more. The change must also have waited longer than
+     * the job's longest wait ([AutoBackupScheduler.MAX_WAIT_MS]), so a fresh change after a quiet
+     * week, which the job still covers, raises nothing.
      */
     fun due(enabled: Boolean, lastSuccess: Long, pendingChangeAt: Long, now: Long): Boolean =
         enabled && pendingChangeAt > 0 &&
+            now - pendingChangeAt >= AutoBackupScheduler.MAX_WAIT_MS &&
             now - (if (lastSuccess > 0) lastSuccess else pendingChangeAt) >= OVERDUE_MS
 
     /** The current failure's reason as a sentence, or that changes are waiting. */
@@ -47,6 +50,7 @@ object BackupOverdue {
 
     /** Posts the notification when [due], and cancels it otherwise. */
     @JvmStatic
+    @Synchronized
     fun check(context: Context, clock: Clock) {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         // A value of another type counts as no good backup: noting a change must not crash.

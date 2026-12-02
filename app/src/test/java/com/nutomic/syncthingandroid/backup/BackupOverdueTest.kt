@@ -45,6 +45,17 @@ class BackupOverdueTest {
     @Test
     fun due_sevenDaysAfterLastSuccess_withChange() {
         assertThat(BackupOverdue.due(true, now - 7 * day, now - 6 * day, now)).isTrue()
+        assertThat(BackupOverdue.due(true, now - 7 * day, now - AutoBackupScheduler.MAX_WAIT_MS, now))
+            .isTrue()
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun due_freshChangeAfterQuietWeek_notDue() {
+        // The job still covers a change younger than its longest wait.
+        assertThat(BackupOverdue.due(true, now - 30 * day, now - 60_000L, now)).isFalse()
+        assertThat(BackupOverdue.due(true, now - 30 * day, now - AutoBackupScheduler.MAX_WAIT_MS + 1, now))
+            .isFalse()
     }
 
     // SPEC:auto-config-backup:R17
@@ -90,17 +101,25 @@ class BackupOverdueTest {
             .isEqualTo("Changes are waiting to be backed up.")
     }
 
-    // SPEC:auto-config-backup:R17
-    @Test
-    fun check_postsThenCancelsAfterGoodBackup() {
-        val clock = Clock { now }
+    private val clock = Clock { now }
+
+    /** The feature on, the last good backup 8 days old, a change waiting for 7 days. */
+    private fun makeDue() {
         prefs.edit()
             .putBoolean(AutoBackupPrefs.KEY_ENABLED, true)
             .putLong(AutoBackupPrefs.KEY_LAST_SUCCESS, now - 8 * day)
             .commit()
         context.getSharedPreferences(AutoBackupScheduler.STATE_PREFS, Context.MODE_PRIVATE)
             .edit().putLong(AutoBackupScheduler.KEY_FIRST_CHANGE, now - 7 * day).commit()
-        val manager = shadowOf(context.getSystemService(NotificationManager::class.java))
+    }
+
+    private fun manager() = shadowOf(context.getSystemService(NotificationManager::class.java))
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun check_postsThenCancelsAfterGoodBackup() {
+        makeDue()
+        val manager = manager()
 
         BackupOverdue.check(context, clock)
 
@@ -110,9 +129,39 @@ class BackupOverdueTest {
         assertThat(posted.extras.getString(Notification.EXTRA_TEXT))
             .isEqualTo("Changes are waiting to be backed up.")
         assertThat(posted.contentIntent).isNotNull()
+        assertThat(posted.actions ?: emptyArray()).isEmpty()
 
         AutoBackupPrefs.recordSuccess(prefs, now, "hash")
         BackupOverdue.check(context, clock)
+
+        assertThat(manager.getNotification(BackupOverdue.NOTIFICATION_ID)).isNull()
+    }
+
+    // SPEC:ui-design:R34
+    @Test
+    fun check_currentFailure_reasonAndFixAction() {
+        makeDue()
+        failure(now - day, FailureReason.NO_STORAGE_ACCESS)
+
+        BackupOverdue.check(context, clock)
+
+        val posted = manager().getNotification(BackupOverdue.NOTIFICATION_ID)
+        assertThat(posted.extras.getString(Notification.EXTRA_TEXT)).isEqualTo("No storage access.")
+        assertThat(posted.actions).hasLength(1)
+        assertThat(posted.actions[0].title.toString()).isEqualTo("Allow storage access")
+        assertThat(posted.actions[0].actionIntent).isNotNull()
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun featureOff_cancelsShownNotification() {
+        makeDue()
+        val manager = manager()
+        BackupOverdue.check(context, clock)
+        assertThat(manager.getNotification(BackupOverdue.NOTIFICATION_ID)).isNotNull()
+
+        prefs.edit().putBoolean(AutoBackupPrefs.KEY_ENABLED, false).commit()
+        AutoBackupScheduler.onPreferenceChanged(context, prefs, AutoBackupPrefs.KEY_ENABLED, clock)
 
         assertThat(manager.getNotification(BackupOverdue.NOTIFICATION_ID)).isNull()
     }
