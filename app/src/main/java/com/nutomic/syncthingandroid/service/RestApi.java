@@ -1334,6 +1334,10 @@ public class RestApi {
     public void updateLocalFolderState(final String folderId, final String newState) {
         final Map.Entry<FolderStatus, CachedFolderStatus> cacheEntry = mLocalCompletion.getFolderStatus(folderId);
         cacheEntry.getKey().state = newState;
+        if ("error".equals(newState)) {
+            // Fork: the event has no error text; the next getFolderStatus queries it (SPEC:ui-design:R23).
+            cacheEntry.getKey().stateChanged = "";
+        }
         mLocalCompletion.setFolderStatus(folderId, cacheEntry.getKey());
     }
 

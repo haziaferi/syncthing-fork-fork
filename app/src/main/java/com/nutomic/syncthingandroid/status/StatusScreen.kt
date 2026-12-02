@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +39,9 @@ fun StatusScreen(
     onReasonAction: (Int) -> Unit,
     onFault: (FaultAction) -> Unit,
 ) {
+    // The Surface gives the screen its background and onSurface text colour; without it, text
+    // outside a card falls back to black (SPEC:ui-design:R36).
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         // 88 dp at the bottom keeps the last row clear of the main screen's exit button.
@@ -65,6 +69,7 @@ fun StatusScreen(
                 }
             }
         }
+    }
     }
 }
 
