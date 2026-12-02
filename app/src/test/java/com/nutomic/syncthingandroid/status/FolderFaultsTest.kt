@@ -92,6 +92,17 @@ class FolderFaultsTest {
 
     // SPEC:ui-design:R23
     @Test
+    fun errorStateNoTextNoPullErrors_cantSyncThisFolder() {
+        val list = cards(
+            listOf(folder("a", "A")),
+            mapOf("a" to status(state = "error")),
+        )
+
+        assertThat(list.single().text).isEqualTo("Can't sync this folder.")
+    }
+
+    // SPEC:ui-design:R23
+    @Test
     fun blankLabel_titleIsId() {
         val list = cards(
             listOf(folder("abcd-1234", "  ")),
