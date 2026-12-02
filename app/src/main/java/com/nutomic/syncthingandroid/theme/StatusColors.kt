@@ -8,8 +8,8 @@ import androidx.compose.ui.graphics.Color
  * palette's primary, muted and error roles, plus fixed warning and success, R05), so they stay
  * apart for colour-blind users whatever the wallpaper; wallpaper mode does not change them.
  *
- * Per R06, text may be drawn in a status colour only where `Contrast.ratio(colour, surface) >= 7.0`;
- * otherwise the colour goes on the icon and the word stays in the body-text colour.
+ * Per SPEC:ui-design:R06, text may be drawn in a status colour only where it reaches 7:1 on every
+ * surface it is drawn on; otherwise the colour goes on the icon and the word stays in the body-text colour.
  */
 data class StatusColors(
     val running: Color,
@@ -24,7 +24,7 @@ data class StatusColors(
             return StatusColors(
                 running = scheme.primary,
                 paused = scheme.onSurfaceVariant,
-                // Warning and success are icon colours: 3:1 on every brand container (R36); the
+                // Warning and success are icon colours: 3:1 on every brand container (SPEC:ui-design:R36); the
                 // wallpaper scheme moves its containers until they clear it too (ContrastFloors).
                 warning = if (dark) Color(0xffffc107) else Color(0xffa47b00),
                 error = scheme.error,

@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** An error line in a dialog: the error icon beside the words, both in the error colour (R06). */
+/** An error line in a dialog: the error icon beside the words, both in the error colour (SPEC:ui-design:R06). */
 @Composable
 fun DialogErrorText(text: String) {
     val error = MaterialTheme.colorScheme.error

@@ -14,7 +14,10 @@ import org.junit.Test
  */
 class ContainerContrastTest {
 
-    private val seeds = listOf(0xff0f8ecc.toInt(), 0xffb3261e.toInt(), 0xff808080.toInt(), 0xff2e7d32.toInt())
+    private val seeds = listOf(
+        0xff0f8ecc.toInt(), 0xffb3261e.toInt(), 0xff808080.toInt(), 0xff2e7d32.toInt(),
+        0xffffd600.toInt(), 0xff6750a4.toInt(),
+    )
 
     /** Every background a text or icon colour of the app is drawn on. */
     private val surfaces: List<Pair<String, (ColorScheme) -> Color>> = listOf(
@@ -46,6 +49,8 @@ class ContainerContrastTest {
         Triple("onError/error", { it.onError }, { it.error }),
         Triple("onErrorContainer/errorContainer", { it.onErrorContainer }, { it.errorContainer }),
         Triple("inverseOnSurface/inverseSurface", { it.inverseOnSurface }, { it.inverseSurface }),
+        // A snackbar's action label.
+        Triple("inversePrimary/inverseSurface", { it.inversePrimary }, { it.inverseSurface }),
     )
 
     private fun schemes(): List<Pair<String, ColorScheme>> = buildList {

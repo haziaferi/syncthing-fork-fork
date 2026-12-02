@@ -70,7 +70,10 @@ object ContrastFloors {
         val (onTc, tc) = labelOnFill(s.onTertiaryContainer, s.tertiaryContainer)
         val (onEc, ec) = labelOnFill(s.onErrorContainer, s.errorContainer)
         val (inverseOn, inverse) = labelOnFill(s.inverseOnSurface, s.inverseSurface)
+        // Snackbar actions draw inversePrimary on inverseSurface: check it again on the final fill.
+        val (inversePrimary, _) = labelOnFill(s.inversePrimary, inverse, fillFixed = true)
         return s.copy(
+            inversePrimary = inversePrimary,
             onPrimary = onPrimary, primary = primary,
             onError = onError, error = error,
             onPrimaryContainer = onPc, primaryContainer = pc,

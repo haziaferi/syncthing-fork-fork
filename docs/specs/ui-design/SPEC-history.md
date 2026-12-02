@@ -74,5 +74,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-01 · R29 · changed · two rows for no backup yet with a change waiting, and failing · owner
 - 2026-12-01 · R15 · changed · Values table with the eight root summaries · owner
 - 2026-12-01 · R32 · changed · export asks before overwriting an existing file · owner
-- 2026-12-02 · R05 · changed · muted #3c4b54 / #a8bdc9, error #970010 / #ffa197, warning #a47b00, success #277c3e / #38863b, surface steps pinned closer to surface; 7:1 on every container · owner
-- 2026-12-02 · R36 · changed · floors hold on every container and fill, both colour sources; ContrastFloors · owner
+- 2026-12-02 · R05 · changed · muted, error, warning, success, surface steps and light container fills moved for 7:1 on every container (values in Evidence) · owner (approved 2026-12-02)
+- 2026-12-02 · R36 · changed · floors hold on every container and fill, both colour sources; ContrastFloors · owner (approved 2026-12-02)
