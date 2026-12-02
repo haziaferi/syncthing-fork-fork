@@ -385,6 +385,7 @@ public class MainActivity extends SyncthingActivity
         if (action != null) {
             if (ACTION_EXIT.equals(action)) {
                 Log.i(TAG, "Exit app requested by notification action");
+                com.nutomic.syncthingandroid.runstate.LiveRunState.onUserExit();
                 stopService(new Intent(this, SyncthingService.class));
                 finishAndRemoveTask();
             }
@@ -673,6 +674,7 @@ public class MainActivity extends SyncthingActivity
             return;
         }
         Log.i(TAG, "Exiting app on user request");
+        com.nutomic.syncthingandroid.runstate.LiveRunState.onUserExit();
         stopService(new Intent(this, SyncthingService.class));
         finishAndRemoveTask();
     }

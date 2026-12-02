@@ -135,6 +135,20 @@ class LiveRunStateTest {
         assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
     }
 
+    // SPEC:ui-design:R20
+    @Test
+    fun userExit_clearsFault() {
+        LiveRunState.onServiceState(State.ACTIVE)
+        LiveRunState.onFault()
+        LiveRunState.onServiceState(State.DISABLED)
+        LiveRunState.onUserExit()
+        LiveRunState.onServiceGone()
+
+        // Reopened while the rules pause it: no fault is shown until one happens again.
+        LiveRunState.onServiceState(State.DISABLED)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.PAUSED_BY_RULES)
+    }
+
     @Test
     fun faultClearedByStarting() {
         LiveRunState.onServiceState(State.ERROR)

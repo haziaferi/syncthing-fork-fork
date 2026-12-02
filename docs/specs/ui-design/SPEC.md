@@ -483,13 +483,13 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | forced to run | "Running anyway" | "Forced to run", "FORCE START" |
 | forced to stop | "Paused by you" | "Forced to stop", "FORCE STOP" |
 | starting | "Starting" | "Syncthing is starting." |
-| stopped by a fault | "Stopped" | "Terminated", "Crashed" |
+| stopped by a fault (until Syncthing starts again or the user chooses Exit) | "Stopped" | "Terminated", "Crashed" |
 
 **Evidence:** Owner ruling 22, 2026-11-25. Today's words: `strings.xml:943-958`, `:236-240`, `:1124-1126`.
 
 **Acceptance:** A unit test maps each run state to its word, and the notification, tile and widget code take the word from that one mapping.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-02 · owner · Stopped ends at the next start or at Exit
 
 ### D-R21 · Reasons
 

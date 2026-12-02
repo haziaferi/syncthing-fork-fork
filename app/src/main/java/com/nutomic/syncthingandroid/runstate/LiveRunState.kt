@@ -86,6 +86,15 @@ object LiveRunState {
         fault = true
     }
 
+    /**
+     * The user chose Exit. A fault is forgotten: one that persists comes back when Syncthing next
+     * starts, and until then the rules' own word is the truthful one.
+     */
+    @JvmStatic
+    fun onUserExit() = update {
+        fault = false
+    }
+
     @JvmStatic
     fun onServiceGone() = update {
         serviceState = null

@@ -83,7 +83,8 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-02 · R25 · changed · tile label, subtitle, states and not-running case · owner
 - 2026-12-02 · R34 · changed · reason sentences, waiting text, 7-day count, fix actions · owner
 - 2026-12-02 · R43 · changed · card format and per-object rule · owner
-2026-12-02 · R23 · changed · one card per folder with an error; "Can't sync this folder." for an error with no text · runner
-2026-12-02 · R24 · changed · acceptance: lock-screen version shows the word only · runner
-2026-12-02 · R25 · changed · tile label is the R20 glance word; acceptance covers subtitle and app exited · runner
-2026-12-02 · R34 · changed · the waiting change must be older than the job's longest wait · runner
+- 2026-12-02 · R23 · changed · one card per folder with an error; "Can't sync this folder." for an error with no text · runner
+- 2026-12-02 · R24 · changed · acceptance: lock-screen version shows the word only · runner
+- 2026-12-02 · R25 · changed · tile label is the R20 glance word; acceptance covers subtitle and app exited · runner
+- 2026-12-02 · R34 · changed · the waiting change must be older than the job's longest wait · runner
+- 2026-12-02 · R20 · changed · Stopped lasts until Syncthing starts again or the user chooses Exit · owner
