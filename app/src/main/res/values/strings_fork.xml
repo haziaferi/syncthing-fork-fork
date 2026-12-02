@@ -83,6 +83,7 @@
     </plurals>
     <string name="fork_action_turn_on_location">Turn on location</string>
     <string name="fork_action_restart_app">Restart app</string>
+    <string name="fork_reason_stopped_long">Syncthing stopped because of an error. Restart the app; if this comes back, report it.</string>
     <string name="fork_backup_status_up_to_date">Up to date · last backup %1$s</string>
     <string name="fork_backup_status_change_waiting">Change waiting · last backup %1$s</string>
     <string name="fork_backup_status_none_yet">No backup yet · the first follows your next change</string>
@@ -170,4 +171,45 @@
     <string name="fork_settings_troubleshooting_summary">Log, issue report and database reset</string>
     <string name="fork_settings_experimental_summary">Tor and proxies</string>
     <string name="fork_settings_about_summary">Versions, licences and privacy policy</string>
+    <string name="fork_status_backup_failed">Backup failed</string>
+    <string name="fork_status_backup_off">Automatic backup is off</string>
+    <string name="fork_status_backup_reason_no_storage">No storage access.</string>
+    <string name="fork_status_backup_reason_folder">Can\'t write to the backup folder.</string>
+    <string name="fork_status_backup_reason_space">Phone storage is full.</string>
+    <string name="fork_status_backup_reason_check">The backup failed its check.</string>
+    <string name="fork_status_backup_reason_retention">Old backups couldn\'t be removed.</string>
+    <string name="fork_status_backup_reason_password">No password is set.</string>
+    <string name="fork_status_backup_last_good">Last good backup %1$s.</string>
+    <string name="fork_status_backup_none_good">No good backup yet.</string>
+    <string name="fork_state_with_reason">%1$s · %2$s</string>
+    <string name="fork_notification_progress">%1$s · %2$d%%</string>
+    <plurals name="fork_notification_up_to_date">
+        <item quantity="one">Up to date · %d device</item>
+        <item quantity="other">Up to date · %d devices</item>
+    </plurals>
+    <plurals name="fork_notification_devices_connected">
+        <item quantity="one">%d device connected</item>
+        <item quantity="other">%d devices connected</item>
+    </plurals>
+    <string name="fork_notification_no_devices">No devices connected</string>
+    <string name="fork_notification_stopped_text">Open Status to see why.</string>
+    <string name="fork_tile_app_label">Syncthing</string>
+    <string name="fork_tile_not_running">Not running</string>
+    <string name="fork_status_folder_error">Can\'t sync: %1$s</string>
+    <plurals name="fork_status_folder_pull_errors">
+        <item quantity="one">%d file couldn\'t sync</item>
+        <item quantity="other">%d files couldn\'t sync</item>
+    </plurals>
+    <string name="fork_status_folder_error_unknown">Can\'t sync this folder.</string>
+    <string name="fork_action_open_folder">Open folder</string>
+    <string name="fork_backup_overdue_title">No backup for 7 days</string>
+    <string name="fork_backup_overdue_waiting">Changes are waiting to be backed up.</string>
+    <string name="fork_status_details">Details</string>
+    <string name="fork_status_uptime">Uptime</string>
+    <string name="fork_status_memory">Memory</string>
+    <string name="fork_status_download">Download</string>
+    <string name="fork_status_upload">Upload</string>
+    <string name="fork_status_announce">Announce servers</string>
+    <string name="fork_status_announce_value">%1$d of %2$d connected</string>
+    <string name="fork_run_conditions_for">Run conditions: %1$s</string>
 </resources>

@@ -20,7 +20,12 @@ import android.util.Log;
 
 import com.nutomic.syncthingandroid.R;
 import com.nutomic.syncthingandroid.SyncthingApp;
+import com.nutomic.syncthingandroid.runstate.LiveRunState;
 import com.nutomic.syncthingandroid.util.JobUtils;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import javax.inject.Inject;
 
@@ -47,11 +52,41 @@ public class RunConditionMonitor {
     private final Runnable mHoldEnd = this::updateShouldRunDecision;
     private NetworkTracker mNetworkTracker;
     private boolean mShutdown = false;
+    /** The monitor not yet shut down, read by {@link #read(Context)}; set and cleared on the main thread. */
+    private static volatile @Nullable RunConditionMonitor sRunning;
     /**
      * Whether the last decision was a stop that never waits: the user's force-stop, or the end
      * of a time-schedule window, whose job rescheduling relies on an immediate stop (spec R09).
      */
     private boolean mLastDecisionStopsAtOnce = false;
+    /** The last decision {@link #decideShouldRun} made, or null before the first. */
+    private @Nullable RunConditionEvaluator.Decision mLastDecision = null;
+
+    /** The app-wide run-condition keys the Run conditions screen writes (spec ui-design R43). */
+    private static final Set<String> APP_WIDE_RUN_CONDITION_KEYS = new HashSet<>(Arrays.asList(
+            Constants.PREF_RUN_ON_WIFI,
+            Constants.PREF_RUN_ON_METERED_WIFI,
+            Constants.PREF_USE_WIFI_SSID_WHITELIST,
+            Constants.PREF_WIFI_SSID_WHITELIST,
+            Constants.PREF_RUN_ON_MOBILE_DATA,
+            Constants.PREF_RUN_ON_ROAMING,
+            Constants.PREF_POWER_SOURCE,
+            Constants.PREF_RESPECT_BATTERY_SAVING,
+            Constants.PREF_RESPECT_MASTER_SYNC,
+            Constants.PREF_RUN_IN_FLIGHT_MODE,
+            Constants.PREF_RUN_ON_TIME_SCHEDULE,
+            Constants.PREF_SYNC_DURATION_MINUTES,
+            Constants.PREF_SLEEP_INTERVAL_MINUTES));
+
+    /** Re-decides when a run condition changes, and passes the force choice on (spec ui-design R43). */
+    private final SharedPreferences.OnSharedPreferenceChangeListener mPrefListener = (prefs, key) -> {
+        if (Constants.PREF_BTNSTATE_FORCE_START_STOP.equals(key)) {
+            LiveRunState.onForceChoice(prefs.getInt(key, Constants.BTNSTATE_NO_FORCE_START_STOP));
+        }
+        if (isRunConditionKey(key)) {
+            updateShouldRunDecision();
+        }
+    };
 
     public static final String ACTION_SYNC_TRIGGER_FIRED =
         ".service.RunConditionMonitor.ACTION_SYNC_TRIGGER_FIRED";
@@ -208,6 +243,8 @@ public class RunConditionMonitor {
             lastSyncTimeSinceBootMillisecs = 0;
         }
 
+        mPreferences.registerOnSharedPreferenceChangeListener(mPrefListener);
+
         // Initially determine if syncthing should run under current circumstances.
         updateShouldRunDecision();
 
@@ -230,11 +267,16 @@ public class RunConditionMonitor {
                         triggeredSyncSleepIntervalS - elapsedSecondsSinceLastSync,
                 !mTimeConditionMatch
         );
+        sRunning = this;
     }
 
     public void shutdown() {
         LogV("Shutting down");
         mShutdown = true;
+        if (sRunning == this) {
+            sRunning = null;
+        }
+        mPreferences.unregisterOnSharedPreferenceChangeListener(mPrefListener);
         mHandler.removeCallbacksAndMessages(null);
         if (mNetworkTracker != null) {
             mNetworkTracker.stop();
@@ -495,8 +537,28 @@ public class RunConditionMonitor {
         mLastDecisionStopsAtOnce = decision.reasons.contains(RunConditionEvaluator.Reason.FORCE_STOP)
                 || decision.reasons.contains(RunConditionEvaluator.Reason.NOT_WITHIN_TIME_FRAME);
         mRunDecisionExplanation = formatExplanation(res, decision);
+        mLastDecision = decision;
+        LiveRunState.onDecision(decision);
         LogV("decideShouldRun: " + device + ", reasons=" + decision.reasons + " => " + decision.shouldRun);
         return decision.shouldRun;
+    }
+
+    /** The last run decision, or null before the first (spec ui-design R43). */
+    public @Nullable RunConditionEvaluator.Decision getLastDecision() {
+        return mLastDecision;
+    }
+
+    /**
+     * True for a preference whose change can change a run decision: an app-wide run condition
+     * the Run conditions screen writes, or a folder's or device's own condition (spec ui-design R43).
+     */
+    static boolean isRunConditionKey(@Nullable String key) {
+        if (key == null) {
+            return false;
+        }
+        return APP_WIDE_RUN_CONDITION_KEYS.contains(key)
+                || key.startsWith(Constants.PREF_OBJECT_PREFIX_FOLDER)
+                || key.startsWith(Constants.PREF_OBJECT_PREFIX_DEVICE);
     }
 
     /**
@@ -542,26 +604,43 @@ public class RunConditionMonitor {
      * through {@link NetworkSnapshot} (spec R05, R07, R08).
      */
     private DeviceConditions readDeviceConditions() {
+        return readDeviceConditions(mContext, mNetworkTracker, ENABLE_VERBOSE_LOG);
+    }
+
+    private static DeviceConditions readDeviceConditions(Context context, NetworkTracker tracker, boolean verbose) {
         DeviceConditions.Builder builder = new DeviceConditions.Builder()
-                .charging(isCharging())
-                .powerSaving(isPowerSaving())
+                .charging(isCharging(context, verbose))
+                .powerSaving(isPowerSaving(context))
                 .masterSyncEnabled(ContentResolver.getMasterSyncAutomatically());
         // DO NOT RELEASE WITH A LOG LINE PRINTING THE SSID.
-        NetworkSnapshot.fill(builder, mNetworkTracker.snapshot());
+        NetworkSnapshot.fill(builder, tracker.snapshot());
         return builder.build();
+    }
+
+    /**
+     * The current device state, for a screen that shows a decision (spec ui-design R43). It reads
+     * through the running monitor, whose network callback holds the Wi-Fi name from API 31. With no
+     * monitor, a tracker without a callback reads the networks, and the Wi-Fi name may be missing.
+     */
+    public static DeviceConditions read(Context context) {
+        RunConditionMonitor running = sRunning;
+        if (running != null) {
+            return running.readDeviceConditions();
+        }
+        return readDeviceConditions(context, new NetworkTracker(context, () -> { }), false);
     }
 
     /**
      * Functions for run condition information retrieval.
      */
-    private boolean isCharging() {
-        Intent intent = mContext.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+    private static boolean isCharging(Context context, boolean verbose) {
+        Intent intent = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (intent == null) {
-            LogV("isCharging: Checking battery status intent returned null");
+            if (verbose) Log.v(TAG, "isCharging: Checking battery status intent returned null");
             return false;
         }
         int plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1);
-        LogV("isCharging: Battery status intent extras: " + (intent.getExtras() != null ? intent.getExtras().toString() : "null"));
+        if (verbose) Log.v(TAG, "isCharging: Battery status intent extras: " + (intent.getExtras() != null ? intent.getExtras().toString() : "null"));
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return plugged == BatteryManager.BATTERY_PLUGGED_AC ||
                 plugged == BatteryManager.BATTERY_PLUGGED_USB ||
@@ -573,8 +652,8 @@ public class RunConditionMonitor {
             plugged == BatteryManager.BATTERY_PLUGGED_DOCK;
     }
 
-    private boolean isPowerSaving() {
-        PowerManager powerManager = (PowerManager) mContext.getSystemService(Context.POWER_SERVICE);
+    private static boolean isPowerSaving(Context context) {
+        PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         if (powerManager == null) {
             Log.e(TAG, "getSystemService(POWER_SERVICE) unexpectedly returned NULL.");
             return false;

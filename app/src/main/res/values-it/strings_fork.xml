@@ -83,6 +83,7 @@
     </plurals>
     <string name="fork_action_turn_on_location">Attiva la posizione</string>
     <string name="fork_action_restart_app">Riavvia l\'app</string>
+    <string name="fork_reason_stopped_long">Syncthing si è fermato per un errore. Riavvia l\'app; se si ripete, segnalalo.</string>
     <string name="fork_backup_status_up_to_date">Aggiornato · ultimo backup %1$s</string>
     <string name="fork_backup_status_change_waiting">Modifica in attesa · ultimo backup %1$s</string>
     <string name="fork_backup_status_none_yet">Nessun backup ancora · il primo seguirà la prossima modifica</string>
@@ -170,4 +171,45 @@
     <string name="fork_settings_troubleshooting_summary">Log, segnalazione di problemi e azzeramento del database</string>
     <string name="fork_settings_experimental_summary">Tor e proxy</string>
     <string name="fork_settings_about_summary">Versioni, licenze e informativa sulla privacy</string>
+    <string name="fork_status_backup_failed">Backup non riuscito</string>
+    <string name="fork_status_backup_off">Backup automatico disattivato</string>
+    <string name="fork_status_backup_reason_no_storage">Nessun accesso alla memoria.</string>
+    <string name="fork_status_backup_reason_folder">Impossibile scrivere nella cartella dei backup.</string>
+    <string name="fork_status_backup_reason_space">La memoria del telefono è piena.</string>
+    <string name="fork_status_backup_reason_check">Il backup non ha superato la verifica.</string>
+    <string name="fork_status_backup_reason_retention">Non è stato possibile rimuovere i backup vecchi.</string>
+    <string name="fork_status_backup_reason_password">Nessuna password impostata.</string>
+    <string name="fork_status_backup_last_good">Ultimo backup riuscito: %1$s.</string>
+    <string name="fork_status_backup_none_good">Ancora nessun backup riuscito.</string>
+    <string name="fork_state_with_reason">%1$s · %2$s</string>
+    <string name="fork_notification_progress">%1$s · %2$d%%</string>
+    <plurals name="fork_notification_up_to_date">
+        <item quantity="one">Aggiornato · %d dispositivo</item>
+        <item quantity="other">Aggiornato · %d dispositivi</item>
+    </plurals>
+    <plurals name="fork_notification_devices_connected">
+        <item quantity="one">%d dispositivo connesso</item>
+        <item quantity="other">%d dispositivi connessi</item>
+    </plurals>
+    <string name="fork_notification_no_devices">Nessun dispositivo connesso</string>
+    <string name="fork_notification_stopped_text">Apri Stato per vedere il motivo.</string>
+    <string name="fork_tile_app_label">Syncthing</string>
+    <string name="fork_tile_not_running">Non in esecuzione</string>
+    <string name="fork_status_folder_error">Impossibile sincronizzare: %1$s</string>
+    <plurals name="fork_status_folder_pull_errors">
+        <item quantity="one">%d file non sincronizzato</item>
+        <item quantity="other">%d file non sincronizzati</item>
+    </plurals>
+    <string name="fork_status_folder_error_unknown">Impossibile sincronizzare questa cartella.</string>
+    <string name="fork_action_open_folder">Apri la cartella</string>
+    <string name="fork_backup_overdue_title">Nessun backup da 7 giorni</string>
+    <string name="fork_backup_overdue_waiting">Ci sono modifiche in attesa di backup.</string>
+    <string name="fork_status_details">Dettagli</string>
+    <string name="fork_status_uptime">Tempo di attività</string>
+    <string name="fork_status_memory">Memoria</string>
+    <string name="fork_status_download">Download</string>
+    <string name="fork_status_upload">Upload</string>
+    <string name="fork_status_announce">Server di annuncio</string>
+    <string name="fork_status_announce_value">Connessi: %1$d di %2$d</string>
+    <string name="fork_run_conditions_for">Condizioni di funzionamento: %1$s</string>
 </resources>

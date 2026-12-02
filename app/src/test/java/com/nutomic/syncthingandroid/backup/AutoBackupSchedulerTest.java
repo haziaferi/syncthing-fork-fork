@@ -127,7 +127,12 @@ public class AutoBackupSchedulerTest {
                 AutoBackupPrefs.KEY_LAST_HASH,
         };
         for (String key : runtime) {
-            prefs.edit().putString(key, "x").commit();
+            // The status keys have their own types: last success is a Long.
+            if (AutoBackupPrefs.KEY_LAST_SUCCESS.equals(key)) {
+                prefs.edit().putLong(key, 1L).commit();
+            } else {
+                prefs.edit().putString(key, "x").commit();
+            }
             AutoBackupScheduler.onPreferenceChanged(context, prefs, key, clock);
             assertThat(pendingBackup(jobs)).isNull();
         }

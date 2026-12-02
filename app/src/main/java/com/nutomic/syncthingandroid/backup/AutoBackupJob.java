@@ -20,7 +20,9 @@ public final class AutoBackupJob {
     }
 
     public static Result execute(Context context, Clock clock, AutoBackupWriter.ZipWriter zipWriter) {
-        return execute(context, clock, zipWriter, PermissionUtil.haveStoragePermission(context));
+        Result result = execute(context, clock, zipWriter, PermissionUtil.haveStoragePermission(context));
+        BackupOverdue.check(context, Clock.SYSTEM);
+        return result;
     }
 
     /** True while a run is in progress in this process. */

@@ -15,6 +15,8 @@ import com.nutomic.syncthingandroid.backup.AutoBackupGate;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.ManualOp;
+import com.nutomic.syncthingandroid.backup.BackupOverdue;
+import com.nutomic.syncthingandroid.backup.Clock;
 import com.nutomic.syncthingandroid.backup.ui.ConfigResult;
 import com.nutomic.syncthingandroid.backup.ui.ConfigResults;
 import com.nutomic.syncthingandroid.backup.ui.RestorePassword;
@@ -24,6 +26,8 @@ import com.nutomic.syncthingandroid.SyncthingApp;
 import com.nutomic.syncthingandroid.http.PollWebGuiAvailableTask;
 import com.nutomic.syncthingandroid.model.Device;
 import com.nutomic.syncthingandroid.model.Folder;
+import com.nutomic.syncthingandroid.runstate.LiveRunState;
+import com.nutomic.syncthingandroid.runstate.RunSnapshot;
 import com.nutomic.syncthingandroid.util.CertificateValidator;
 import com.nutomic.syncthingandroid.util.ConfigArchive;
 import com.nutomic.syncthingandroid.util.ConfigImporter;
@@ -42,6 +46,9 @@ import java.util.Iterator;
 import java.util.List;
 
 import javax.inject.Inject;
+
+import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 
 /**
  * Holds the native syncthing instance and provides an API to access it.
@@ -252,6 +259,9 @@ public class SyncthingService extends Service {
      */
     private boolean mStoragePermissionGranted = false;
 
+    /** Set first in {@link #onDestroy}, so a deferred shutdown does not report a service that is gone. */
+    private volatile boolean mDestroyed = false;
+
     /**
      * Starts the native binary.
      */
@@ -273,7 +283,18 @@ public class SyncthingService extends Service {
         if (mNotificationHandler != null) {
             mNotificationHandler.setAppShutdownInProgress(false);
         }
+        LiveRunState.onForceChoice(mPreferences.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP,
+                Constants.BTNSTATE_NO_FORCE_START_STOP));
+        LiveRunState.onServiceState(mCurrentState);
+        LiveRunState.addListener(mRunStateListener);
+        BackupOverdue.check(this, Clock.SYSTEM);
     }
+
+    /** Redraws the notification when the run state changes; only posts, as mStateLock may be held. */
+    private final Function1<RunSnapshot, Unit> mRunStateListener = snapshot -> {
+        mHandler.post(() -> mNotificationHandler.updatePersistentNotification(this));
+        return Unit.INSTANCE;
+    };
 
     /**
      * Handles intent actions, e.g. {@link #ACTION_RESTART}
@@ -312,6 +333,11 @@ public class SyncthingService extends Service {
         if (ACTION_RESTART.equals(intent.getAction()) && mCurrentState == State.ACTIVE) {
             shutdown(State.INIT);
             launchStartupTask(SyncthingRunnable.Command.main);
+        } else if (ACTION_RESTART.equals(intent.getAction()) && mCurrentState == State.DISABLED
+                && mLastDeterminedShouldRun) {
+            // Fork: "Restart app" after a fault, which leaves Syncthing stopped though the rules let it run
+            // (SPEC:ui-design:R23).
+            launchStartupTask(SyncthingRunnable.Command.main);
         } else if (ACTION_STOP.equals(intent.getAction())) {
             if (intent.getBooleanExtra(EXTRA_STOP_AFTER_CRASHED_NATIVE, false)) {
                 /**
@@ -321,6 +347,7 @@ public class SyncthingService extends Service {
                  * instance forcefully.
                  */
                 mCurrentState = State.ERROR;
+                LiveRunState.onFault();
                 shutdown(State.DISABLED);
             } else {
                 // Graceful shutdown.
@@ -584,6 +611,7 @@ public class SyncthingService extends Service {
             // We shouldn't start SyncthingNative as we would wait forever for life signs on the configured port. (ANR)
             Log.e(TAG, "launchStartupTask: WebUI tcp port " + Integer.toString(webGuiTcpPort) + " unavailable. Second instance?");
             mNotificationHandler.showCrashedNotification(R.string.webui_tcp_port_unavailable, Integer.toString(webGuiTcpPort));
+            LiveRunState.onFault();
             return;
         }
 
@@ -675,6 +703,8 @@ public class SyncthingService extends Service {
     @Override
     public void onDestroy() {
         Log.d(TAG, "onDestroy");
+        mDestroyed = true;
+        LiveRunState.removeListener(mRunStateListener);
         if (mRunConditionMonitor != null) {
             /**
              * Shut down the OnShouldRunChangedListener so we won't get interrupted by run
@@ -691,6 +721,7 @@ public class SyncthingService extends Service {
             Log.i(TAG, "Shutting down syncthing binary due to missing storage permission.");
         }
         shutdown(State.DISABLED);
+        LiveRunState.onServiceGone();
         super.onDestroy();
     }
 
@@ -801,6 +832,9 @@ public class SyncthingService extends Service {
         }
         Log.i(TAG, "onServiceStateChange: from " + mCurrentState + " to " + newState);
         mCurrentState = newState;
+        if (!mDestroyed) {
+            LiveRunState.onServiceState(newState);
+        }
         mHandler.post(() -> {
             mNotificationHandler.updatePersistentNotification(this);
             Iterator<OnServiceStateChangeListener> it = mOnServiceStateChangeListeners.iterator();

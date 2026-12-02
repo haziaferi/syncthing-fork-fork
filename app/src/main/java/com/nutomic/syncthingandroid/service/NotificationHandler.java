@@ -19,6 +19,10 @@ import com.nutomic.syncthingandroid.activities.FolderActivity;
 import com.nutomic.syncthingandroid.activities.LogActivity;
 import com.nutomic.syncthingandroid.activities.MainActivity;
 import com.nutomic.syncthingandroid.onboarding.OnboardingActivity;
+import com.nutomic.syncthingandroid.runstate.LiveRunState;
+import com.nutomic.syncthingandroid.status.NotificationContent;
+import com.nutomic.syncthingandroid.status.NotificationContents;
+import com.nutomic.syncthingandroid.status.StateActionReceiver;
 import com.nutomic.syncthingandroid.service.SyncthingService.State;
 
 import javax.inject.Inject;
@@ -43,7 +47,6 @@ public class NotificationHandler {
     private final NotificationChannel mPersistentChannelWaiting;
     private final NotificationChannel mInfoChannel;
 
-    private String mLastNotificationText = null;
     private Boolean lastStartForegroundService = false;
     private Boolean appShutdownInProgress = false;
 
@@ -61,7 +64,7 @@ public class NotificationHandler {
             mPersistentChannel.enableVibration(false);
             mPersistentChannel.setSound(null, null);
             mPersistentChannel.setShowBadge(false);
-            mPersistentChannel.setLockscreenVisibility(NotificationCompat.VISIBILITY_SECRET);
+            mPersistentChannel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PRIVATE);
             mNotificationManager.createNotificationChannel(mPersistentChannel);
 
             mPersistentChannelWaiting = new NotificationChannel(
@@ -71,7 +74,7 @@ public class NotificationHandler {
             mPersistentChannelWaiting.enableVibration(false);
             mPersistentChannelWaiting.setSound(null, null);
             mPersistentChannelWaiting.setShowBadge(false);
-            mPersistentChannel.setLockscreenVisibility(NotificationCompat.VISIBILITY_SECRET);
+            mPersistentChannelWaiting.setLockscreenVisibility(NotificationCompat.VISIBILITY_PRIVATE);
             mNotificationManager.createNotificationChannel(mPersistentChannelWaiting);
 
             mInfoChannel = new NotificationChannel(
@@ -145,50 +148,9 @@ public class NotificationHandler {
             }
         }
 
-        // Prepare notification builder.
-        String text;
-        switch (currentServiceState) {
-            case ERROR:
-            case INIT:
-                text = mContext.getString(R.string.syncthing_terminated);
-                break;
-            case DISABLED:
-                text = mContext.getString(R.string.syncthing_disabled);
-                break;
-            case STARTING:
-                text = mContext.getString(R.string.syncthing_starting);
-                break;
-            case ACTIVE:
-                if (mLastNotificationText == null || !persistNotificationDetails) {
-                    if (totalSyncCompletion == -1) {
-                        mLastNotificationText = mContext.getString(
-                                R.string.syncthing_active_details,
-                                mContext.getString(R.string.no_remote_devices_connected)
-                        );
-                    } else if (totalSyncCompletion == 100) {
-                        mLastNotificationText = mContext.getString(
-                                R.string.syncthing_active_details,
-                                mContext.getResources().getQuantityString(
-                                        R.plurals.device_online_up_to_date,
-                                        onlineDeviceCount,
-                                        onlineDeviceCount
-                                )
-                        );
-                    } else {
-                        mLastNotificationText = mContext.getResources().getQuantityString(
-                                R.plurals.syncthing_active_syncing_device_online,
-                                onlineDeviceCount,
-                                totalSyncCompletion,
-                                onlineDeviceCount
-                        );
-                    }
-                }
-                text = mLastNotificationText;
-                break;
-            default:
-                text = mContext.getString(R.string.syncthing_terminated);
-                break;
-        }
+        // The words and the state button come from the live run state (SPEC:ui-design:R24, R25);
+        // it already holds the completion and device count the parameters above carry.
+        NotificationContent content = NotificationContents.of(mContext.getResources(), LiveRunState.current());
 
         /**
          * Reason for two separate IDs: if one of the notification channels is hidden then
@@ -209,14 +171,26 @@ public class NotificationHandler {
         );
         
         NotificationChannel channel = syncthingRunning ? mPersistentChannel : mPersistentChannelWaiting;
+        // The lock screen shows the state's word only (SPEC:ui-design:R24).
+        Notification publicVersion = getNotificationBuilder(channel)
+                .setContentTitle(content.getPublicTitle())
+                .setSmallIcon(R.drawable.ic_stat_notify)
+                .build();
         NotificationCompat.Builder builder = getNotificationBuilder(channel)
-                .setContentTitle(text)
+                .setContentTitle(content.getTitle())
+                .setContentText(content.getText())
                 .setSmallIcon(R.drawable.ic_stat_notify)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setPriority(NotificationCompat.PRIORITY_MIN)
-                .setContentIntent(PendingIntent.getActivity(mContext, 0, openAppIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
-                .addAction(R.drawable.baseline_close_24, mContext.getString(R.string.exit), exitPendingIntent);
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion)
+                .setContentIntent(PendingIntent.getActivity(mContext, 0, openAppIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        if (content.getAction() != null) {
+            builder.addAction(0, mContext.getString(content.getAction().getLabel()),
+                    StateActionReceiver.pendingIntent(mContext, content.getAction()));
+        }
+        builder.addAction(R.drawable.baseline_close_24, mContext.getString(R.string.exit), exitPendingIntent);
         if (!appShutdownInProgress) {
             if (startForegroundService) {
                 Log.v(TAG, "Starting foreground service or updating notification");

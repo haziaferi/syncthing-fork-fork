@@ -46,7 +46,7 @@ import com.nutomic.syncthingandroid.fragments.DeviceIdDialogFragment;
 import com.nutomic.syncthingandroid.fragments.DeviceListFragment;
 import com.nutomic.syncthingandroid.fragments.DrawerFragment;
 import com.nutomic.syncthingandroid.fragments.FolderListFragment;
-import com.nutomic.syncthingandroid.fragments.StatusFragment;
+import com.nutomic.syncthingandroid.status.ForkStatusFragment;
 import com.nutomic.syncthingandroid.model.Device;
 import com.nutomic.syncthingandroid.onboarding.OnboardingActivity;
 import com.nutomic.syncthingandroid.service.AppPrefs;
@@ -86,6 +86,9 @@ public class MainActivity extends SyncthingActivity
     public static final String ACTION_EXIT =
             ".MainActivity.EXIT";
 
+    /** Boolean extra: show the Status page (the notification's "Open" button, SPEC:ui-design:R25). */
+    public static final String EXTRA_OPEN_STATUS = ".MainActivity.OPEN_STATUS";
+
     /**
      * Time after first start when usage reporting dialog should be shown.
      * See {@link #showUsageReportingDialog}
@@ -102,7 +105,7 @@ public class MainActivity extends SyncthingActivity
 
     private FolderListFragment mFolderListFragment;
     private DeviceListFragment mDeviceListFragment;
-    private StatusFragment     mStatusFragment;
+    private ForkStatusFragment mStatusFragment;
     private DrawerFragment     mDrawerFragment;
 
     private ActionBarDrawerToggle mDrawerToggle;
@@ -150,6 +153,7 @@ public class MainActivity extends SyncthingActivity
         if (oneTimeShot) {
             updateViewPager();
             oneTimeShot = false;
+            showStatusIfAsked();
         }
 
         // Update status light indicating if syncthing is running.
@@ -228,8 +232,8 @@ public class MainActivity extends SyncthingActivity
                     savedInstanceState, FolderListFragment.class.getName());
             mDeviceListFragment = (DeviceListFragment) fm.getFragment(
                     savedInstanceState, DeviceListFragment.class.getName());
-            mStatusFragment = (StatusFragment) fm.getFragment(
-                    savedInstanceState, StatusFragment.class.getName());
+            mStatusFragment = (ForkStatusFragment) fm.getFragment(
+                    savedInstanceState, ForkStatusFragment.class.getName());
             mDrawerFragment = (DrawerFragment) fm.getFragment(
                     savedInstanceState, DrawerFragment.class.getName());
         }
@@ -240,7 +244,7 @@ public class MainActivity extends SyncthingActivity
             mDeviceListFragment = new DeviceListFragment();
         }
         if (mStatusFragment == null) {
-            mStatusFragment = new StatusFragment();
+            mStatusFragment = new ForkStatusFragment();
         }
         if (mDrawerFragment == null) {
             mDrawerFragment = new DrawerFragment();
@@ -274,6 +278,15 @@ public class MainActivity extends SyncthingActivity
         mLastIntent = intent;
         super.onNewIntent(intent);
     };
+
+    /** Shows the Status page once when the intent asks for it; waits for the pager's adapter. */
+    private void showStatusIfAsked() {
+        if (mLastIntent != null && mViewPager.getAdapter() != null
+                && mLastIntent.getBooleanExtra(EXTRA_OPEN_STATUS, false)) {
+            mLastIntent.removeExtra(EXTRA_OPEN_STATUS);
+            mViewPager.setCurrentItem(STATUS_FRAGMENT_ID);
+        }
+    }
 
 
     /**
@@ -372,11 +385,13 @@ public class MainActivity extends SyncthingActivity
         if (action != null) {
             if (ACTION_EXIT.equals(action)) {
                 Log.i(TAG, "Exit app requested by notification action");
+                com.nutomic.syncthingandroid.runstate.LiveRunState.onUserExit();
                 stopService(new Intent(this, SyncthingService.class));
                 finishAndRemoveTask();
             }
         }
-        
+        showStatusIfAsked();
+
         super.onResume();
     }
 
@@ -659,6 +674,7 @@ public class MainActivity extends SyncthingActivity
             return;
         }
         Log.i(TAG, "Exiting app on user request");
+        com.nutomic.syncthingandroid.runstate.LiveRunState.onUserExit();
         stopService(new Intent(this, SyncthingService.class));
         finishAndRemoveTask();
     }

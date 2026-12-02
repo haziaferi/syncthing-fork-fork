@@ -52,10 +52,12 @@ public final class AutoBackupScheduler {
     public static void noteChange(Context context, Clock clock) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         if (!AutoBackupPrefs.isEnabled(prefs)) {
+            BackupOverdue.check(context, Clock.SYSTEM);
             return;
         }
         long now = clock.nowMillis();
         long firstChangeAt = recordChange(context, now);
+        BackupOverdue.check(context, Clock.SYSTEM);
         if (AutoBackupJob.isRunning()) {
             return;
         }
@@ -167,6 +169,7 @@ public final class AutoBackupScheduler {
         JobScheduler jobScheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         jobScheduler.cancel(JOB_ID);
         clearPendingChange(context);
+        BackupOverdue.check(context, Clock.SYSTEM);
     }
 
     public static synchronized void clearPendingChange(Context context) {

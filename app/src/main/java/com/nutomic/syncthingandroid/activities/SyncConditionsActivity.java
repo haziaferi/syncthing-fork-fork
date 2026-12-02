@@ -13,6 +13,7 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -22,6 +23,8 @@ import androidx.activity.OnBackPressedCallback;
 import com.nutomic.syncthingandroid.R;
 import com.nutomic.syncthingandroid.SyncthingApp;
 import com.nutomic.syncthingandroid.service.Constants;
+import com.nutomic.syncthingandroid.status.ObjectRunStateCard;
+import com.nutomic.syncthingandroid.status.ObjectTitle;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -55,6 +58,7 @@ public class SyncConditionsActivity extends SyncthingActivity {
     private SwitchCompat mSyncOnMeteredWifi;
     private SwitchCompat mSyncOnMobileData;
     private AppCompatSpinner mSyncOnPowerSource;
+    private ObjectRunStateCard mRunStateCard;
 
     /**
      * Shared preferences contents for global conditions.
@@ -126,6 +130,9 @@ public class SyncConditionsActivity extends SyncthingActivity {
         mPrefSyncOnMeteredWifi = Constants.DYN_PREF_OBJECT_SYNC_ON_METERED_WIFI(mObjectPrefixAndId);
         mPrefSyncOnMobileData = Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(mObjectPrefixAndId);
         mPrefSyncOnPowerSource = Constants.DYN_PREF_OBJECT_SYNC_ON_POWER_SOURCE(mObjectPrefixAndId);
+        // Fork: the title names the object (spec ui-design R16), and the live card (R43).
+        setTitle(ObjectTitle.INSTANCE.of(getResources(), mObjectReadableName, mObjectPrefixAndId));
+        mRunStateCard = new ObjectRunStateCard(findViewById(R.id.forkRunStateCard), mPreferences, mObjectPrefixAndId);
 
         /**
          * Load global run conditions.
@@ -160,6 +167,16 @@ public class SyncConditionsActivity extends SyncthingActivity {
         mSyncOnPowerSource.setSelection(Arrays.asList(getResources().getStringArray(R.array.power_source_values))
                 .indexOf(globalRunOnAnyPowerSource ? mPreferences.getString(mPrefSyncOnPowerSource,Constants.PowerSource.CHARGER_BATTERY) : globalRunOnPowerSource));
         mSyncOnPowerSource.setEnabled(globalRunOnAnyPowerSource);
+        mSyncOnPowerSource.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                saveAndRefresh();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
 
         // Read selected WiFi Ssid whitelist items.
         Set<String> selectedWhitelistedSsid = new HashSet<String>(mPreferences.getStringSet(mPrefSelectedWhitelistSsid, globalWhitelistedSsid));
@@ -230,8 +247,15 @@ public class SyncConditionsActivity extends SyncthingActivity {
                 }
             }
             mUnsavedChanges = true;
+            saveAndRefresh();
         }
     };
+
+    /** Fork: saves each change at once, so the live card follows it (spec ui-design R43). */
+    private void saveAndRefresh() {
+        savePrefs();
+        mRunStateCard.refresh();
+    }
 
     @Override
     protected void onDestroy() {
@@ -243,6 +267,12 @@ public class SyncConditionsActivity extends SyncthingActivity {
         super.onPause();
         if (mUnsavedChanges) {
             Log.v(TAG, "onPause: mUnsavedChanges == true. Saving prefs ...");
+            savePrefs();
+        }
+    }
+
+    private void savePrefs() {
+        {
             /**
              * Save custom object preferences.
              */

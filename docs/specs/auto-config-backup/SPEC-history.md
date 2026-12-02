@@ -47,3 +47,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-01 · R17 · changed · status follows ui-design R29; restore from export file row · owner
 - 2026-12-01 · R22 · changed · manual_export_last_* status keys join the runtime keys · owner
 - 2026-12-01 · R17 · changed · unencrypted export file restores without a password · runner
+- 2026-12-02 · R17 · changed · notification counts 7 days from the last good backup or first waiting change; text when no failure is current · owner
+- 2026-12-02 · R17 · changed · the waiting change must be older than the job's longest wait (60 minutes) · runner

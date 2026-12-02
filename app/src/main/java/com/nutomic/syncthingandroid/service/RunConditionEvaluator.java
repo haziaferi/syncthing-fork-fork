@@ -260,6 +260,47 @@ public final class RunConditionEvaluator {
     }
 
     /**
+     * {@link #checkObjectConditions} with its reasons, for the per-object Run conditions card
+     * (spec ui-design R43). The same checks in the same order, so {@code shouldRun} always
+     * equals {@link #checkObjectConditions}. {@code wifiListInUse} is the object's own list.
+     */
+    public static Decision decideObject(SharedPreferences prefs, DeviceConditions device,
+                                        String objectPrefixAndId) {
+        List<Reason> reasons = new ArrayList<>();
+        boolean onMobileData = device.transport == Transport.MOBILE;
+        boolean onEthernet = device.ethernetConnected;
+        boolean wifiListInUse = prefs.getBoolean(
+                Constants.DYN_PREF_OBJECT_USE_WIFI_SSID_WHITELIST(objectPrefixAndId), false);
+
+        Check check = checkPowerSource(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_POWER_SOURCE(objectPrefixAndId));
+        if (!check.met) {
+            reasons.add(check.reason);
+            return new Decision(false, reasons, false, 0, onMobileData, wifiListInUse, onEthernet);
+        }
+        check = checkMobileData(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(objectPrefixAndId));
+        reasons.add(check.reason);
+        if (check.met) {
+            return new Decision(true, reasons, false, 0, onMobileData, wifiListInUse, onEthernet);
+        }
+        boolean met = false;
+        check = checkWifi(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_WIFI(objectPrefixAndId),
+                Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(objectPrefixAndId));
+        reasons.add(check.reason);
+        if (check.met) {
+            check = checkMeteredWifi(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_METERED_WIFI(objectPrefixAndId));
+            reasons.add(check.reason);
+            if (check.met) {
+                check = checkWhitelistedWifi(prefs, device,
+                        Constants.DYN_PREF_OBJECT_USE_WIFI_SSID_WHITELIST(objectPrefixAndId),
+                        Constants.DYN_PREF_OBJECT_SELECTED_WHITELIST_SSID(objectPrefixAndId));
+                reasons.add(check.reason);
+                met = check.met;
+            }
+        }
+        return new Decision(met, reasons, false, 0, onMobileData, wifiListInUse, onEthernet);
+    }
+
+    /**
      * Whether the phone is on Wi-Fi for these conditions (spec R07). Ethernet counts as Wi-Fi.
      * A Wi-Fi without internet counts only if mobile data is allowed by the same conditions
      * ({@code mobilePrefName}, and roaming permitting) or no mobile network is connected:

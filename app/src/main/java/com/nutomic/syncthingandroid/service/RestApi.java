@@ -52,6 +52,7 @@ import com.nutomic.syncthingandroid.model.RemoteIgnoredDevice;
 import com.nutomic.syncthingandroid.model.SharedWithDevice;
 import com.nutomic.syncthingandroid.model.SystemStatus;
 import com.nutomic.syncthingandroid.model.SystemVersion;
+import com.nutomic.syncthingandroid.runstate.LiveRunState;
 import com.nutomic.syncthingandroid.service.Constants;
 import com.nutomic.syncthingandroid.util.FileUtils;
 import com.nutomic.syncthingandroid.util.Util;
@@ -1333,6 +1334,13 @@ public class RestApi {
     public void updateLocalFolderState(final String folderId, final String newState) {
         final Map.Entry<FolderStatus, CachedFolderStatus> cacheEntry = mLocalCompletion.getFolderStatus(folderId);
         cacheEntry.getKey().state = newState;
+        if ("error".equals(newState)) {
+            // Fork: the event has no error text; the next getFolderStatus queries it (SPEC:ui-design:R23).
+            cacheEntry.getKey().stateChanged = "";
+        } else {
+            // Fork: a folder that left the error state has no error, so its card goes (SPEC:ui-design:R23).
+            cacheEntry.getKey().error = "";
+        }
         mLocalCompletion.setFolderStatus(folderId, cacheEntry.getKey());
     }
 
@@ -1525,6 +1533,7 @@ public class RestApi {
                 (totalSyncCompletion == mLastTotalSyncCompletion)) {
             return;
         }
+        LiveRunState.onCompletion(totalSyncCompletion, onlineDeviceCount);
         mNotificationHandler.updatePersistentNotification(
                 (SyncthingService) mContext,
                 false,                                              // Do not persist previous notification text.
