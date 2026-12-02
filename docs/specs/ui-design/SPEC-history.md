@@ -76,3 +76,10 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-01 · R32 · changed · export asks before overwriting an existing file · owner
 - 2026-12-02 · R05 · changed · muted, error, warning, success, surface steps and light container fills moved for 7:1 on every container (values in Evidence) · owner (approved 2026-12-02)
 - 2026-12-02 · R36 · changed · floors hold on every container and fill, both colour sources; ContrastFloors · owner (approved 2026-12-02)
+- 2026-12-02 · R06 · changed · starting row with HourglassEmpty, muted · owner
+- 2026-12-02 · R16 · changed · title falls back to the id · owner
+- 2026-12-02 · R23 · changed · folder card and details rows · owner
+- 2026-12-02 · R24 · changed · Values table: text per state, public version, private channels · owner
+- 2026-12-02 · R25 · changed · tile label, subtitle, states and not-running case · owner
+- 2026-12-02 · R34 · changed · reason sentences, waiting text, 7-day count, fix actions · owner
+- 2026-12-02 · R43 · changed · card format and per-object rule · owner

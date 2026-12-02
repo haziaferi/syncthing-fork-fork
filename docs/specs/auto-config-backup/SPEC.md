@@ -339,13 +339,13 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | restore | available whenever Syncthing runs, whether the feature is on or off; lists the backups in the backup folder newest first and imports the chosen one through the all-or-nothing import |
 | restore password | when no password is set or the set one does not open the backup, a dialog asks for that backup's password; if the restore works and no password was set before, the entered one becomes the backup password. An unencrypted export file restores without a password; an unencrypted automatic backup is refused. |
 | restored on or off | the backup's own `auto_backup_enabled` is restored like any other setting (R16) |
-| notification | shown only while the feature is on and no backup has succeeded for 7 days with a change waiting; gives the reason, opens the backup settings on tap, and goes away after the next good backup |
+| notification | shown only while the feature is on and a change is waiting and the last good backup (or, if there was none, the first waiting change) is 7 days old or more; gives the current failure's reason as a sentence, or "Changes are waiting to be backed up." when no failure is current; opens the backup settings on tap, and goes away after the next good backup |
 
 **Acceptance:** On the device run (R18): turn the feature on with no password set and see the password dialog; see the status update after a change; restore the second-newest backup from the list onto a cleared debug install, entering its password when asked.
 
 **Not:** A system folder picker: writing through document URIs would rework the writer, retention and the restore list (R09 to R12). A "Back up now" control: backups follow changes (R13), and the manual export covers an on-demand copy. Asking to delete backups when turning off: it risks deleting the only copy. Relative times such as "2 hours ago": they do not match the dated names in the restore list.
 
-**Since:** 2026-12-01 · owner · backup screen controls; runner · unencrypted export file restores without a password
+**Since:** 2026-12-02 · owner · notification counts 7 days from the last good backup or first waiting change, and its text when no failure is current
 
 ## 6. Edge cases
 

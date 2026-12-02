@@ -200,12 +200,13 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | running anyway, paused by you | `Icons.Outlined.BackHand` | primary |
 | needs attention (an action the user can take, no fault) | `Icons.Outlined.Info` | warning |
 | fault | `Icons.Outlined.ErrorOutline` | error |
+| starting | `Icons.Outlined.HourglassEmpty` | muted |
 
 **Evidence:** WCAG 2.2 SC 1.4.1. Today the toolbar dot carries state by colour alone, with no content description (`widget_toolbar.xml:20-50`).
 
 **Acceptance:** On each glance surface and Status, every state carries its icon and word, and TalkBack reads the word.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-02 · owner · starting row
 
 ### D-R07 · Typography
 
@@ -372,13 +373,13 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R16 · Per-folder and per-device run conditions
 
-**Rule:** The per-folder and per-device run conditions screen names what it edits in its title ("Run conditions: Photos") and lists its items in the order of the app-wide Run conditions screen.
+**Rule:** The per-folder and per-device run conditions screen names what it edits in its title ("Run conditions: Photos") and lists its items in the order of the app-wide Run conditions screen. The title reads "Run conditions: <name>", where the name is the folder label or device name, and falls back to the id (without its prefix) when no name can be read.
 
 **Evidence:** Today it never shows the name it reads (`SyncConditionsActivity.java:109`, `:122`), and orders Wi-Fi, selected networks, metered, where the app-wide screen orders Wi-Fi, metered, selected networks.
 
 **Acceptance:** Opening it from a folder named "Photos" shows "Run conditions: Photos", with items in the app-wide order.
 
-**Since:** 2026-11-25 · builder · own words
+**Since:** 2026-12-02 · owner · title falls back to the id
 
 ### D-R42 · Screen-by-screen allocation
 
@@ -561,23 +562,39 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 |---|---|
 | run-state card | R06 icon, R20 word, every reason in long form (R21) as plain sentences, R25's button |
 | fault cards | one per open fault: a backup failure (R34), a folder error; each with its action |
-| details | uptime, memory, download and upload rates, announce server, as label and value rows |
+| folder card | one per folder whose status is "error" or that has pull errors; title is the folder label, or the id when the label is empty; text "Can't sync: …" (the error) or "N files couldn't sync" ("1 file couldn't sync"), the error text first when both apply; action "Open folder", which opens that folder |
+| details | label and value rows: "Uptime" (as "%dd %02dh %02dm"), "Memory", "Download" and "Upload" (rate and total), "Announce servers" (as "2 of 3 connected") |
 
 **Acceptance:** With Syncthing paused by a rule, Status shows the card with the word, the long reason and "Run anyway" above the details.
 
 **Not:** Details first: the visit comes to learn whether it runs, and why.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-02 · owner · folder card and details rows
 
 ### D-R24 · Persistent notification
 
 **Rule:** The persistent notification's title is the R20 word, with progress while syncing ("Syncing · 42%"), and its text is the short reason when paused or "Up to date · 3 devices" when running. Its actions are R25's button, then "Exit". On the lock screen it shows the word only, with no device or folder names.
 
+**Values:**
+
+| State | Title | Text |
+|---|---|---|
+| Running with no device connected | the word | "No devices connected" |
+| Running with devices connected, up to date | the word | "Up to date · 3 devices" ("Up to date · 1 device") |
+| Syncing | "Syncing · 42%" | "3 devices connected" |
+| Running anyway while transferring | the word | the short reason with progress: "You chose Run anyway · 42%" |
+| Paused by your rules, Running anyway, Paused by you | the word | the short reason |
+| Stopped | the word | "Open Status to see why." |
+| Starting | the word | none |
+| Lock screen (any state) | the word only (the public version) | none |
+
+Syncing with no devices left (completion below 0) counts as Running with "No devices connected", not "Syncing · -1%"; 0% is shown, and 100 counts as up to date. Both persistent channels (running and waiting) use private lock-screen visibility.
+
 **Evidence:** Today it shows a title only, with "Exit" as its one action (`NotificationHandler.java:146-219`); `:74` sets the lock-screen visibility on the wrong channel.
 
 **Acceptance:** In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-02 · owner · text per state, public version, private channels
 
 ### D-R25 · State button
 
@@ -593,13 +610,24 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | Starting | none | — |
 | Stopped | "Open" | opens Status |
 
+The Quick Settings tile:
+
+| Part | Content |
+|---|---|
+| label | the R20 glance word ("Paused", not "Paused by your rules") |
+| subtitle (Android 10 and later) | the label of the button its tap performs, such as "Run anyway" |
+| active | while Syncthing runs (Running, Syncing, Running anyway) |
+| inactive | while paused (by your rules or by you) |
+| unavailable | while starting |
+| app exited (no service) | label "Syncthing", subtitle "Not running"; a tap opens the app |
+
 **Evidence:** Owner ruling 23, 2026-11-25. Today the tile cycles Follow, Force start, Force stop (`QuickSettingsTileForce.java:54-102`).
 
 **Acceptance:** From each state, one tap on the widget, the tile or Status reaches the result in the table, and one more tap on "Follow rules" returns control to the run conditions.
 
 **Not:** A three-way cycle: a forced state is two taps away from the rules.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-02 · owner · tile label, subtitle, states and not-running case
 
 ### D-R26 · Home-screen widget
 
@@ -652,9 +680,18 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Why:** The user sees a rule's effect at once, without leaving the screen.
 
+**Values:**
+
+| Part | Content |
+|---|---|
+| card format | "word · short reason" (the first shown short reason), or the word alone when no reason shows |
+| per-object screen, app running | the object's own decision: "Running", or "Paused by your rules" with the object's first stopping reason |
+| per-object screen, app not running | the app's state |
+| saving | the per-object screen saves each change at once, so the card follows it |
+
 **Acceptance:** With Syncthing running on mobile data, turning "Run on mobile data" off changes the card to "Paused by your rules · On mobile data" within the stop delay (run-conditions R09) plus 2 s.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-02 · owner · card format and per-object rule
 
 ## 6. Backup and restore screen
 
@@ -813,13 +850,19 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 |---|---|
 | Status card | "Backup failed" · "No storage access. Last good backup 20 Nov 2026, 09:14." · action "Allow storage access" |
 | notification title | "No backup for 7 days" |
-| notification text | the R30 title's reason, then the action as a notification action |
+| notification text | the current failure's reason as a sentence, then the R30 fix as a notification action; "Changes are waiting to be backed up." when no failure is current |
+| reason sentences | "No storage access." · "Can't write to the backup folder." · "Phone storage is full." · "The backup failed its check." · "Old backups couldn't be removed." · "No password is set." |
+| removed password | the card reads "Automatic backup is off" in place of "Backup failed", with "No password is set." |
+| last good backup | "Last good backup 20 Nov 2026, 09:14." or "No good backup yet." |
+| when the 7 days count | from the last good backup, or from the first waiting change when there was none |
+
+The card shows while a failure is current (backup R17). "Change folder" and "Set password" open the backup screen, because their dialogs live there; the other actions run as in R30. A tap on the notification opens the backup screen.
 
 **Evidence:** Owner ruling 14, 2026-11-25.
 
 **Acceptance:** With a failure recorded, Status shows the card; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-02 · owner · reason sentences, waiting text, 7-day count, fix actions
 
 ### D-R35 · Changes to other specs
 
