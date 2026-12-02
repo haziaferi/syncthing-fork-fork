@@ -28,8 +28,8 @@ class BrandSchemeTest {
     fun rolesMatchSpec_withinTolerance() {
         val light = ratios(BrandScheme.light, StatusColors.brand(false))
         val dark = ratios(BrandScheme.dark, StatusColors.brand(true))
-        val expectedLight = listOf(15.6, 7.0, 9.22, 3.0, 7.0, 5.1)
-        val expectedDark = listOf(14.9, 7.0, 10.31, 11.4, 7.0, 3.6)
+        val expectedLight = listOf(15.6, 8.6, 9.22, 3.7, 8.61, 4.95)
+        val expectedDark = listOf(14.9, 9.53, 10.31, 11.4, 9.54, 4.1)
         for (i in expectedLight.indices) {
             assertThat(light[i]).isWithin(0.05).of(expectedLight[i])
             assertThat(dark[i]).isWithin(0.05).of(expectedDark[i])
@@ -68,10 +68,10 @@ class BrandSchemeTest {
             val gen = BrandSchemeGenerator.generate(dark)
             val c = MaterialDynamicColors()
             val direct = listOf(
-                Triple("primaryContainer", gen.primaryContainer, c.primaryContainer()),
                 Triple("surfaceTint", gen.surfaceTint, c.surfaceTint()),
                 Triple("inversePrimary", gen.inversePrimary, c.inversePrimary()),
-                Triple("surfaceContainerHigh", gen.surfaceContainerHigh, c.surfaceContainerHigh()),
+                Triple("surfaceDim", gen.surfaceDim, c.surfaceDim()),
+                Triple("secondaryFixed", gen.secondaryFixed, c.secondaryFixed()),
                 Triple("outlineVariant", gen.outlineVariant, c.outlineVariant()),
                 Triple("onSecondaryFixedVariant", gen.onSecondaryFixedVariant, c.onSecondaryFixedVariant()),
             )

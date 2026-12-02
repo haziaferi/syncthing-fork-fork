@@ -155,7 +155,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R05 · Brand palette
 
-**Rule:** The brand palette's roles hold the values below. The full Material 3 scheme (containers, outline, surface steps) is generated from seed `#0f8ecc` at contrast level 0.5, with these roles pinned over it.
+**Rule:** The brand palette's roles hold the values below. The full Material 3 scheme (containers, outline) is generated from seed `#0f8ecc` at contrast level 0.5, with these roles and the surface steps pinned over it; the on-container labels and their containers then follow from R36's floors (`ContrastFloors`).
 
 **Values:**
 
@@ -163,20 +163,28 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 |---|---|---|---|---|---|
 | surface | `#f6fafd` | — | `#0f1416` | — | ground |
 | text | `#0b2230` | 15.6:1 | `#dfe8ee` | 14.9:1 | body text |
-| primary | `#004872` | 9.2:1 | `#68ccff` | 10.3:1 | buttons, links, the running state; its label 9.7:1 light, 10.3:1 dark; 7.1:1 on dialog backgrounds |
-| muted | `#485861` | 7.0:1 | `#8ea2ae` | 7.0:1 | secondary text, the paused state |
-| warning | `#b78a00` | 3.0:1 | `#ffc107` | 11.4:1 | icons only in light mode |
-| error | `#b00014` | 7.0:1 | `#ff746a` | 7.0:1 | fault icons and fault text |
-| success | `#247a3c` | 5.1:1 | `#2e7d32` | 3.6:1 | icons only |
+| primary | `#004872` | 9.2:1 | `#68ccff` | 10.3:1 | buttons, links, the running state; its label 9.7:1 light, 10.3:1 dark; 7.9:1 light, 8.1:1 dark on dialog backgrounds |
+| muted | `#3c4b54` | 8.6:1 | `#a8bdc9` | 9.5:1 | secondary text, the paused state |
+| warning | `#a47b00` | 3.7:1 | `#ffc107` | 11.4:1 | icons only in light mode |
+| error | `#970010` | 8.6:1 | `#ffa197` | 9.5:1 | fault icons and fault text |
+| success | `#277c3e` | 4.95:1 | `#38863b` | 4.1:1 | icons only |
 | brand mark | `#0f8ecc` | 3.6:1 | `#0f8ecc` | 4.9:1 | the logo only |
 
-**Evidence:** Source: `res/mipmap-xxxhdpi/ic_launcher.png` through `dk extract`, fitted with `dk fit --text-min 7`, checked with `dk fitness` and `dk palette` (fills) on 2026-11-25. Status roles apart under colour-vision simulation: worst CIEDE2000 10.3 light (error and success, deuteranopia), 14.3 dark; floor 10. Harmony: split-complementary, fit 0.80. Record: direction file. Primary moved on 2026-11-26 from `#005b86` / `#39a8e7` (same hue, CIELAB a* b* kept, L* shifted) because text buttons on dialog backgrounds (surfaceContainerHigh) measured 5.4:1 light and 4.8:1 dark on the phones.
+| Surface step | Light | Dark | Use |
+|---|---|---|---|
+| surfaceContainerLowest | `#ffffff` | `#05080b` | |
+| surfaceContainerLow | `#f1f4f9` | `#1a1e22` | cards |
+| surfaceContainer | `#eaedf2` | `#1f2327` | navigation, menus |
+| surfaceContainerHigh | `#e5e8ed` | `#25292d` | dialogs |
+| surfaceContainerHighest, surfaceVariant | `#e0e3e8` | `#2a2e32` | fields, chips; muted and error text 7.0:1 here |
+
+**Evidence:** Source: `res/mipmap-xxxhdpi/ic_launcher.png` through `dk extract`, fitted with `dk fit --text-min 7`, checked with `dk fitness` and `dk palette` (fills) on 2026-11-25. Status roles apart under colour-vision simulation: worst CIEDE2000 10.5 light (error and success, deuteranopia), 13.6 dark; floor 10. Harmony: split-complementary, fit 0.80. Record: direction file. Primary moved on 2026-11-26 from `#005b86` / `#39a8e7` (same hue, CIELAB a* b* kept, L* shifted) because text buttons on dialog backgrounds (surfaceContainerHigh) measured 5.4:1 light and 4.8:1 dark on the phones. On 2026-12-02 muted, error, warning, success and the surface steps moved (lightness only, `dk fit`, hue and chroma kept) because muted and error text measured 4.8:1 on dialogs on the phones and 3.6:1 on surfaceVariant in dark: the steps sit closer to surface, so muted text stays apart from body text; was muted `#485861` / `#8ea2ae`, error `#b00014` / `#ff746a`, warning `#b78a00`, success `#247a3c` / `#2e7d32`, steps up to `#cfd2d7` / `#3a3e42`. The light container fills followed from the floor for their white labels: primaryContainer `#397299` → `#215e84`, secondaryContainer `#5e6f7d` → `#4b5b69`, tertiaryContainer `#74678b` → `#5f5376`, errorContainer `#cf2c27` → `#b11315`; in dark they moved less (primaryContainer `#5f96bf` → `#649bc4`, secondaryContainer `#8293a2` → `#8798a7`, tertiaryContainer `#988ab0` → `#9d8fb5`, errorContainer `#ff5449` → `#ff5f53`); dark surfaceVariant `#41474d` → `#2a2e32`.
 
 **Acceptance:** A unit test reads the theme's colour tokens and finds every ratio in the table within 0.05 of the stated value against the surface of its mode, and primary at 7:1 or more on surfaceContainerHigh in both modes.
 
 **Not:** Today's `#03A9F4` primary with amber accent (`colors.xml:3-5`): white text on it is 2.7:1.
 
-**Since:** 2026-11-26 · owner · primary moved to reach 7:1 on dialog backgrounds
+**Since:** 2026-12-02 · owner · text and status colours and surface steps moved to reach R36 on every container
 
 ### D-R06 · Status shown by more than colour
 
@@ -836,7 +844,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R36 · Floors and targets
 
-**Rule:** Every surface meets the floors below, in both densities and both colour sources.
+**Rule:** Every surface meets the floors below, in both densities and both colour sources. The contrast floors hold on every background a colour is drawn on, not only on `surface`: the surface container steps and surfaceVariant for text and icon roles, and each filled role (primary, error, the containers, inverseSurface) for its label. The wallpaper scheme gets this from `ContrastFloors`, which moves a colour that falls short in tone only, and moves container steps towards surface until the fixed status icons (R06) clear 3:1.
 
 **Values:**
 
@@ -850,9 +858,9 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Evidence:** Design requirements floors; the 7:1 text floor is visual-craft's and the owner's (ruling 6).
 
-**Acceptance:** Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme.
+**Acceptance:** Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme; a unit test finds onSurface, onSurfaceVariant, primary, error, secondary and tertiary at 7:1 on surface, every surface container step and surfaceVariant, every label at 7:1 on its fill (the snackbar action, inversePrimary on inverseSurface, included), and outline and the status icons at 3:1 on the same backgrounds, for the brand scheme and wallpaper schemes from six seeds (blue, red, grey, green, yellow, purple) at levels 0.5 and 1.0, light and dark.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-02 · owner · floors hold on every container, not only on surface
 
 ### D-R37 · TV parity
 
@@ -923,7 +931,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 - R32 · Manual export and import feedback: After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
 - R33 · Backup password dialog: The field masks its input until the toggle is selected; removing the password turns automatic backup off (backup R19).
 - R34 · Backup on Status and in the notification: With a failure recorded, Status shows the card; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
-- R36 · Floors and targets: Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme.
+- R36 · Floors and targets: Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme; a unit test finds onSurface, onSurfaceVariant, primary, error, secondary and tertiary at 7:1 on surface, every surface container step and surfaceVariant, every label at 7:1 on its fill (the snackbar action, inversePrimary on inverseSurface, included), and outline and the status icons at 3:1 on the same backgrounds, for the brand scheme and wallpaper schemes from six seeds (blue, red, grey, green, yellow, purple) at levels 0.5 and 1.0, light and dark.
 - R37 · TV parity: On a TV build, every row of the backup screen and every navigation rail item is reached by D-pad up and down alone.
 - R38 · Test plan: CI's Build / Build Debug check passes on each plan's pull request, and the phone runs are logged in the plan's progress section.
 

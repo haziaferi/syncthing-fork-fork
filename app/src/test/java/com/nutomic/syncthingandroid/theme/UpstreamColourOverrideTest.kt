@@ -44,10 +44,21 @@ class UpstreamColourOverrideTest {
             "accent" to (R.color.accent to R.color.fork_primary),
             "primary" to (R.color.primary to R.color.fork_primary),
         )
-        val surface = colour(R.color.fork_surface)
+        // Upstream lists and dialogs draw these on surface and on the container steps alike.
+        val grounds = mapOf(
+            "surface" to R.color.fork_surface,
+            "surfaceContainerLowest" to R.color.fork_surface_container_lowest,
+            "surfaceContainerLow" to R.color.fork_surface_container_low,
+            "surfaceContainer" to R.color.fork_surface_container,
+            "surfaceContainerHigh" to R.color.fork_surface_container_high,
+            "surfaceContainerHighest" to R.color.fork_surface_container_highest,
+            "surfaceVariant" to R.color.fork_surface_variant,
+        )
         for ((name, ids) in expected) {
             assertWithMessage(name).that(colour(ids.first)).isEqualTo(colour(ids.second))
-            assertWithMessage("$name on surface").that(Contrast.ratio(colour(ids.first), surface)).isAtLeast(7.0)
+            for ((ground, id) in grounds) {
+                assertWithMessage("$name on $ground").that(Contrast.ratio(colour(ids.first), colour(id))).isAtLeast(7.0)
+            }
         }
         assertWithMessage("camera intro text on its background")
             .that(Contrast.ratio(0xffffffff.toInt(), colour(R.color.bg_screen4))).isAtLeast(7.0)

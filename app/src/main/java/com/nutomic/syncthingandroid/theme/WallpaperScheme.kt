@@ -52,8 +52,19 @@ object WallpaperScheme {
     private fun build(seed: Int, dark: Boolean, contrastLevel: Double): ColorScheme {
         val scheme = SchemeTonalSpot(Hct.fromInt(seed), dark, contrastLevel)
         val c = MaterialDynamicColors()
-        fun DynamicColor.col() = Color(getArgb(scheme))
         // Every role is given, so the light and dark factories differ in nothing; one call serves both.
+        // ContrastFloors then lifts what MCU leaves under 7:1 on the containers, and keeps the
+        // fixed status icons at 3:1 on them (R36).
+        val st = StatusColors.brand(dark)
+        return ContrastFloors.apply(raw(scheme, c), listOf(st.running, st.paused, st.warning, st.error, st.success))
+    }
+
+    /** The scheme exactly as Material Color Utilities builds it, before [ContrastFloors]. */
+    internal fun raw(seed: Int, dark: Boolean, contrastLevel: Double): ColorScheme =
+        raw(SchemeTonalSpot(Hct.fromInt(seed), dark, contrastLevel), MaterialDynamicColors())
+
+    private fun raw(scheme: SchemeTonalSpot, c: MaterialDynamicColors): ColorScheme {
+        fun DynamicColor.col() = Color(getArgb(scheme))
         return lightColorScheme(
             primary = c.primary().col(),
             onPrimary = c.onPrimary().col(),
