@@ -52,10 +52,12 @@ public final class AutoBackupScheduler {
     public static void noteChange(Context context, Clock clock) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         if (!AutoBackupPrefs.isEnabled(prefs)) {
+            BackupOverdue.check(context, Clock.SYSTEM);
             return;
         }
         long now = clock.nowMillis();
         long firstChangeAt = recordChange(context, now);
+        BackupOverdue.check(context, Clock.SYSTEM);
         if (AutoBackupJob.isRunning()) {
             return;
         }

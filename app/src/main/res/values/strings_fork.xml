@@ -200,4 +200,6 @@
         <item quantity="other">%d files couldn\'t sync</item>
     </plurals>
     <string name="fork_action_open_folder">Open folder</string>
+    <string name="fork_backup_overdue_title">No backup for 7 days</string>
+    <string name="fork_backup_overdue_waiting">Changes are waiting to be backed up.</string>
 </resources>

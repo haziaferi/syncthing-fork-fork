@@ -200,4 +200,6 @@
         <item quantity="other">%d file non sincronizzati</item>
     </plurals>
     <string name="fork_action_open_folder">Apri la cartella</string>
+    <string name="fork_backup_overdue_title">Nessun backup da 7 giorni</string>
+    <string name="fork_backup_overdue_waiting">Ci sono modifiche in attesa di backup.</string>
 </resources>

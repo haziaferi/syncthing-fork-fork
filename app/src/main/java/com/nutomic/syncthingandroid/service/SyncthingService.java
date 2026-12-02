@@ -15,6 +15,8 @@ import com.nutomic.syncthingandroid.backup.AutoBackupGate;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.ManualOp;
+import com.nutomic.syncthingandroid.backup.BackupOverdue;
+import com.nutomic.syncthingandroid.backup.Clock;
 import com.nutomic.syncthingandroid.backup.ui.ConfigResult;
 import com.nutomic.syncthingandroid.backup.ui.ConfigResults;
 import com.nutomic.syncthingandroid.backup.ui.RestorePassword;
@@ -285,6 +287,7 @@ public class SyncthingService extends Service {
                 Constants.BTNSTATE_NO_FORCE_START_STOP));
         LiveRunState.onServiceState(mCurrentState);
         LiveRunState.addListener(mRunStateListener);
+        BackupOverdue.check(this, Clock.SYSTEM);
     }
 
     /** Redraws the notification when the run state changes; only posts, as mStateLock may be held. */
