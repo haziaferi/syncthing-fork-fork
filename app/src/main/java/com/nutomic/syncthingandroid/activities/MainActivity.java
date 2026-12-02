@@ -86,6 +86,9 @@ public class MainActivity extends SyncthingActivity
     public static final String ACTION_EXIT =
             ".MainActivity.EXIT";
 
+    /** Boolean extra: show the Status page (the notification's "Open" button, SPEC:ui-design:R25). */
+    public static final String EXTRA_OPEN_STATUS = ".MainActivity.OPEN_STATUS";
+
     /**
      * Time after first start when usage reporting dialog should be shown.
      * See {@link #showUsageReportingDialog}
@@ -150,6 +153,7 @@ public class MainActivity extends SyncthingActivity
         if (oneTimeShot) {
             updateViewPager();
             oneTimeShot = false;
+            showStatusIfAsked();
         }
 
         // Update status light indicating if syncthing is running.
@@ -275,6 +279,15 @@ public class MainActivity extends SyncthingActivity
         super.onNewIntent(intent);
     };
 
+    /** Shows the Status page once when the intent asks for it; waits for the pager's adapter. */
+    private void showStatusIfAsked() {
+        if (mLastIntent != null && mViewPager.getAdapter() != null
+                && mLastIntent.getBooleanExtra(EXTRA_OPEN_STATUS, false)) {
+            mLastIntent.removeExtra(EXTRA_OPEN_STATUS);
+            mViewPager.setCurrentItem(STATUS_FRAGMENT_ID);
+        }
+    }
+
 
     /**
      * Updates the ViewPager to show tabs depending on the service state.
@@ -376,7 +389,8 @@ public class MainActivity extends SyncthingActivity
                 finishAndRemoveTask();
             }
         }
-        
+        showStatusIfAsked();
+
         super.onResume();
     }
 

@@ -25,6 +25,7 @@ import com.nutomic.syncthingandroid.http.PollWebGuiAvailableTask;
 import com.nutomic.syncthingandroid.model.Device;
 import com.nutomic.syncthingandroid.model.Folder;
 import com.nutomic.syncthingandroid.runstate.LiveRunState;
+import com.nutomic.syncthingandroid.runstate.RunSnapshot;
 import com.nutomic.syncthingandroid.util.CertificateValidator;
 import com.nutomic.syncthingandroid.util.ConfigArchive;
 import com.nutomic.syncthingandroid.util.ConfigImporter;
@@ -43,6 +44,9 @@ import java.util.Iterator;
 import java.util.List;
 
 import javax.inject.Inject;
+
+import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 
 /**
  * Holds the native syncthing instance and provides an API to access it.
@@ -280,7 +284,14 @@ public class SyncthingService extends Service {
         LiveRunState.onForceChoice(mPreferences.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP,
                 Constants.BTNSTATE_NO_FORCE_START_STOP));
         LiveRunState.onServiceState(mCurrentState);
+        LiveRunState.addListener(mRunStateListener);
     }
+
+    /** Redraws the notification when the run state changes; only posts, as mStateLock may be held. */
+    private final Function1<RunSnapshot, Unit> mRunStateListener = snapshot -> {
+        mHandler.post(() -> mNotificationHandler.updatePersistentNotification(this));
+        return Unit.INSTANCE;
+    };
 
     /**
      * Handles intent actions, e.g. {@link #ACTION_RESTART}
@@ -685,6 +696,7 @@ public class SyncthingService extends Service {
     public void onDestroy() {
         Log.d(TAG, "onDestroy");
         mDestroyed = true;
+        LiveRunState.removeListener(mRunStateListener);
         if (mRunConditionMonitor != null) {
             /**
              * Shut down the OnShouldRunChangedListener so we won't get interrupted by run

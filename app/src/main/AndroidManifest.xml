@@ -224,6 +224,9 @@
                 <action android:name="${applicationId}.action.STOP" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".status.StateActionReceiver"
+            android:exported="false" />
         <activity android:name=".activities.FolderTypeDialogActivity"
             android:label="@string/folder_type"
             android:theme="@style/Theme.SyncthingFork.Dialog"
