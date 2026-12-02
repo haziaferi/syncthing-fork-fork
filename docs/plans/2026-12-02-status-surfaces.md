@@ -564,9 +564,9 @@ Each key is added by the task in the last column, English and Italian together. 
 **Depends on:** Tasks 1 to 11, pushed as a PR so CI builds the signed debug APK
 **Provides:** the device acceptance of R06, R16, R23, R24, R25, R34 and R43
 
-- [ ] Push `feat/status-surfaces` and open the PR against `haziaferi/syncthing-fork-fork` (owner's go-ahead first), then download the signed debug APK from CI.
-- [ ] Install it beside the release app on the LE2123 and the A6013, never over the release app. The owner does the onboarding.
-- [ ] Check, in light and dark, Italian on one phone and English on the other:
+- [x] Push `feat/status-surfaces` and open the PR against `haziaferi/syncthing-fork-fork` (owner's go-ahead first), then download the signed debug APK from CI.
+- [x] Install it beside the release app on the LE2123 and the A6013, never over the release app. The owner does the onboarding.
+- [x] Check, in light and dark, Italian on one phone and English on the other:
   - **Status:** the card, word, long reasons and button in each reachable state: running, paused by a rule (turn Wi-Fi off with mobile data not allowed), Pause, then Follow rules, then Run anyway. Also the details rows.
   - **Backup card:** set the backup folder to an unwritable path, force the job (`cmd jobscheduler run -f <pkg> 1001`), check the card and its action, then restore the path.
   - **Folder card:** create a folder on a path that does not exist, check the card and "Open folder", then remove the folder.
@@ -574,8 +574,8 @@ Each key is added by the task in the last column, English and Italian together. 
   - **Tile:** add it, then check its label and subtitle in each state, that a tap does the button's action, and that it updates while the panel is open; exit the app and see "Not running".
   - **Run conditions:** on mobile data with Syncthing running, turn "Run on mobile data" off; the card reads "Paused by your rules · On mobile data" within 12 s. Open a folder's run conditions: the title "Run conditions: <name>" and the order Wi-Fi, metered, selected networks.
   - **7-day notification:** in the debug app, set `auto_backup_last_success` to 8 days ago and note a change with `run-as` (or a debug-only test hook if `run-as` cannot write prefs); the notification appears; after a forced good backup it goes away.
-- [ ] Measure the contrast of the card, fault card and notification texts on screenshots (R36): 7:1 for text under 24 sp, 3:1 for icons.
-- [ ] Restore the phones' dark mode, contrast and display settings; uninstall the debug app and remove the test files when the owner is done; log the results.
+- [x] Measure the contrast of the card, fault card and notification texts on screenshots (R36): 7:1 for text under 24 sp, 3:1 for icons.
+- [x] Restore the phones' dark mode, contrast and display settings; uninstall the debug app and remove the test files when the owner is done; log the results.
 
 ## Proof for the whole plan
 
@@ -621,3 +621,4 @@ Task 12: Italian notification and tile words checked; after Exit the tile reads 
 Owner confirmed all open items (2026-12-02). 021f7b4f: Exit clears Stopped (R20), Italian 'Connessi: %1$d di %2$d'; full run 458 tests, 0 failures, 10 skipped; lint 0 errors; resource check 0; pushed; PR description updated. Remaining: CI on PR #20 after the Actions outage, then the owner's merge.
 Pre-merge gap check: late-commit review found High (Restart app after a fault was a no-op: ACTION_RESTART only acted while ACTIVE) and Medium (stale folder error kept the card after recovery); plus Low (cold start showed the fault reason). Fixed in edad1352; 459 tests, 0 failures, 10 skipped; lint 0 errors; pushed. Not device-checked: the restart after a real crash or taken port (cannot be triggered here); port taken right after a restart (INIT) still needs Exit and reopen.
 Merged: PR #20 squash-merged as 776b91f2 after every check passed at edad1352 (owner approved 2026-12-02); remote and local branch deleted, worktree removed, main fast-forwarded.
+Task 12: done (steps ticked) — the APK was built locally instead of downloaded from CI, as logged above; CI later passed on every commit of PR #20. The plan itself is committed through PR #21.
