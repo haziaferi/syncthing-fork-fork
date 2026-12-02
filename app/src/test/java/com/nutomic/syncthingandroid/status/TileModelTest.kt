@@ -37,6 +37,7 @@ class TileModelTest {
         assertThat(m.label).isEqualTo("Syncthing")
         assertThat(m.subtitle).isEqualTo("Not running")
         assertThat(m.state).isEqualTo(Tile.STATE_INACTIVE)
+        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_paused)
         assertThat(m.action).isNull()
         assertThat(m.opensApp).isTrue()
     }

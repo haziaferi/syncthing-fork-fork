@@ -11,6 +11,7 @@ import androidx.annotation.RequiresApi
 import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
+import com.nutomic.syncthingandroid.runstate.RunState
 import com.nutomic.syncthingandroid.runstate.StateAction
 import com.nutomic.syncthingandroid.runstate.StateButtons
 import java.util.concurrent.atomic.AtomicBoolean
@@ -76,16 +77,29 @@ class RunStateTile : TileService() {
     companion object {
         private val refreshInstalled = AtomicBoolean(false)
 
+        /** What the tile last showed, as (serviceRunning, state); main thread only. */
+        private var lastShown: Pair<Boolean, RunState>? = null
+
         /**
-         * From the tile's first bind in this process on, every [LiveRunState] change asks the
-         * system to redraw the tile, so it is current while the panel is closed.
+         * From the tile's first bind in this process on, a [LiveRunState] change that alters
+         * the tile asks the system to redraw it, so it is current while the panel is closed.
+         * Sync progress and new decisions alone do not change the tile, so they bind nothing.
          */
         private fun installRefresh(context: Context) {
             if (!refreshInstalled.compareAndSet(false, true)) {
                 return
             }
-            LiveRunState.addListener { requestRefresh(context) }
+            lastShown = shownOf(LiveRunState.current())
+            LiveRunState.addListener { s ->
+                val shown = shownOf(s)
+                if (shown != lastShown) {
+                    lastShown = shown
+                    requestRefresh(context)
+                }
+            }
         }
+
+        private fun shownOf(s: RunSnapshot) = Pair(s.serviceRunning, s.state)
 
         /** Asks the system to bind the tile and redraw it. API 24 and later, as the class. */
         @JvmStatic

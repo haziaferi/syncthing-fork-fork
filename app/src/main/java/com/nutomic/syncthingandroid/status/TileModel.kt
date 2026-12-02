@@ -38,8 +38,7 @@ object TileModels {
                 label = res.getString(R.string.fork_tile_app_label),
                 subtitle = res.getString(R.string.fork_tile_not_running),
                 state = Tile.STATE_INACTIVE,
-                // The tile's own icon, as the manifest declares it.
-                icon = R.drawable.fork_ic_state_running,
+                icon = R.drawable.fork_ic_state_paused,
                 action = null,
                 opensApp = true,
             )
