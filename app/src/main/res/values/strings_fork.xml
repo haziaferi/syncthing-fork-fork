@@ -194,4 +194,10 @@
     <string name="fork_notification_stopped_text">Open Status to see why.</string>
     <string name="fork_tile_app_label">Syncthing</string>
     <string name="fork_tile_not_running">Not running</string>
+    <string name="fork_status_folder_error">Can\'t sync: %1$s</string>
+    <plurals name="fork_status_folder_pull_errors">
+        <item quantity="one">%d file couldn\'t sync</item>
+        <item quantity="other">%d files couldn\'t sync</item>
+    </plurals>
+    <string name="fork_action_open_folder">Open folder</string>
 </resources>
