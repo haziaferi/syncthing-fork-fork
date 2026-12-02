@@ -88,3 +88,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-02 · R25 · changed · tile label is the R20 glance word; acceptance covers subtitle and app exited · runner
 - 2026-12-02 · R34 · changed · the waiting change must be older than the job's longest wait · runner
 - 2026-12-02 · R20 · changed · Stopped lasts until Syncthing starts again or the user chooses Exit · owner
+- 2026-12-03 · R26 · changed · line per state, glance word, colour roles, 250 dp size switch, corner radius · owner
+- 2026-12-03 · R27 · changed · "Follow rules", stored force choice with table, exited app, new-device form, onboarding, TV · owner
