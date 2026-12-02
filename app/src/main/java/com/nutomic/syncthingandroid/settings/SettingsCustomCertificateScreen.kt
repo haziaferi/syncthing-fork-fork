@@ -56,6 +56,8 @@ import androidx.navigation3.runtime.EntryProviderScope
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.SyncthingService
+import com.nutomic.syncthingandroid.theme.LocalStatusColors
+import com.nutomic.syncthingandroid.theme.StatusColors
 import com.nutomic.syncthingandroid.util.CertificateValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -309,13 +311,23 @@ private fun CurrentCertificateCard(info: CertificateValidator.CertInfo?) {
     )
 }
 
+/**
+ * A check's icon colour: the theme's status colours (SPEC:ui-design:R06), which clear 3:1 on
+ * surface in both modes (SPEC:ui-design:R36). The fixed #F9A825 warning measured 1.88:1 in light.
+ */
+internal fun checkTint(status: CertificateValidator.Status, statusColors: StatusColors): Color = when (status) {
+    CertificateValidator.Status.PASS -> statusColors.success
+    CertificateValidator.Status.WARN -> statusColors.warning
+    CertificateValidator.Status.FAIL -> statusColors.error
+}
+
 @Composable
 private fun CheckRow(status: CertificateValidator.Status, title: String, detail: String?) {
     val (icon, tint) = when (status) {
-        CertificateValidator.Status.PASS -> Icons.Filled.CheckCircle to Color(0xFF2E7D32)
-        CertificateValidator.Status.WARN -> Icons.Filled.Warning to Color(0xFFF9A825)
-        CertificateValidator.Status.FAIL -> Icons.Filled.Error to MaterialTheme.colorScheme.error
-    }
+        CertificateValidator.Status.PASS -> Icons.Filled.CheckCircle
+        CertificateValidator.Status.WARN -> Icons.Filled.Warning
+        CertificateValidator.Status.FAIL -> Icons.Filled.Error
+    } to checkTint(status, LocalStatusColors.current)
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,

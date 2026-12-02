@@ -1,4 +1,3 @@
-colour-literal	app/src/main/java/com/nutomic/syncthingandroid/settings/SettingsCustomCertificateScreen.kt	2
 colour-literal	app/src/main/res/layout/fragment_status.xml	7
 colour-literal	app/src/main/res/layout/widget_toolbar.xml	4
 font-size	app/src/main/java/com/nutomic/syncthingandroid/onboarding/OnboardingScaffold.kt	2
