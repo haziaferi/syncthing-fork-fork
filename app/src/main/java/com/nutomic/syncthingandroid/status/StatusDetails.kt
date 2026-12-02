@@ -38,7 +38,7 @@ object StatusDetails {
             val rate = if (bytesPerSecond < 1024) "0 B/s" else Util.readableTransferRate(context, bytesPerSecond * 8)
             return rate + " (" + Util.readableFileSize(context, total.toDouble()) + ")"
         }
-        return listOf(
+        return listOfNotNull(
             DetailRow(
                 res.getString(R.string.fork_status_uptime),
                 String.format(Locale.getDefault(), "%dd %02dh %02dm", days, hours, minutes),
@@ -46,7 +46,8 @@ object StatusDetails {
             DetailRow(res.getString(R.string.fork_status_memory), Util.readableFileSize(context, memoryBytes.toDouble())),
             DetailRow(res.getString(R.string.fork_status_download), transfer(inBytesPerSecond, inTotal)),
             DetailRow(res.getString(R.string.fork_status_upload), transfer(outBytesPerSecond, outTotal)),
-            DetailRow(
+            // Hidden when no announce server is configured, as upstream's Status did.
+            if (announceTotal == 0) null else DetailRow(
                 res.getString(R.string.fork_status_announce),
                 res.getString(R.string.fork_status_announce_value, announceConnected, announceTotal),
             ),

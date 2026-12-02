@@ -563,7 +563,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | run-state card | R06 icon, R20 word, every reason in long form (R21) as plain sentences, R25's button |
 | fault cards | one per open fault: a backup failure (R34), a folder error; each with its action |
 | folder card | one per folder whose status is "error" or that has pull errors; title is the folder label, or the id when the label is empty; text "Can't sync: …" (the error) or "N files couldn't sync" ("1 file couldn't sync"), the error text first when both apply; action "Open folder", which opens that folder |
-| details | label and value rows: "Uptime" (as "%dd %02dh %02dm"), "Memory", "Download" and "Upload" (rate and total), "Announce servers" (as "2 of 3 connected") |
+| details | label and value rows: "Uptime" (as "%dd %02dh %02dm"), "Memory", "Download" and "Upload" (rate and total), "Announce servers" (as "2 of 3 connected"); announce servers hidden when none are configured |
 
 **Acceptance:** With Syncthing paused by a rule, Status shows the card with the word, the long reason and "Run anyway" above the details.
 

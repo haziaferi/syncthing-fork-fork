@@ -41,8 +41,16 @@ class StatusDetailsTest {
     // SPEC:ui-design:R23
     @Test
     fun rows_labelsAndOrder() {
-        assertThat(rows().map { it.label })
+        assertThat(rows(announceConnected = 1, announceTotal = 2).map { it.label })
             .containsExactly("Uptime", "Memory", "Download", "Upload", "Announce servers")
+            .inOrder()
+    }
+
+    // SPEC:ui-design:R23
+    @Test
+    fun announce_noServers_rowHidden() {
+        assertThat(rows(announceTotal = 0).map { it.label })
+            .containsExactly("Uptime", "Memory", "Download", "Upload")
             .inOrder()
     }
 
@@ -50,6 +58,12 @@ class StatusDetailsTest {
     @Test
     fun uptime_format() {
         assertThat(value(rows(uptimeSeconds = 93_784), "Uptime")).isEqualTo("1d 02h 03m")
+    }
+
+    // SPEC:ui-design:R23
+    @Test
+    fun uptime_underOneDay_keepsZeros() {
+        assertThat(value(rows(uptimeSeconds = 300), "Uptime")).isEqualTo("0d 00h 05m")
     }
 
     // SPEC:ui-design:R23

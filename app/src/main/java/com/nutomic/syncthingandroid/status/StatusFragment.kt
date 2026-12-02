@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -47,10 +49,12 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
     private val backupCard = mutableStateOf<FaultCard?>(null)
     private val folderCards = mutableStateOf<List<FaultCard>>(emptyList())
     private val details = mutableStateOf<List<DetailRow>>(emptyList())
-    private val askRestart = mutableStateOf(false)
 
     private val handler = Handler(Looper.getMainLooper())
     private var resumed = false
+
+    /** Whether the pager shows this tab; it keeps a neighbouring tab resumed while off screen. */
+    private var shown = false
 
     private val poll = object : Runnable {
         override fun run() {
@@ -71,15 +75,21 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
                 val snapshot by LiveRunState.snapshot.collectAsState()
                 val res = LocalResources.current
                 val active = serviceState.value == SyncthingService.State.ACTIVE
+                val rows = details.value
+                // Saved with the fragment, so the confirmation survives a rotation.
+                var askRestart by rememberSaveable { mutableStateOf(false) }
                 StatusScreen(
                     card = RunStateCards.of(res, snapshot),
                     faults = listOfNotNull(backupCard.value) + folderCards.value,
-                    details = if (active) details.value else null,
+                    details = if (active && rows.isNotEmpty()) rows else null,
                     onAction = ::onStateAction,
-                    onReasonAction = ::onReasonAction,
+                    onReasonAction = { label ->
+                        if (label == R.string.fork_action_restart_app) askRestart = true
+                        else onReasonAction(label)
+                    },
                     onFault = ::onFault,
                 )
-                if (askRestart.value) RestartDialog()
+                if (askRestart) RestartDialog(onDone = { askRestart = false })
             }
         }
     }
@@ -106,10 +116,16 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
         updatePolling()
     }
 
-    /** Polls while the fragment is resumed and Syncthing is active. */
+    override fun setMenuVisibility(menuVisible: Boolean) {
+        super.setMenuVisibility(menuVisible)
+        shown = menuVisible
+        updatePolling()
+    }
+
+    /** Polls while the tab is resumed and on screen, and Syncthing is active. */
     private fun updatePolling() {
         handler.removeCallbacks(poll)
-        if (resumed && serviceState.value == SyncthingService.State.ACTIVE) handler.post(poll)
+        if (resumed && shown && serviceState.value == SyncthingService.State.ACTIVE) handler.post(poll)
     }
 
     private fun readBackup() {
@@ -163,7 +179,6 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
 
     private fun onReasonAction(label: Int) {
         when (label) {
-            R.string.fork_action_restart_app -> askRestart.value = true
             R.string.fork_action_turn_on_location -> try {
                 startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
             } catch (e: ActivityNotFoundException) {
@@ -192,9 +207,9 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
 
     /** The drawer's restart: confirm, then ask the service to restart. */
     @Composable
-    private fun RestartDialog() {
+    private fun RestartDialog(onDone: () -> Unit) {
         AlertDialog(
-            onDismissRequest = { askRestart.value = false },
+            onDismissRequest = onDone,
             title = { Text(stringResource(R.string.dialog_confirm_restart)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -202,11 +217,11 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
                     context.startService(Intent(context, SyncthingService::class.java).apply {
                         action = SyncthingService.ACTION_RESTART
                     })
-                    askRestart.value = false
+                    onDone()
                 }) { Text(stringResource(android.R.string.ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { askRestart.value = false }) {
+                TextButton(onClick = onDone) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
