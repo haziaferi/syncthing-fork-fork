@@ -253,6 +253,9 @@ public class SyncthingService extends Service {
      */
     private boolean mStoragePermissionGranted = false;
 
+    /** Set first in {@link #onDestroy}, so a deferred shutdown does not report a service that is gone. */
+    private volatile boolean mDestroyed = false;
+
     /**
      * Starts the native binary.
      */
@@ -325,6 +328,7 @@ public class SyncthingService extends Service {
                  * instance forcefully.
                  */
                 mCurrentState = State.ERROR;
+                LiveRunState.onFault();
                 shutdown(State.DISABLED);
             } else {
                 // Graceful shutdown.
@@ -588,6 +592,7 @@ public class SyncthingService extends Service {
             // We shouldn't start SyncthingNative as we would wait forever for life signs on the configured port. (ANR)
             Log.e(TAG, "launchStartupTask: WebUI tcp port " + Integer.toString(webGuiTcpPort) + " unavailable. Second instance?");
             mNotificationHandler.showCrashedNotification(R.string.webui_tcp_port_unavailable, Integer.toString(webGuiTcpPort));
+            LiveRunState.onFault();
             return;
         }
 
@@ -679,6 +684,7 @@ public class SyncthingService extends Service {
     @Override
     public void onDestroy() {
         Log.d(TAG, "onDestroy");
+        mDestroyed = true;
         if (mRunConditionMonitor != null) {
             /**
              * Shut down the OnShouldRunChangedListener so we won't get interrupted by run
@@ -806,7 +812,9 @@ public class SyncthingService extends Service {
         }
         Log.i(TAG, "onServiceStateChange: from " + mCurrentState + " to " + newState);
         mCurrentState = newState;
-        LiveRunState.onServiceState(newState);
+        if (!mDestroyed) {
+            LiveRunState.onServiceState(newState);
+        }
         mHandler.post(() -> {
             mNotificationHandler.updatePersistentNotification(this);
             Iterator<OnServiceStateChangeListener> it = mOnServiceStateChangeListeners.iterator();

@@ -1,5 +1,6 @@
 package com.nutomic.syncthingandroid.runstate
 
+import android.os.Looper
 import com.google.common.truth.Truth.assertThat
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.RunConditionEvaluator
@@ -9,6 +10,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -115,6 +117,91 @@ class LiveRunStateTest {
         assertThat(s.decision).isSameInstanceAs(d)
         assertThat(s.state).isEqualTo(RunState.PAUSED_BY_RULES)
         assertThat(seen.last().decision).isSameInstanceAs(d)
+    }
+
+    // SPEC:ui-design:R20
+    @Test
+    fun crashThenDisabled_isStopped() {
+        LiveRunState.onServiceState(State.ACTIVE)
+        LiveRunState.onFault()
+        LiveRunState.onServiceState(State.DISABLED)
+
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
+        assertThat(LiveRunState.current().serviceRunning).isTrue()
+
+        // A restarted service that goes straight to DISABLED still reads Stopped.
+        LiveRunState.onServiceGone()
+        LiveRunState.onServiceState(State.DISABLED)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
+    }
+
+    @Test
+    fun faultClearedByStarting() {
+        LiveRunState.onServiceState(State.ERROR)
+        LiveRunState.onServiceState(State.DISABLED)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
+
+        LiveRunState.onServiceState(State.STARTING)
+        LiveRunState.onServiceState(State.DISABLED)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.PAUSED_BY_RULES)
+    }
+
+    @Test
+    fun completionAfterGone_ignored() {
+        LiveRunState.onServiceState(State.ACTIVE)
+        LiveRunState.onServiceGone()
+        seen.clear()
+        LiveRunState.onCompletion(42, 2)
+
+        assertThat(LiveRunState.current()).isEqualTo(RunSnapshot(false, RunState.STOPPED, null, -1, 0))
+        assertThat(seen).isEmpty()
+    }
+
+    @Test
+    fun equivalentDecision_notifiesOnce() {
+        val first = decision(false, RunConditionEvaluator.Reason.NOT_ON_WIFI)
+        LiveRunState.onServiceState(State.DISABLED)
+        seen.clear()
+        LiveRunState.onDecision(first)
+        LiveRunState.onDecision(decision(false, RunConditionEvaluator.Reason.NOT_ON_WIFI))
+
+        assertThat(seen).hasSize(1)
+        assertThat(LiveRunState.current().decision).isSameInstanceAs(first)
+
+        LiveRunState.onDecision(decision(false, RunConditionEvaluator.Reason.NOT_CHARGING))
+        assertThat(seen).hasSize(2)
+        assertThat(LiveRunState.current().decision!!.reasons)
+            .containsExactly(RunConditionEvaluator.Reason.NOT_CHARGING)
+    }
+
+    @Test
+    fun stopped_resetsCompletion() {
+        LiveRunState.onServiceState(State.ACTIVE)
+        LiveRunState.onCompletion(42, 3)
+        LiveRunState.onServiceState(State.DISABLED)
+
+        val s = LiveRunState.current()
+        assertThat(s.syncCompletion).isEqualTo(-1)
+        assertThat(s.onlineDevices).isEqualTo(0)
+
+        LiveRunState.onServiceState(State.ACTIVE)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.RUNNING)
+    }
+
+    @Test
+    fun offMainInput_deliversCurrentSnapshotOnce() {
+        val worker = Thread {
+            LiveRunState.onServiceState(State.ACTIVE)
+            LiveRunState.onCompletion(42, 1)
+        }
+        worker.start()
+        worker.join()
+        assertThat(seen).isEmpty()
+
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertThat(seen).hasSize(1)
+        assertThat(seen.single().state).isEqualTo(RunState.SYNCING)
     }
 
     private fun decision(shouldRun: Boolean, vararg reasons: RunConditionEvaluator.Reason) =

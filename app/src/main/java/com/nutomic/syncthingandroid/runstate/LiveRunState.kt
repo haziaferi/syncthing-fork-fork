@@ -41,6 +41,16 @@ object LiveRunState {
     private var completion = -1
     private var onlineDevices = 0
 
+    /**
+     * Set by a fault (a native crash, a config that cannot be read, the web GUI port taken), which
+     * the service leaves for DISABLED at once. Kept until Syncthing starts again, so DISABLED then
+     * reads Stopped rather than Paused. It outlives the service.
+     */
+    private var fault = false
+
+    /** The last snapshot listeners got; read and written on the main thread only. */
+    private var delivered = INITIAL
+
     @JvmStatic
     fun current(): RunSnapshot = _snapshot.value
 
@@ -57,12 +67,23 @@ object LiveRunState {
     @JvmStatic
     fun onServiceState(state: SyncthingService.State) = update {
         serviceState = state
+        when (state) {
+            SyncthingService.State.ERROR -> fault = true
+            SyncthingService.State.STARTING, SyncthingService.State.ACTIVE -> fault = false
+            else -> Unit
+        }
         if (state != SyncthingService.State.ACTIVE) {
             // Syncthing is not running, so no device is connected and a new REST API
             // reports completion afresh.
             completion = -1
             onlineDevices = 0
         }
+    }
+
+    /** Syncthing failed and is not running; it reads Stopped until it starts again. */
+    @JvmStatic
+    fun onFault() = update {
+        fault = true
     }
 
     @JvmStatic
@@ -75,13 +96,18 @@ object LiveRunState {
 
     @JvmStatic
     fun onDecision(decision: Decision) = update {
-        this.decision = decision
+        val old = this.decision
+        if (old == null || !sameOutcome(old, decision)) {
+            this.decision = decision
+        }
     }
 
     @JvmStatic
     fun onCompletion(completion: Int, onlineDevices: Int) = update {
-        this.completion = completion
-        this.onlineDevices = onlineDevices
+        if (serviceState != null) {
+            this.completion = completion
+            this.onlineDevices = onlineDevices
+        }
     }
 
     @JvmStatic
@@ -96,19 +122,35 @@ object LiveRunState {
             decision = null
             completion = -1
             onlineDevices = 0
+            fault = false
             _snapshot.value = INITIAL
         }
+        delivered = INITIAL
         listeners.clear()
     }
 
+    /** Decision has no equals; two decisions that show the same are kept as one. */
+    private fun sameOutcome(a: Decision, b: Decision): Boolean =
+        a.shouldRun == b.shouldRun &&
+            a.reasons == b.reasons &&
+            a.onMobileData == b.onMobileData &&
+            a.wifiListInUse == b.wifiListInUse &&
+            a.onEthernet == b.onEthernet &&
+            a.minutesSinceLastRun == b.minutesSinceLastRun
+
+    private fun stateOf(service: SyncthingService.State?): RunState = when {
+        service == null -> RunState.STOPPED
+        fault && service == SyncthingService.State.DISABLED -> RunState.STOPPED
+        else -> RunState.of(service, force, completion)
+    }
+
     private inline fun update(change: () -> Unit) {
-        val changed: RunSnapshot
         synchronized(this) {
             change()
             val service = serviceState
             val next = RunSnapshot(
                 serviceRunning = service != null,
-                state = if (service == null) RunState.STOPPED else RunState.of(service, force, completion),
+                state = stateOf(service),
                 decision = decision,
                 syncCompletion = completion,
                 onlineDevices = onlineDevices,
@@ -117,18 +159,23 @@ object LiveRunState {
                 return
             }
             _snapshot.value = next
-            changed = next
         }
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            notifyListeners(changed)
+            deliver()
         } else {
-            mainHandler.post { notifyListeners(changed) }
+            mainHandler.post { deliver() }
         }
     }
 
-    private fun notifyListeners(snapshot: RunSnapshot) {
+    /** Gives listeners the snapshot as it is now, unless they already have it. Main thread. */
+    private fun deliver() {
+        val now = _snapshot.value
+        if (now == delivered) {
+            return
+        }
+        delivered = now
         for (l in listeners) {
-            l(snapshot)
+            l(now)
         }
     }
 }
