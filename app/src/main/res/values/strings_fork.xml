@@ -197,6 +197,8 @@
         <item quantity="one">%1$d%% · %2$d device</item>
         <item quantity="other">%1$d%% · %2$d devices</item>
     </plurals>
+    <string name="fork_widget_label">Run state</string>
+    <string name="fork_widget_description">Shows whether Syncthing runs, and why</string>
     <string name="fork_tile_app_label">Syncthing</string>
     <string name="fork_tile_not_running">Not running</string>
     <string name="fork_status_folder_error">Can\'t sync: %1$s</string>

@@ -1,0 +1,209 @@
+package com.nutomic.syncthingandroid.status
+
+import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.res.Configuration
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.runstate.LiveRunState
+import com.nutomic.syncthingandroid.runstate.RunSnapshot
+import com.nutomic.syncthingandroid.runstate.RunState
+import com.nutomic.syncthingandroid.runstate.StateAction
+import com.nutomic.syncthingandroid.service.RunConditionEvaluator.Decision
+import com.nutomic.syncthingandroid.service.RunConditionEvaluator.Reason
+import com.nutomic.syncthingandroid.service.SyncthingService
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class, sdk = [37])
+class RunStateWidgetTest {
+
+    private lateinit var context: Context
+    private val draws = mutableListOf<IntArray>()
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        // English resources, whatever the test machine's locale is.
+        val res = context.resources
+        val config = Configuration(res.configuration)
+        config.setLocale(Locale.ENGLISH)
+        @Suppress("DEPRECATION")
+        res.updateConfiguration(config, res.displayMetrics)
+        LiveRunState.resetForTest()
+        GlanceSurfaces.resetForTest()
+    }
+
+    @After
+    fun tearDown() {
+        GlanceSurfaces.resetForTest()
+        LiveRunState.resetForTest()
+    }
+
+    private fun snapshot(
+        state: RunState,
+        completion: Int = 100,
+        devices: Int = 3,
+        decision: Decision? = null,
+    ) = RunSnapshot(true, state, decision, completion, devices)
+
+    private fun model(s: RunSnapshot) = WidgetModels.of(context.resources, s)
+
+    private fun inflate(model: WidgetModel, wide: Boolean): View =
+        RunStateWidget.views(context, model, wide).apply(context, FrameLayout(context))
+
+    private fun pausedByRules() =
+        model(snapshot(RunState.PAUSED_BY_RULES, decision = Decision(false, listOf(Reason.NOT_ON_WIFI), false, 0)))
+
+    // SPEC:ui-design:R26
+    @Test
+    fun wide_pausedByRules_wordLineButton() {
+        val view = inflate(pausedByRules(), wide = true)
+
+        assertThat(view.findViewById<TextView>(R.id.fork_widget_word).text.toString()).isEqualTo("Paused")
+        assertThat(view.findViewById<TextView>(R.id.fork_widget_line).text.toString()).isEqualTo("No Wi-Fi")
+        val button = view.findViewById<TextView>(R.id.fork_widget_button)
+        assertThat(button.visibility).isEqualTo(View.VISIBLE)
+        assertThat(button.text.toString()).isEqualTo("Run anyway")
+        assertThat(view.findViewById<View>(R.id.fork_widget_button_icon)).isNull()
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun narrow_iconButton_labelInContentDescription() {
+        val view = inflate(pausedByRules(), wide = false)
+
+        val button = view.findViewById<ImageButton>(R.id.fork_widget_button_icon)
+        assertThat(button.visibility).isEqualTo(View.VISIBLE)
+        assertThat(button.contentDescription.toString()).isEqualTo("Run anyway")
+        assertThat(button.drawable).isNotNull()
+        assertThat(view.findViewById<View>(R.id.fork_widget_button)).isNull()
+        assertThat(view.findViewById<TextView>(R.id.fork_widget_word).text.toString()).isEqualTo("Paused")
+        assertThat(view.findViewById<TextView>(R.id.fork_widget_line).text.toString()).isEqualTo("No Wi-Fi")
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun narrow_eachAction_hasIcon() {
+        val expected = mapOf(
+            StateAction.PAUSE to R.drawable.fork_ic_shortcut_pause,
+            StateAction.RUN_ANYWAY to R.drawable.fork_ic_shortcut_run_anyway,
+            StateAction.FOLLOW_RULES to R.drawable.fork_ic_shortcut_follow_rules,
+            StateAction.OPEN_STATUS to R.drawable.fork_ic_widget_open,
+        )
+        assertThat(expected.keys).containsExactlyElementsIn(StateAction.entries)
+        for ((action, icon) in expected) {
+            assertWithMessage("$action").that(RunStateWidget.actionIcon(action)).isEqualTo(icon)
+            val m = WidgetModel("Running", null, R.drawable.fork_ic_state_running, WidgetTint.PRIMARY, action, false)
+            val button = inflate(m, wide = false).findViewById<ImageButton>(R.id.fork_widget_button_icon)
+            assertWithMessage("$action").that(button.drawable).isNotNull()
+            assertWithMessage("$action").that(button.contentDescription.toString())
+                .isEqualTo(context.getString(action.label))
+        }
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun starting_buttonHidden() {
+        val m = model(snapshot(RunState.STARTING, completion = -1))
+
+        val wide = inflate(m, wide = true)
+        assertThat(wide.findViewById<View>(R.id.fork_widget_button).visibility).isEqualTo(View.GONE)
+        assertThat(wide.findViewById<View>(R.id.fork_widget_line).visibility).isEqualTo(View.GONE)
+        val narrow = inflate(m, wide = false)
+        assertThat(narrow.findViewById<View>(R.id.fork_widget_button_icon).visibility).isEqualTo(View.GONE)
+    }
+
+    // SPEC:ui-design:R06
+    @Test
+    fun iconContentDescription_isWord() {
+        for (state in RunState.entries) {
+            val m = model(snapshot(state, completion = 42))
+            for (wide in listOf(true, false)) {
+                val icon = inflate(m, wide).findViewById<ImageView>(R.id.fork_widget_icon)
+                assertWithMessage("$state wide=$wide").that(icon.contentDescription.toString()).isEqualTo(m.word)
+                assertWithMessage("$state wide=$wide").that(icon.drawable).isNotNull()
+            }
+        }
+    }
+
+    private fun installWithOneWidget() {
+        val manager = AppWidgetManager.getInstance(context)
+        shadowOf(manager).bindAppWidgetId(1, ComponentName(context, RunStateWidget::class.java))
+        GlanceSurfaces.drawsForTest = { draws.add(it) }
+        GlanceSurfaces.install(context)
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun sameModel_drawsOnce() {
+        installWithOneWidget()
+
+        LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
+        LiveRunState.onCompletion(100, 3)
+        LiveRunState.onDecision(Decision(true, emptyList(), false, 0))
+        val drawn = draws.size
+        // A new decision changes the snapshot but not what a running widget shows.
+        LiveRunState.onDecision(Decision(true, emptyList(), false, 5))
+
+        assertThat(LiveRunState.current().decision!!.minutesSinceLastRun).isEqualTo(5)
+        assertThat(drawn).isAtLeast(1)
+        assertThat(draws).hasSize(drawn)
+        assertThat(draws.last().toList()).containsExactly(1)
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun newModel_redraws() {
+        installWithOneWidget()
+
+        LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
+        LiveRunState.onCompletion(42, 3)
+        val drawn = draws.size
+        LiveRunState.onCompletion(43, 3)
+
+        assertThat(draws).hasSize(drawn + 1)
+        assertThat(draws.last().toList()).containsExactly(1)
+    }
+
+    // SPEC:ui-design:R04
+    @Test
+    fun darkModeChange_redraws() {
+        installWithOneWidget()
+        val app = context as Application
+        val start = Configuration(context.resources.configuration)
+        val night = Configuration(start)
+        val flipped = if ((start.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) {
+            Configuration.UI_MODE_NIGHT_NO
+        } else {
+            Configuration.UI_MODE_NIGHT_YES
+        }
+        night.uiMode = (start.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or flipped
+
+        app.onConfigurationChanged(night)
+        assertThat(draws).hasSize(1)
+        // Another change that keeps the night bits does not redraw.
+        val sameNight = Configuration(night)
+        sameNight.fontScale = night.fontScale * 1.1f
+        app.onConfigurationChanged(sameNight)
+        assertThat(draws).hasSize(1)
+        app.onConfigurationChanged(start)
+        assertThat(draws).hasSize(2)
+    }
+}
