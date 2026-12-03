@@ -239,6 +239,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/fork_widget_info" />
         </receiver>
+        <!-- Launcher shortcuts (fork, SPEC:ui-design:R27). Its own task, so a run-state shortcut
+             does not bring the app's screens to the front. -->
+        <activity
+            android:name=".status.ShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".activities.FolderTypeDialogActivity"
             android:label="@string/folder_type"
             android:theme="@style/Theme.SyncthingFork.Dialog"

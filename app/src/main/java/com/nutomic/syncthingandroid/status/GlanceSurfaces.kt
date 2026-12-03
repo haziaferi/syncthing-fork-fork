@@ -14,10 +14,12 @@ import androidx.core.os.ConfigurationCompat
 import androidx.preference.PreferenceManager
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
+import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.theme.UiPrefs
 
 /**
- * Keeps the home-screen widget current for this process (SPEC:ui-design:R26). [install] runs
+ * Keeps the home-screen widget (SPEC:ui-design:R26) and the launcher shortcuts
+ * (SPEC:ui-design:R27) current for this process. [install] runs
  * once, from SyncthingApp. Everything here runs on the main thread.
  */
 object GlanceSurfaces {
@@ -64,11 +66,16 @@ object GlanceSurfaces {
         }
         LiveRunState.addListener(runState)
 
-        // The wallpaper colour choice changes the widget's colours (SPEC:ui-design:R04).
+        // Posted like the redraws: publishing calls into the system.
+        val shortcuts = Runnable { publishShortcuts(app) }
+
+        // The wallpaper colour choice changes the widget's colours (SPEC:ui-design:R04); the
+        // force choice changes which run-state shortcuts show (SPEC:ui-design:R27).
         val prefs = PreferenceManager.getDefaultSharedPreferences(app)
         val pref = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == UiPrefs.KEY_USE_WALLPAPER_COLOURS) {
-                mainHandler.post(redraw)
+            when (key) {
+                UiPrefs.KEY_USE_WALLPAPER_COLOURS -> mainHandler.post(redraw)
+                Constants.PREF_BTNSTATE_FORCE_START_STOP -> mainHandler.post(shortcuts)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(pref)
@@ -94,10 +101,23 @@ object GlanceSurfaces {
             prefs.unregisterOnSharedPreferenceChangeListener(pref)
             app.unregisterComponentCallbacks(config)
             mainHandler.removeCallbacks(redraw)
+            mainHandler.removeCallbacks(shortcuts)
         }
 
         // A widget drawn by a process that has since died shows that process's last state.
         mainHandler.post(redraw)
+        mainHandler.post(shortcuts)
+    }
+
+    /** Publishes the launcher shortcuts for the stored force choice. */
+    private fun publishShortcuts(context: Context) {
+        try {
+            RunShortcuts.update(context)
+        } catch (e: RuntimeException) {
+            // The shortcut service throws while the user is locked; the next force change or
+            // process start publishes again.
+            Log.w(TAG, "Could not update the shortcuts", e)
+        }
     }
 
     /** Draws the current run state on every widget of this app. */

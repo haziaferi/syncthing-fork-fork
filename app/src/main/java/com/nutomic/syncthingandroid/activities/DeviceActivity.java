@@ -87,6 +87,9 @@ public class DeviceActivity extends SyncthingActivity {
             ".activities.DeviceActivity.DEVICE_NAME";
     public static final String EXTRA_IS_CREATE =
             ".activities.DeviceActivity.IS_CREATE";
+    /** Boolean extra: start the QR scanner on a new form (the "Add device" shortcut, SPEC:ui-design:R27). */
+    public static final String EXTRA_SCAN_QR =
+            ".activities.DeviceActivity.SCAN_QR";
 
     private static final String TAG = "DeviceActivity";
     private static final String IS_SHOWING_DISCARD_DIALOG = "DISCARD_FOLDER_DIALOG_STATE";
@@ -302,6 +305,9 @@ public class DeviceActivity extends SyncthingActivity {
                 Log.d(TAG, "Initializing create mode ...");
                 initDevice();
                 mDeviceNeedsToUpdate = true;
+                if (getIntent().getBooleanExtra(EXTRA_SCAN_QR, false)) {
+                    startActivityForResult(QRScannerActivity.intent(this), QR_SCAN_REQUEST_CODE);
+                }
             } else {
                 // Edit mode.
                 String passedId = getIntent().getStringExtra(EXTRA_DEVICE_ID);

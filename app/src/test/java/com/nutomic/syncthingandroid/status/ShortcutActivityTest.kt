@@ -1,0 +1,152 @@
+package com.nutomic.syncthingandroid.status
+
+import android.Manifest
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.content.SharedPreferences
+import androidx.preference.PreferenceManager
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import com.nutomic.syncthingandroid.activities.DeviceActivity
+import com.nutomic.syncthingandroid.activities.MainActivity
+import com.nutomic.syncthingandroid.onboarding.OnboardingActivity
+import com.nutomic.syncthingandroid.runstate.LiveRunState
+import com.nutomic.syncthingandroid.service.Constants
+import com.nutomic.syncthingandroid.service.SyncthingService
+import com.nutomic.syncthingandroid.util.ConfigXmlTestSupport
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class, sdk = [37])
+class ShortcutActivityTest {
+
+    private lateinit var app: Application
+    private lateinit var prefs: SharedPreferences
+
+    @Before
+    fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        prefs = PreferenceManager.getDefaultSharedPreferences(app)
+        prefs.edit().clear().commit()
+        LiveRunState.resetForTest()
+        // The storage check reads the primary external volume, which Robolectric has none of.
+        ShadowEnvironment.addExternalDir("sdcard")
+    }
+
+    @After
+    fun tearDown() {
+        LiveRunState.resetForTest()
+    }
+
+    /** What the launcher activity needs to skip onboarding: permissions and a readable config. */
+    private fun finishOnboarding() {
+        shadowOf(app).grantPermissions(
+            Manifest.permission.MANAGE_EXTERNAL_STORAGE,
+            Manifest.permission.POST_NOTIFICATIONS,
+            Manifest.permission.ACCESS_LOCAL_NETWORK,
+        )
+        ConfigXmlTestSupport.installFixture(app, "basic.xml")
+    }
+
+    private fun launch(id: String?): ShortcutActivity {
+        val intent = Intent(app, ShortcutActivity::class.java)
+            .setAction(app.packageName + ".SHORTCUT")
+        if (id != null) {
+            intent.putExtra("shortcut", id)
+        }
+        val activity = Robolectric.buildActivity(ShortcutActivity::class.java, intent).create().get()
+        assertThat(activity.isFinishing).isTrue()
+        return activity
+    }
+
+    private fun force() = prefs.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, -1)
+
+    // SPEC:ui-design:R27
+    @Test
+    fun pause_storesForceStop_startsNothing() {
+        finishOnboarding()
+
+        val activity = launch("state_PAUSE")
+
+        assertThat(force()).isEqualTo(Constants.BTNSTATE_FORCE_STOP)
+        assertThat(shadowOf(app).nextStartedService).isNull()
+        assertThat(shadowOf(activity).nextStartedActivity).isNull()
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun runAnyway_appExited_startsService() {
+        finishOnboarding()
+        assertThat(LiveRunState.current().serviceRunning).isFalse()
+
+        val activity = launch("state_RUN_ANYWAY")
+
+        assertThat(force()).isEqualTo(Constants.BTNSTATE_FORCE_START)
+        val service = shadowOf(app).nextStartedService
+        assertThat(service.component).isEqualTo(ComponentName(app, SyncthingService::class.java))
+        assertThat(shadowOf(activity).nextStartedActivity).isNull()
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun deviceId_opensMainWithExtra() {
+        finishOnboarding()
+
+        val activity = launch("device_id")
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertThat(started.component).isEqualTo(ComponentName(app, MainActivity::class.java))
+        assertThat(started.getBooleanExtra(MainActivity.EXTRA_SHOW_DEVICE_ID, false)).isTrue()
+        assertThat(force()).isEqualTo(-1)
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun addDevice_opensDeviceFormWithScan() {
+        finishOnboarding()
+
+        val activity = launch("add_device")
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertThat(started.component).isEqualTo(ComponentName(app, DeviceActivity::class.java))
+        assertThat(started.getBooleanExtra(DeviceActivity.EXTRA_IS_CREATE, false)).isTrue()
+        assertThat(started.getBooleanExtra(DeviceActivity.EXTRA_SCAN_QR, false)).isTrue()
+        assertThat(force()).isEqualTo(-1)
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun beforeOnboarding_opensOnboarding() {
+        for (id in listOf("state_PAUSE", "state_RUN_ANYWAY", "device_id", "add_device")) {
+            val activity = launch(id)
+
+            val started = shadowOf(activity).nextStartedActivity
+            assertThat(started.component)
+                .isEqualTo(ComponentName(app, OnboardingActivity::class.java))
+        }
+        assertThat(force()).isEqualTo(-1)
+        assertThat(shadowOf(app).nextStartedService).isNull()
+    }
+
+    @Test
+    fun unknown_doesNothing() {
+        finishOnboarding()
+
+        for (id in listOf("state_OPEN_STATUS", "nope", null)) {
+            val activity = launch(id)
+
+            assertThat(shadowOf(activity).nextStartedActivity).isNull()
+        }
+        assertThat(force()).isEqualTo(-1)
+        assertThat(shadowOf(app).nextStartedService).isNull()
+    }
+}
