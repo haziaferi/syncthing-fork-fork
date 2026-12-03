@@ -90,3 +90,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-02 · R20 · changed · Stopped lasts until Syncthing starts again or the user chooses Exit · owner
 - 2026-12-03 · R26 · changed · line per state, glance word, colour roles, 250 dp size switch, corner radius · owner
 - 2026-12-03 · R27 · changed · "Follow rules", stored force choice with table, exited app, new-device form, onboarding, TV · owner
+- 2026-12-03 · R26 · changed · the 250 dp size switch grows with the user's text size · owner

@@ -44,12 +44,13 @@ class RunStateWidget : AppWidgetProvider() {
                 return
             }
             val model = WidgetModels.of(context.resources, LiveRunState.current())
+            val textScale = WidgetLayouts.textScale(context.resources.displayMetrics)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 // The system picks the layout that fits the widget's size.
                 val views = RemoteViews(
                     mapOf(
                         SizeF(110f, 40f) to views(context, model, wide = false),
-                        SizeF(WidgetLayouts.WIDE_MIN_DP.toFloat(), 40f) to views(context, model, wide = true),
+                        SizeF(WidgetLayouts.wideMinDp(textScale), 40f) to views(context, model, wide = true),
                     ),
                 )
                 manager.updateAppWidget(ids, views)
@@ -57,7 +58,7 @@ class RunStateWidget : AppWidgetProvider() {
                 for (id in ids) {
                     val minWidth = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
                     // A launcher that sends no size (0) gets the wide layout.
-                    val wide = minWidth <= 0 || WidgetLayouts.isWide(minWidth)
+                    val wide = minWidth <= 0 || WidgetLayouts.isWide(minWidth, textScale)
                     manager.updateAppWidget(id, views(context, model, wide))
                 }
             }

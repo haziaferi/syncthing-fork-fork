@@ -31,6 +31,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -287,9 +288,13 @@ class RunStateWidgetTest {
         app.onConfigurationChanged(night)
         idle()
         assertThat(draws).hasSize(1)
-        // Another change that keeps the night bits and the locales does not redraw.
+        // Another change that keeps the night bits, the locales and the text size does not redraw.
         val sameNight = Configuration(night)
-        sameNight.fontScale = night.fontScale * 1.1f
+        sameNight.orientation = if (night.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            Configuration.ORIENTATION_PORTRAIT
+        } else {
+            Configuration.ORIENTATION_LANDSCAPE
+        }
         app.onConfigurationChanged(sameNight)
         idle()
         assertThat(draws).hasSize(1)
@@ -310,6 +315,22 @@ class RunStateWidgetTest {
         idle()
         assertThat(draws).hasSize(1)
         app.onConfigurationChanged(Configuration(italian))
+        idle()
+        assertThat(draws).hasSize(1)
+    }
+
+    // SPEC:ui-design:R26 — the text size moves the 4 x 1 switch, so a text size change redraws.
+    @Test
+    fun fontScaleChange_redraws() {
+        installWithOneWidget()
+        val app = context as Application
+        val large = Configuration(context.resources.configuration)
+        large.fontScale = 2f
+
+        app.onConfigurationChanged(large)
+        idle()
+        assertThat(draws).hasSize(1)
+        app.onConfigurationChanged(Configuration(large))
         idle()
         assertThat(draws).hasSize(1)
     }
@@ -447,5 +468,24 @@ class RunStateWidgetTest {
 
         val view = shadowOf(manager).getViewFor(1)
         assertThat(view.findViewById<View>(R.id.fork_widget_button)).isNull()
+    }
+
+    // SPEC:ui-design:R26 — at 200% text a 300 dp widget gets the icon-only button, at 100% the label.
+    @Test
+    @Config(sdk = [30])
+    fun below12_largeText_isNarrow() {
+        val manager = AppWidgetManager.getInstance(context)
+        shadowOf(manager).bindAppWidgetId(1, ComponentName(context, RunStateWidget::class.java))
+        manager.updateAppWidgetOptions(1, Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300) })
+
+        RunStateWidget.draw(context, manager, intArrayOf(1))
+        assertThat(shadowOf(manager).getViewFor(1).findViewById<View>(R.id.fork_widget_button)).isNotNull()
+
+        RuntimeEnvironment.setFontScale(2f)
+        val large = ApplicationProvider.getApplicationContext<Context>()
+        RunStateWidget.draw(large, manager, intArrayOf(1))
+        val view = shadowOf(manager).getViewFor(1)
+        assertThat(view.findViewById<View>(R.id.fork_widget_button)).isNull()
+        assertThat(view.findViewById<View>(R.id.fork_widget_button_icon)).isNotNull()
     }
 }

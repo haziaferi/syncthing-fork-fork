@@ -656,7 +656,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 |---|---|
 | corner radius | the system widget radius from Android 12, 16 dp below |
 | button hit area | 48 dp |
-| size switch | below 250 dp of width the 2 × 1 layout, otherwise 4 × 1 |
+| size switch | below 250 dp of width the 2 × 1 layout, otherwise 4 × 1; the 250 dp grows with the user's text size (500 dp at 200%), so large text gets the icon-only button |
 | state change shown | within 2 s of the run decision |
 
 | Colour role | Value |
@@ -673,7 +673,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 
 **Not:** Device or folder names on the widget: it sits on a home screen others can see.
 
-**Since:** 2026-12-03 · owner · line per state, colour roles, size switch, corner radius
+**Since:** 2026-12-03 · owner · line per state, colour roles, size switch, corner radius; size switch grows with the text size
 
 ### D-R27 · Launcher shortcuts
 

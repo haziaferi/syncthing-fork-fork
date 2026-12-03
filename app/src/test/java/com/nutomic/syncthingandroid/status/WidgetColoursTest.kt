@@ -1,6 +1,7 @@
 package com.nutomic.syncthingandroid.status
 
 import android.content.Context
+import android.util.DisplayMetrics
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -73,5 +74,28 @@ class WidgetColoursTest {
         assertThat(WidgetLayouts.isWide(249)).isFalse()
         assertThat(WidgetLayouts.isWide(250)).isTrue()
         assertThat(WidgetLayouts.isWide(400)).isTrue()
+    }
+
+    // SPEC:ui-design:R26 — the switch grows with the text size and never drops below 250 dp.
+    @Test
+    fun isWide_growsWithTextScale() {
+        assertThat(WidgetLayouts.isWide(499, 2f)).isFalse()
+        assertThat(WidgetLayouts.isWide(500, 2f)).isTrue()
+        assertThat(WidgetLayouts.isWide(324, 1.3f)).isFalse()
+        assertThat(WidgetLayouts.isWide(325, 1.3f)).isTrue()
+        assertThat(WidgetLayouts.isWide(249, 0.85f)).isFalse()
+        assertThat(WidgetLayouts.isWide(250, 0.85f)).isTrue()
+    }
+
+    @Test
+    fun textScale_isSpOverDp() {
+        val metrics = DisplayMetrics().apply {
+            density = 2f
+            @Suppress("DEPRECATION")
+            scaledDensity = 4f
+        }
+        assertThat(WidgetLayouts.textScale(metrics)).isWithin(0.001f).of(2f)
+        // A metrics with no density cannot say; the switch stays at 250 dp.
+        assertThat(WidgetLayouts.textScale(DisplayMetrics())).isEqualTo(1f)
     }
 }

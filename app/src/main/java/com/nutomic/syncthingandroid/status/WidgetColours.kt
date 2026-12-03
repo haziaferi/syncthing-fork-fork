@@ -2,6 +2,8 @@ package com.nutomic.syncthingandroid.status
 
 import android.content.Context
 import android.os.Build
+import android.util.DisplayMetrics
+import android.util.TypedValue
 import androidx.annotation.ColorInt
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.toArgb
@@ -54,10 +56,29 @@ object WidgetColours {
     )
 }
 
-/** Which of the widget's two layouts fits a width (SPEC:ui-design:R26). */
+/**
+ * Which of the widget's two layouts fits a width (SPEC:ui-design:R26). The switch grows with the
+ * user's text size: at 200% the 4 x 1 layout's labelled button left the word too little room.
+ */
 object WidgetLayouts {
     const val WIDE_MIN_DP = 250
 
+    /**
+     * How much larger the 14 sp word and button are than at 100% text. Read through
+     * [TypedValue], so Android 14's non-linear font scaling is applied as the views apply it.
+     */
     @JvmStatic
-    fun isWide(minWidthDp: Int): Boolean = minWidthDp >= WIDE_MIN_DP
+    fun textScale(metrics: DisplayMetrics): Float {
+        val sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, metrics)
+        val dp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 14f, metrics)
+        val scale = sp / dp
+        return if (scale.isFinite()) scale else 1f
+    }
+
+    /** The width from which the 4 x 1 layout shows: 250 dp, more with larger text, never less. */
+    @JvmStatic
+    fun wideMinDp(textScale: Float = 1f): Float = WIDE_MIN_DP * maxOf(1f, textScale)
+
+    @JvmStatic
+    fun isWide(minWidthDp: Int, textScale: Float = 1f): Boolean = minWidthDp >= wideMinDp(textScale)
 }

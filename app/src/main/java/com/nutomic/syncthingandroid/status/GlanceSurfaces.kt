@@ -31,8 +31,8 @@ object GlanceSurfaces {
     /** What the widget last showed through the run-state listener. */
     private var lastDrawn: WidgetModel? = null
 
-    /** The night bits and locales of the configuration the widget was last drawn for. */
-    private var lastConfig: Pair<Int, String>? = null
+    /** The night bits, locales and text size of the configuration the widget was last drawn for. */
+    private var lastConfig: Triple<Int, String, Float>? = null
 
     /**
      * Removes what [install] added; null until it ran. It also keeps the listeners alive, as
@@ -80,9 +80,9 @@ object GlanceSurfaces {
         }
         prefs.registerOnSharedPreferenceChangeListener(pref)
 
-        // A dark mode switch or a language switch redraws, the latter for the words; a language
-        // switch also republishes the shortcuts, whose labels are fixed when published (an
-        // unchanged set is not republished).
+        // A dark mode, language or text size switch redraws: the text size moves the 4 x 1
+        // switch (SPEC:ui-design:R26). A language switch also republishes the shortcuts, whose
+        // labels are fixed when published (an unchanged set is not republished).
         val config = object : ComponentCallbacks {
             override fun onConfigurationChanged(newConfig: Configuration) {
                 val shown = shownOf(newConfig)
@@ -138,9 +138,10 @@ object GlanceSurfaces {
         }
     }
 
-    private fun shownOf(config: Configuration): Pair<Int, String> = Pair(
+    private fun shownOf(config: Configuration): Triple<Int, String, Float> = Triple(
         config.uiMode and Configuration.UI_MODE_NIGHT_MASK,
         ConfigurationCompat.getLocales(config).toLanguageTags(),
+        config.fontScale,
     )
 
     @VisibleForTesting
