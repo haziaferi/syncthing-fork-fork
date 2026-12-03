@@ -375,6 +375,29 @@ class RunStateWidgetTest {
         assertThat(fillOf(R.drawable.fork_widget_ic_running_primary)).isEqualTo(0xFF68CCFF.toInt())
     }
 
+    // SPEC:ui-design:R04 — a tint left on the view by the layout would paint over the
+    // role-coloured copy (seen on Android 11: Running's icon drawn in the muted colour).
+    @Test
+    @Config(sdk = [30])
+    fun below12_iconHasNoTint() {
+        for (wide in listOf(true, false)) {
+            val icon = inflate(model(snapshot(RunState.RUNNING)), wide).findViewById<ImageView>(R.id.fork_widget_icon)
+
+            assertWithMessage("wide=$wide").that(icon.imageTintList).isNull()
+        }
+    }
+
+    // SPEC:ui-design:R26 — only the 2 x 1 layout cuts the reason; on 4 x 1 a long one
+    // ("Hai scelto Metti in pausa" beside "Segui le regole") wraps to a second line.
+    @Test
+    fun reasonLines_wideTwo_narrowOne() {
+        val wide = inflate(pausedByRules(), wide = true).findViewById<TextView>(R.id.fork_widget_line)
+        val narrow = inflate(pausedByRules(), wide = false).findViewById<TextView>(R.id.fork_widget_line)
+
+        assertThat(wide.maxLines).isEqualTo(2)
+        assertThat(narrow.maxLines).isEqualTo(1)
+    }
+
     // SPEC:ui-design:R26
     @Test
     @Config(sdk = [30])

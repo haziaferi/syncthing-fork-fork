@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The 4 x 1 home-screen widget (SPEC:ui-design:R26). RunStateWidget sets the texts, the icon and the button. -->
-<!-- android:tint, not app:tint: the launcher inflates RemoteViews without AppCompat. -->
+<!-- No tint on the icon: Android 12 and later tint it in code, older versions draw a role-coloured copy. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/fork_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -30,9 +29,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:contentDescription="@string/fork_tile_app_label"
-            android:src="@drawable/fork_ic_state_paused"
-            android:tint="@color/fork_widget_on_surface_variant"
-            tools:ignore="UseAppTint" />
+            android:src="@drawable/fork_widget_ic_paused_muted" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -56,8 +53,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxLines="1"
-                android:singleLine="true"
+                android:maxLines="2"
                 android:text="@string/fork_tile_not_running"
                 android:textAppearance="?android:attr/textAppearanceSmall"
                 android:textColor="@color/fork_widget_on_surface_variant" />

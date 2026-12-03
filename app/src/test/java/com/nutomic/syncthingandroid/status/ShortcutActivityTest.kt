@@ -70,6 +70,15 @@ class ShortcutActivityTest {
 
     private fun force() = prefs.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, -1)
 
+    // SPEC:ui-design:R27 — a shortcut opens no window of its own: a translucent window still
+    // repainted the navigation bar for a moment on both phones.
+    @Test
+    fun theme_isNoDisplay() {
+        val info = app.packageManager.getActivityInfo(ComponentName(app, ShortcutActivity::class.java), 0)
+
+        assertThat(info.theme).isEqualTo(android.R.style.Theme_NoDisplay)
+    }
+
     // SPEC:ui-design:R27
     @Test
     fun pause_storesForceStop_startsNothing() {

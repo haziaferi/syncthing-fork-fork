@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The 2 x 1 home-screen widget (SPEC:ui-design:R26): icon, word and line in one row, and an icon-only button. -->
-<!-- android:tint, not app:tint: the launcher inflates RemoteViews without AppCompat. -->
+<!-- android:tint, not app:tint: the launcher inflates RemoteViews without AppCompat. No tint on the
+     state icon: Android 12 and later tint it in code, older versions draw a role-coloured copy. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/fork_widget_root"
@@ -30,9 +31,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:contentDescription="@string/fork_tile_app_label"
-            android:src="@drawable/fork_ic_state_paused"
-            android:tint="@color/fork_widget_on_surface_variant"
-            tools:ignore="UseAppTint" />
+            android:src="@drawable/fork_widget_ic_paused_muted" />
 
         <TextView
             android:id="@+id/fork_widget_word"
