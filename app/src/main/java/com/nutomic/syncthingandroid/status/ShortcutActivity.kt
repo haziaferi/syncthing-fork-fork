@@ -62,13 +62,14 @@ class ShortcutActivity : Activity() {
     }
 
     /**
-     * Stores the force choice. With the app exited, "Run anyway" and "Follow rules" also start
-     * the service, so Syncthing runs if allowed; "Pause" starts nothing.
+     * Stores the force choice. "Run anyway" and "Follow rules" also start the service, as
+     * MainActivity does on every create (a started service ignores a repeated start), so
+     * Syncthing runs if allowed; "Pause" starts nothing.
      */
     private fun perform(action: StateAction) {
         StateButtons.perform(action, this)
         val starts = action == StateAction.RUN_ANYWAY || action == StateAction.FOLLOW_RULES
-        if (starts && !LiveRunState.current().serviceRunning) {
+        if (starts) {
             val service = Intent(this, SyncthingService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(service)
@@ -84,7 +85,9 @@ class ShortcutActivity : Activity() {
      * that parses.
      */
     private fun onboardingDone(): Boolean =
-        PermissionUtil.haveStoragePermission(this) &&
+        // A running service means onboarding is finished; the config check can rewrite config.xml.
+        LiveRunState.current().serviceRunning ||
+            PermissionUtil.haveStoragePermission(this) &&
             haveLocalNetworkPermission() &&
             haveNotificationPermission() &&
             haveParseableConfig()

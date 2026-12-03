@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -24,6 +25,10 @@ object RunShortcuts {
 
     /** String extra of a shortcut's intent: the shortcut's id. */
     const val EXTRA_SHORTCUT = "shortcut"
+
+    /** Called on each publish; tests count publishes with it. */
+    @VisibleForTesting
+    internal var publishesForTest: (() -> Unit)? = null
 
     const val ID_DEVICE_ID = "device_id"
     const val ID_ADD_DEVICE = "add_device"
@@ -53,9 +58,17 @@ object RunShortcuts {
             Triple(ID_DEVICE_ID, R.string.fork_shortcut_show_device_id, R.drawable.fork_ic_shortcut_device_id_icon),
             Triple(ID_ADD_DEVICE, R.string.fork_shortcut_add_device, R.drawable.fork_ic_shortcut_add_device_icon),
         )
+        // Republishing uses up the background rate limit: only when ids or labels change.
+        val shown = entries.map { (id, label, _) -> id to app.getString(label) }
+        val current = ShortcutManagerCompat.getDynamicShortcuts(app).sortedBy { it.rank }
+            .map { it.id to it.shortLabel.toString() }
+        if (current == shown) {
+            return
+        }
+        publishesForTest?.invoke()
         val shortcuts = entries.mapIndexed { rank, (id, label, icon) -> shortcut(app, id, label, icon, rank) }
         if (!ShortcutManagerCompat.setDynamicShortcuts(app, shortcuts)) {
-            // Rate limited; the next force change, language change or process start publishes.
+            // Rate limited; the next force change, language change or process start tries again.
             Log.w(TAG, "The launcher shortcuts were not updated (rate limited)")
         }
     }

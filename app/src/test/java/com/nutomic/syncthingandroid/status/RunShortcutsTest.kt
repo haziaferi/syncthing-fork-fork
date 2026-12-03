@@ -45,6 +45,7 @@ class RunShortcutsTest {
     fun tearDown() {
         GlanceSurfaces.resetForTest()
         LiveRunState.resetForTest()
+        RunShortcuts.publishesForTest = null
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -141,5 +142,38 @@ class RunShortcutsTest {
         assertThat(published().map { it.shortLabel.toString() })
             .containsExactly("Esegui comunque", "Metti in pausa", "Mostra ID dispositivo", "Aggiungi dispositivo")
             .inOrder()
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun update_sameSet_doesNotRepublish() {
+        var publishes = 0
+        RunShortcuts.publishesForTest = { publishes++ }
+
+        RunShortcuts.update(context)
+        assertThat(publishes).isEqualTo(1)
+        // A dark mode switch or a process start publishes the same ids and labels again.
+        RunShortcuts.update(context)
+        RunShortcuts.update(context)
+        assertThat(publishes).isEqualTo(1)
+
+        // A force change publishes other ids.
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_FORCE_STOP)
+            .commit()
+        RunShortcuts.update(context)
+        assertThat(publishes).isEqualTo(2)
+        RunShortcuts.update(context)
+        assertThat(publishes).isEqualTo(2)
+
+        // A language change publishes other labels.
+        val res = context.resources
+        val italian = Configuration(res.configuration)
+        italian.setLocale(Locale.ITALIAN)
+        @Suppress("DEPRECATION")
+        res.updateConfiguration(italian, res.displayMetrics)
+        RunShortcuts.update(context)
+        assertThat(publishes).isEqualTo(3)
+        assertThat(published().map { it.shortLabel.toString() }.first()).isEqualTo("Esegui comunque")
     }
 }

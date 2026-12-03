@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
@@ -311,5 +312,95 @@ class RunStateWidgetTest {
         app.onConfigurationChanged(Configuration(italian))
         idle()
         assertThat(draws).hasSize(1)
+    }
+
+    /**
+     * The colour the vector [res] is filled with, read through the colour resource its path
+     * names, so the configuration's night bit decides it. (Robolectric does not draw vectors.)
+     */
+    private fun fillOf(res: Int): Int {
+        val xml = context.resources.getXml(res)
+        while (xml.next() != android.content.res.XmlResourceParser.END_DOCUMENT) {
+            if (xml.eventType == android.content.res.XmlResourceParser.START_TAG && xml.name == "path") {
+                val ref = xml.getAttributeResourceValue("http://schemas.android.com/apk/res/android", "fillColor", 0)
+                assertWithMessage("fillColor of the path in $res is a colour resource").that(ref).isNotEqualTo(0)
+                return context.getColor(ref)
+            }
+        }
+        error("no path in $res")
+    }
+
+    // SPEC:ui-design:R04
+    @Test
+    @Config(sdk = [30])
+    fun below12_iconUsesNightAwareDrawable() {
+        val models = listOf(
+            Triple(
+                model(RunSnapshot(false, RunState.STOPPED, null, -1, 0)),
+                R.drawable.fork_widget_ic_paused_muted, R.color.fork_widget_on_surface_variant,
+            ),
+            Triple(
+                model(snapshot(RunState.RUNNING)),
+                R.drawable.fork_widget_ic_running_primary, R.color.fork_widget_primary,
+            ),
+            Triple(
+                model(snapshot(RunState.STOPPED, completion = -1)),
+                R.drawable.fork_widget_ic_fault_error, R.color.fork_widget_error,
+            ),
+        )
+        for ((m, drawable, role) in models) {
+            for (wide in listOf(true, false)) {
+                val icon = inflate(m, wide).findViewById<ImageView>(R.id.fork_widget_icon)
+
+                assertWithMessage("${m.word} wide=$wide").that(icon.colorFilter).isNull()
+                // RemoteViews keeps the resource id to itself, so the id comes from the helper
+                // that draw() uses, and the view shows a drawable with no filter on it.
+                assertWithMessage("${m.word} wide=$wide").that(RunStateWidget.coloured(m)).isEqualTo(drawable)
+                assertWithMessage("${m.word} wide=$wide").that(icon.drawable).isNotNull()
+                assertWithMessage("${m.word} wide=$wide").that(fillOf(drawable)).isEqualTo(context.getColor(role))
+            }
+        }
+    }
+
+    // SPEC:ui-design:R04
+    @Test
+    @Config(sdk = [30], qualifiers = "night")
+    fun below12_iconFollowsNightResources() {
+        val m = model(snapshot(RunState.RUNNING))
+
+        val icon = inflate(m, wide = true).findViewById<ImageView>(R.id.fork_widget_icon)
+
+        assertThat(RunStateWidget.coloured(m)).isEqualTo(R.drawable.fork_widget_ic_running_primary)
+        assertThat(icon.drawable).isNotNull()
+        assertThat(fillOf(R.drawable.fork_widget_ic_running_primary)).isEqualTo(0xFF68CCFF.toInt())
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    @Config(sdk = [30])
+    fun below12_noSizeOptions_isWide() {
+        val manager = AppWidgetManager.getInstance(context)
+        shadowOf(manager).bindAppWidgetId(1, ComponentName(context, RunStateWidget::class.java))
+        assertThat(manager.getAppWidgetOptions(1).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)).isEqualTo(0)
+
+        RunStateWidget.draw(context, manager, intArrayOf(1))
+
+        val view = shadowOf(manager).getViewFor(1)
+        assertThat(view.findViewById<View>(R.id.fork_widget_button)).isNotNull()
+        assertThat(view.findViewById<View>(R.id.fork_widget_button_icon)).isNull()
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    @Config(sdk = [30])
+    fun below12_narrowSizeOptions_isNarrow() {
+        val manager = AppWidgetManager.getInstance(context)
+        shadowOf(manager).bindAppWidgetId(1, ComponentName(context, RunStateWidget::class.java))
+        manager.updateAppWidgetOptions(1, Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110) })
+
+        RunStateWidget.draw(context, manager, intArrayOf(1))
+
+        val view = shadowOf(manager).getViewFor(1)
+        assertThat(view.findViewById<View>(R.id.fork_widget_button)).isNull()
     }
 }

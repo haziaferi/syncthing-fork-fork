@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
-import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
@@ -57,7 +56,9 @@ class RunStateWidget : AppWidgetProvider() {
             } else {
                 for (id in ids) {
                     val minWidth = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-                    manager.updateAppWidget(id, views(context, model, WidgetLayouts.isWide(minWidth)))
+                    // A launcher that sends no size (0) gets the wide layout.
+                    val wide = minWidth <= 0 || WidgetLayouts.isWide(minWidth)
+                    manager.updateAppWidget(id, views(context, model, wide))
                 }
             }
         }
@@ -76,7 +77,10 @@ class RunStateWidget : AppWidgetProvider() {
                 views.setTextViewText(R.id.fork_widget_line, model.line)
                 views.setViewVisibility(R.id.fork_widget_line, View.VISIBLE)
             }
-            views.setImageViewResource(R.id.fork_widget_icon, model.icon)
+            // From Android 12 the icon is tinted with both colours; below that it is drawn from a
+            // copy whose fill the night-qualified colour resources swap on their own.
+            val belowS = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+            views.setImageViewResource(R.id.fork_widget_icon, if (belowS) coloured(model) else model.icon)
             // TalkBack reads the word (SPEC:ui-design:R06).
             views.setContentDescription(R.id.fork_widget_icon, model.word)
 
@@ -99,11 +103,21 @@ class RunStateWidget : AppWidgetProvider() {
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setColours(views, context, model, button, wide)
-            } else {
-                // The layout's night-qualified colours draw the rest; the icon takes its role colour.
-                views.setInt(R.id.fork_widget_icon, "setColorFilter", context.getColor(colourOf(model.tint)))
             }
             return views
+        }
+
+        /** The copy of [model]'s icon filled with its role colour, for Android 11 and below. */
+        @VisibleForTesting
+        @DrawableRes
+        internal fun coloured(model: WidgetModel): Int = when (model.icon) {
+            R.drawable.fork_ic_state_running -> R.drawable.fork_widget_ic_running_primary
+            R.drawable.fork_ic_state_syncing -> R.drawable.fork_widget_ic_syncing_primary
+            R.drawable.fork_ic_state_forced -> R.drawable.fork_widget_ic_forced_primary
+            R.drawable.fork_ic_state_paused -> R.drawable.fork_widget_ic_paused_muted
+            R.drawable.fork_ic_state_starting -> R.drawable.fork_widget_ic_starting_muted
+            R.drawable.fork_ic_state_fault -> R.drawable.fork_widget_ic_fault_error
+            else -> model.icon
         }
 
         /** The icon on the 2 x 1 widget's button for [action]. */
@@ -114,13 +128,6 @@ class RunStateWidget : AppWidgetProvider() {
             StateAction.RUN_ANYWAY -> R.drawable.fork_ic_shortcut_run_anyway
             StateAction.FOLLOW_RULES -> R.drawable.fork_ic_shortcut_follow_rules
             StateAction.OPEN_STATUS -> R.drawable.fork_ic_widget_open
-        }
-
-        @ColorRes
-        private fun colourOf(tint: WidgetTint): Int = when (tint) {
-            WidgetTint.PRIMARY -> R.color.fork_widget_primary
-            WidgetTint.MUTED -> R.color.fork_widget_on_surface_variant
-            WidgetTint.ERROR -> R.color.fork_widget_error
         }
 
         /** Status, or with the app exited the app itself (SPEC:ui-design:R25). */

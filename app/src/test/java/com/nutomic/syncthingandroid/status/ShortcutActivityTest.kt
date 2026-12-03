@@ -111,7 +111,7 @@ class ShortcutActivityTest {
 
     // SPEC:ui-design:R27
     @Test
-    fun runAnyway_serviceRunning_startsNothing() {
+    fun runAnyway_serviceRunning_startsServiceAgain() {
         finishOnboarding()
         LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
         assertThat(LiveRunState.current().serviceRunning).isTrue()
@@ -119,7 +119,36 @@ class ShortcutActivityTest {
         launch("state_RUN_ANYWAY")
 
         assertThat(force()).isEqualTo(Constants.BTNSTATE_FORCE_START)
+        // A started service ignores a repeated start, as on every MainActivity create.
+        val service = shadowOf(app).nextStartedService
+        assertThat(service.component).isEqualTo(ComponentName(app, SyncthingService::class.java))
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun pause_serviceRunning_startsNothing() {
+        finishOnboarding()
+        LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
+
+        launch("state_PAUSE")
+
+        assertThat(force()).isEqualTo(Constants.BTNSTATE_FORCE_STOP)
         assertThat(shadowOf(app).nextStartedService).isNull()
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun serviceRunning_skipsOnboardingCheck() {
+        // No permissions and no config: onboarding would be due, but a running service means
+        // it is finished, and the check (which can rewrite config.xml) is not made.
+        LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
+        assertThat(Constants.getConfigFile(app).exists()).isFalse()
+
+        val activity = launch("device_id")
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertThat(started.component).isEqualTo(ComponentName(app, MainActivity::class.java))
+        assertThat(Constants.getConfigFile(app).exists()).isFalse()
     }
 
     // SPEC:ui-design:R27
