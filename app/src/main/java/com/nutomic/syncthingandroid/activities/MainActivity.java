@@ -396,7 +396,10 @@ public class MainActivity extends SyncthingActivity
         showStatusIfAsked();
         if (mLastIntent.getBooleanExtra(EXTRA_SHOW_DEVICE_ID, false)) {
             mLastIntent.removeExtra(EXTRA_SHOW_DEVICE_ID);
-            showQrCodeDialog();
+            // A recreated activity gets the extra back, next to its restored dialog.
+            if (getSupportFragmentManager().findFragmentByTag("DeviceIdDialog") == null) {
+                showQrCodeDialog();
+            }
         }
 
         super.onResume();

@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.status
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -18,6 +19,8 @@ import com.nutomic.syncthingandroid.service.Constants
  * force choice, then "Show device ID" and "Add device". [ShortcutActivity] runs them.
  */
 object RunShortcuts {
+
+    private const val TAG = "RunShortcuts"
 
     /** String extra of a shortcut's intent: the shortcut's id. */
     const val EXTRA_SHORTCUT = "shortcut"
@@ -51,7 +54,10 @@ object RunShortcuts {
             Triple(ID_ADD_DEVICE, R.string.fork_shortcut_add_device, R.drawable.fork_ic_shortcut_add_device_icon),
         )
         val shortcuts = entries.mapIndexed { rank, (id, label, icon) -> shortcut(app, id, label, icon, rank) }
-        ShortcutManagerCompat.setDynamicShortcuts(app, shortcuts)
+        if (!ShortcutManagerCompat.setDynamicShortcuts(app, shortcuts)) {
+            // Rate limited; the next force change, language change or process start publishes.
+            Log.w(TAG, "The launcher shortcuts were not updated (rate limited)")
+        }
     }
 
     /** The run-state action a shortcut id names, or null when it names none. */

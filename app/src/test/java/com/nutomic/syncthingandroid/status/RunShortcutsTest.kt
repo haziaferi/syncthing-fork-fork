@@ -1,16 +1,20 @@
 package com.nutomic.syncthingandroid.status
 
+import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutManager
 import android.content.res.Configuration
+import android.os.Looper
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.StateAction
 import com.nutomic.syncthingandroid.service.Constants
 import java.util.Locale
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +38,16 @@ class RunShortcutsTest {
         @Suppress("DEPRECATION")
         res.updateConfiguration(config, res.displayMetrics)
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
+        GlanceSurfaces.resetForTest()
     }
+
+    @After
+    fun tearDown() {
+        GlanceSurfaces.resetForTest()
+        LiveRunState.resetForTest()
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     private fun published() =
         context.getSystemService(ShortcutManager::class.java).dynamicShortcuts.sortedBy { it.rank }
@@ -92,5 +105,41 @@ class RunShortcutsTest {
         RunShortcuts.update(context)
 
         assertThat(published()).isEmpty()
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun install_forceChange_republishes() {
+        GlanceSurfaces.install(context)
+        idle()
+        assertThat(published().map { it.id })
+            .containsExactly("state_RUN_ANYWAY", "state_PAUSE", "device_id", "add_device").inOrder()
+
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_FORCE_STOP)
+            .commit()
+        idle()
+
+        assertThat(published().map { it.id })
+            .containsExactly("state_RUN_ANYWAY", "state_FOLLOW_RULES", "device_id", "add_device").inOrder()
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun install_localeChange_republishesLabels() {
+        GlanceSurfaces.install(context)
+        idle()
+        val res = context.resources
+        val italian = Configuration(res.configuration)
+        italian.setLocale(Locale.ITALIAN)
+        @Suppress("DEPRECATION")
+        res.updateConfiguration(italian, res.displayMetrics)
+
+        (context as Application).onConfigurationChanged(italian)
+        idle()
+
+        assertThat(published().map { it.shortLabel.toString() })
+            .containsExactly("Esegui comunque", "Metti in pausa", "Mostra ID dispositivo", "Aggiungi dispositivo")
+            .inOrder()
     }
 }

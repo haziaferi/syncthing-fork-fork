@@ -81,13 +81,15 @@ object GlanceSurfaces {
         prefs.registerOnSharedPreferenceChangeListener(pref)
 
         // Below Android 12 the icon's colour is fixed when drawn, so a dark mode switch redraws;
-        // a language switch redraws on every version, for the words.
+        // a language switch redraws on every version, for the words, and republishes the
+        // shortcuts, whose labels are fixed when published.
         val config = object : ComponentCallbacks {
             override fun onConfigurationChanged(newConfig: Configuration) {
                 val shown = shownOf(newConfig)
                 if (shown != lastConfig) {
                     lastConfig = shown
                     mainHandler.post(redraw)
+                    mainHandler.post(shortcuts)
                 }
             }
 

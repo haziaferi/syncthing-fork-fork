@@ -98,6 +98,32 @@ class ShortcutActivityTest {
 
     // SPEC:ui-design:R27
     @Test
+    fun followRules_appExited_startsService() {
+        finishOnboarding()
+        prefs.edit().putInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_FORCE_STOP).commit()
+
+        launch("state_FOLLOW_RULES")
+
+        assertThat(force()).isEqualTo(Constants.BTNSTATE_NO_FORCE_START_STOP)
+        val service = shadowOf(app).nextStartedService
+        assertThat(service.component).isEqualTo(ComponentName(app, SyncthingService::class.java))
+    }
+
+    // SPEC:ui-design:R27
+    @Test
+    fun runAnyway_serviceRunning_startsNothing() {
+        finishOnboarding()
+        LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
+        assertThat(LiveRunState.current().serviceRunning).isTrue()
+
+        launch("state_RUN_ANYWAY")
+
+        assertThat(force()).isEqualTo(Constants.BTNSTATE_FORCE_START)
+        assertThat(shadowOf(app).nextStartedService).isNull()
+    }
+
+    // SPEC:ui-design:R27
+    @Test
     fun deviceId_opensMainWithExtra() {
         finishOnboarding()
 
@@ -137,6 +163,7 @@ class ShortcutActivityTest {
         assertThat(shadowOf(app).nextStartedService).isNull()
     }
 
+    // SPEC:ui-design:R27
     @Test
     fun unknown_doesNothing() {
         finishOnboarding()
