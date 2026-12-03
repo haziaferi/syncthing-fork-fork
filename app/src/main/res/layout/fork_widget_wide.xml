@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The 4 x 1 home-screen widget (SPEC:ui-design:R26). RunStateWidget sets the texts, the icon and the button. -->
 <!-- No tint on the icon: Android 12 and later tint it in code, older versions draw a role-coloured copy. -->
+<!-- The word and the line may each take two lines: R26 lets only the 2 x 1 layout cut them, and an
+     Italian word or reason beside "Segui le regole" is wider than one line. -->
+<!-- The button keeps 8 dp of side padding, not the system's wider default, to leave the text room. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/fork_widget_root"
     android:layout_width="match_parent"
@@ -43,7 +46,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:text="@string/fork_tile_app_label"
                 android:textAppearance="?android:attr/textAppearanceSmall"
                 android:textColor="@color/fork_widget_on_surface" />
@@ -67,6 +70,8 @@
         android:layout_height="wrap_content"
         android:minWidth="48dp"
         android:minHeight="48dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:text="@string/fork_action_open"
         android:textAllCaps="false"
         android:textAppearance="?android:attr/textAppearanceButton"

@@ -387,15 +387,17 @@ class RunStateWidgetTest {
         }
     }
 
-    // SPEC:ui-design:R26 — only the 2 x 1 layout cuts the reason; on 4 x 1 a long one
-    // ("Hai scelto Metti in pausa" beside "Segui le regole") wraps to a second line.
+    // SPEC:ui-design:R26 — only the 2 x 1 layout cuts the reason; on 4 x 1 a long word or
+    // reason ("In esecuzione comunque", "Hai scelto Metti in pausa" beside "Segui le regole")
+    // wraps to a second line.
     @Test
-    fun reasonLines_wideTwo_narrowOne() {
-        val wide = inflate(pausedByRules(), wide = true).findViewById<TextView>(R.id.fork_widget_line)
-        val narrow = inflate(pausedByRules(), wide = false).findViewById<TextView>(R.id.fork_widget_line)
+    fun textLines_wideTwo_narrowOne() {
+        val wide = inflate(pausedByRules(), wide = true)
+        val narrow = inflate(pausedByRules(), wide = false)
 
-        assertThat(wide.maxLines).isEqualTo(2)
-        assertThat(narrow.maxLines).isEqualTo(1)
+        assertThat(wide.findViewById<TextView>(R.id.fork_widget_word).maxLines).isEqualTo(2)
+        assertThat(wide.findViewById<TextView>(R.id.fork_widget_line).maxLines).isEqualTo(2)
+        assertThat(narrow.findViewById<TextView>(R.id.fork_widget_line).maxLines).isEqualTo(1)
     }
 
     // SPEC:ui-design:R26
