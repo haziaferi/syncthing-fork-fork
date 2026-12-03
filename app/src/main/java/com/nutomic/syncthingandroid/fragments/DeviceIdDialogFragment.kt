@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -288,24 +289,7 @@ fun PortraitDialogContent(
             Text(deviceId, modifier = Modifier.padding(16.dp))
         }
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalButton(onCopy, Modifier.weight(1f)) {
-                Icon(
-                    imageVector = Icons.Outlined.ContentCopy,
-                    contentDescription = stringResource(R.string.copy)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.copy))
-            }
-            FilledTonalButton(onShare, Modifier.weight(1f)) {
-                Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = stringResource(R.string.share_title)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.share_title))
-            }
-        }
+        CopyShareButtons(onCopy, onShare)
     }
 }
 
@@ -337,24 +321,31 @@ fun LandscapeDialogContent(
                 Text(deviceId, modifier = Modifier.padding(16.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(onCopy, Modifier.weight(1f)) {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = stringResource(R.string.copy)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.copy))
-                }
-                FilledTonalButton(onShare, Modifier.weight(1f)) {
-                    Icon(
-                        imageVector = Icons.Outlined.Share,
-                        contentDescription = stringResource(R.string.share_title)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.share_title))
-                }
-            }
+            CopyShareButtons(onCopy, onShare)
+        }
+    }
+}
+
+/**
+ * Copy and Share side by side, or one above the other when a label would not fit unbroken
+ * (Italian "Condividi", large text). The icons are decorative: each label is read once.
+ */
+@Composable
+private fun CopyShareButtons(onCopy: () -> Unit, onShare: () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 2,
+    ) {
+        FilledTonalButton(onCopy, Modifier.weight(1f)) {
+            Icon(imageVector = Icons.Outlined.ContentCopy, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.copy))
+        }
+        FilledTonalButton(onShare, Modifier.weight(1f)) {
+            Icon(imageVector = Icons.Outlined.Share, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.share_title))
         }
     }
 }
