@@ -339,9 +339,9 @@ The quantity form is chosen by the device count (`%2$d`). The run-state shortcut
 **Depends on:** Tasks 1 to 5, pushed as a PR, so CI builds the signed debug APK
 **Provides:** the device acceptance of R26 and R27
 
-- [ ] Push `feat/widget-shortcuts` and open the PR against `haziaferi/syncthing-fork-fork` (owner's go-ahead first). Download the signed debug APK from CI. If Actions is down, build it locally as in step 4's device run.
-- [ ] Install it beside the release app on the LE2123 (Italian) and the A6013 (English), never over the release app. The owner does the onboarding and adds the widget to a home screen, since a launcher only lets the user place widgets.
-- [ ] Check, in light and dark:
+- [x] Push `feat/widget-shortcuts` and open the PR against `haziaferi/syncthing-fork-fork` (owner's go-ahead first). Download the signed debug APK from CI. If Actions is down, build it locally as in step 4's device run.
+- [x] Install it beside the release app on the LE2123 (Italian) and the A6013 (English), never over the release app. The owner does the onboarding and adds the widget to a home screen, since a launcher only lets the user place widgets.
+- [x] Check, in light and dark:
   - **Widget at 4 × 1:**
     - each reachable state shows its word, line and button: Running, Paused by you, Follow rules, Paused by your rules (Wi-Fi off) and Running anyway;
     - with Wi-Fi off, it reads "Paused" with "No Wi-Fi" within 12 s;
@@ -353,8 +353,8 @@ The quantity form is chosen by the device count (`%2$d`). The run-state shortcut
     - a long press on the icon shows four shortcuts, and the run-state pair changes after each choice;
     - each run-state shortcut acts without opening a screen;
     - "Show device ID" opens the dialog, and "Add device" opens the form with the scanner.
-- [ ] Measure the widget's text and icon contrast on screenshots (R36): 7:1 for text, 3:1 for icons.
-- [ ] Restore the phones' settings. When the owner is done, uninstall the debug app and remove the widget, then log the results.
+- [x] Measure the widget's text and icon contrast on screenshots (R36): 7:1 for text, 3:1 for icons.
+- [x] Restore the phones' settings. When the owner is done, uninstall the debug app and remove the widget, then log the results.
 
 ## Proof for the whole plan
 
@@ -386,4 +386,5 @@ Owner chose to fix the 200% case before merge. 4423dc35: the 250 dp switch grows
 CI APK of 4423dc35 on both phones. At 200% text the 4 x 1 widget now shows the narrow layout: "In esecuzione c…" / "Paused by y…" on one line and the icon button (8.25:1 light, 8.79:1 dark). Back at 100% the widget redrew to the 4 x 1 layout with no process restart (text size change redraws). Font scale restored to 1.0. Left: 2 x 1 resize check, cleanup.
 2 x 1 check (owner resized both): icon, word and icon button on one line; the word is cut to "In ese…" (LE2123, about 147 dp wide) and "Pa…" (A6013, about 137 dp); no room for the reason. TalkBack reads the full word and the action label ("Segui le regole", "Follow rules"). Word contrast 13.92:1 light, 12.74:1 dark. Layout follows R26's 2 x 1 row as written; the cut word is the width limit (about 100 dp of icon, paddings and the 48 dp button).
 Owner kept the 2 x 1 cut word as a v1 limit (listed in the PR's known limits). speccheck at 4423dc35: 0 BLOCK, 2 ASK (R26, R27, both owner-confirmed), 0 REPORT. PR description updated for 670552e4, 4423dc35 and 520 tests. Cleanup: both phones dark mode on, font scale 1.0, Wi-Fi on, debug build uninstalled (its widget went with it); the release app is untouched. Gap check done; PR #22 waits for the owner's merge decision.
-Owner said "Merge it": PR #22 squash-merged at 4423dc35 as 7ce1b970; the remote branch was deleted.
+Merged: PR #22 squash-merged as 7ce1b970 after every check passed at 4423dc35 (owner approved 2026-12-03); remote and local branch deleted, worktree removed.
+Task 6: done (steps ticked) — the CI debug APKs of 410376e8, 9d1d9ba9, 670552e4 and 4423dc35 were installed in turn, as logged above; the debug app and its widget were removed at the end. The plan itself is committed through PR #23.
