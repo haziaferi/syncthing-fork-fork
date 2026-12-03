@@ -11,9 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,10 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -322,30 +317,6 @@ fun LandscapeDialogContent(
             }
             Spacer(Modifier.height(12.dp))
             CopyShareButtons(onCopy, onShare)
-        }
-    }
-}
-
-/**
- * Copy and Share side by side, or one above the other when a label would not fit unbroken
- * (Italian "Condividi", large text). The icons are decorative: each label is read once.
- */
-@Composable
-private fun CopyShareButtons(onCopy: () -> Unit, onShare: () -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        maxItemsInEachRow = 2,
-    ) {
-        FilledTonalButton(onCopy, Modifier.weight(1f)) {
-            Icon(imageVector = Icons.Outlined.ContentCopy, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.copy))
-        }
-        FilledTonalButton(onShare, Modifier.weight(1f)) {
-            Icon(imageVector = Icons.Outlined.Share, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.share_title))
         }
     }
 }
