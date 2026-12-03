@@ -3,7 +3,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/fork_widget_description"
     android:initialLayout="@layout/fork_widget_wide"
-    android:minWidth="110dp"
+    android:minWidth="250dp"
     android:minHeight="40dp"
     android:minResizeWidth="110dp"
     android:previewLayout="@layout/fork_widget_wide"

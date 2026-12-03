@@ -6,7 +6,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.annotation.VisibleForTesting
+import androidx.core.os.ConfigurationCompat
 import androidx.preference.PreferenceManager
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
@@ -18,11 +22,15 @@ import com.nutomic.syncthingandroid.theme.UiPrefs
  */
 object GlanceSurfaces {
 
+    private const val TAG = "GlanceSurfaces"
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
     /** What the widget last showed through the run-state listener. */
     private var lastDrawn: WidgetModel? = null
 
-    /** The night bits of the configuration the widget was last drawn for. */
-    private var lastNight = 0
+    /** The night bits and locales of the configuration the widget was last drawn for. */
+    private var lastConfig: Pair<Int, String>? = null
 
     /**
      * Removes what [install] added; null until it ran. It also keeps the listeners alive, as
@@ -40,14 +48,18 @@ object GlanceSurfaces {
             return
         }
         val app = context.applicationContext
-        lastNight = nightOf(app.resources.configuration)
+        lastConfig = shownOf(app.resources.configuration)
+
+        // Redraws are posted: the run-state listener can be called while SyncthingService holds
+        // its state lock, and drawing calls into the system and builds colour schemes.
+        val redraw = Runnable { redraw(app) }
 
         // A burst of snapshots (sync progress) redraws only when what the widget shows changes.
         val runState: (RunSnapshot) -> Unit = { s ->
             val model = WidgetModels.of(app.resources, s)
             if (model != lastDrawn) {
                 lastDrawn = model
-                redraw(app)
+                mainHandler.post(redraw)
             }
         }
         LiveRunState.addListener(runState)
@@ -56,18 +68,19 @@ object GlanceSurfaces {
         val prefs = PreferenceManager.getDefaultSharedPreferences(app)
         val pref = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == UiPrefs.KEY_USE_WALLPAPER_COLOURS) {
-                redraw(app)
+                mainHandler.post(redraw)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(pref)
 
-        // Below Android 12 the icon's colour is fixed when drawn, so a dark mode switch redraws.
+        // Below Android 12 the icon's colour is fixed when drawn, so a dark mode switch redraws;
+        // a language switch redraws on every version, for the words.
         val config = object : ComponentCallbacks {
             override fun onConfigurationChanged(newConfig: Configuration) {
-                val night = nightOf(newConfig)
-                if (night != lastNight) {
-                    lastNight = night
-                    redraw(app)
+                val shown = shownOf(newConfig)
+                if (shown != lastConfig) {
+                    lastConfig = shown
+                    mainHandler.post(redraw)
                 }
             }
 
@@ -80,27 +93,40 @@ object GlanceSurfaces {
             LiveRunState.removeListener(runState)
             prefs.unregisterOnSharedPreferenceChangeListener(pref)
             app.unregisterComponentCallbacks(config)
+            mainHandler.removeCallbacks(redraw)
         }
+
+        // A widget drawn by a process that has since died shows that process's last state.
+        mainHandler.post(redraw)
     }
 
     /** Draws the current run state on every widget of this app. */
     private fun redraw(context: Context) {
-        val manager = AppWidgetManager.getInstance(context) ?: return
-        val ids = manager.getAppWidgetIds(ComponentName(context, RunStateWidget::class.java))
-        if (ids == null || ids.isEmpty()) {
-            return
+        try {
+            val manager = AppWidgetManager.getInstance(context) ?: return
+            val ids = manager.getAppWidgetIds(ComponentName(context, RunStateWidget::class.java))
+            if (ids == null || ids.isEmpty()) {
+                return
+            }
+            drawsForTest?.invoke(ids)
+            RunStateWidget.draw(context, manager, ids)
+        } catch (e: RuntimeException) {
+            // The widget service can fail or be gone; the next change draws again.
+            Log.w(TAG, "Could not update the widget", e)
         }
-        drawsForTest?.invoke(ids)
-        RunStateWidget.draw(context, manager, ids)
     }
 
-    private fun nightOf(config: Configuration): Int = config.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    private fun shownOf(config: Configuration): Pair<Int, String> = Pair(
+        config.uiMode and Configuration.UI_MODE_NIGHT_MASK,
+        ConfigurationCompat.getLocales(config).toLanguageTags(),
+    )
 
     @VisibleForTesting
     internal fun resetForTest() {
         uninstall?.invoke()
         uninstall = null
         lastDrawn = null
+        lastConfig = null
         drawsForTest = null
     }
 }

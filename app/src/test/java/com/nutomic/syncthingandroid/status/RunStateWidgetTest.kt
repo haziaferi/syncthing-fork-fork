@@ -4,7 +4,9 @@ import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
+import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -14,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
 import com.nutomic.syncthingandroid.runstate.RunState
@@ -143,11 +146,89 @@ class RunStateWidgetTest {
         }
     }
 
+    /** Forgets what was started or sent so far, then clicks [id] in [view]. */
+    private fun click(view: View, id: Int) {
+        shadowOf(context as Application).clearNextStartedActivities()
+        shadowOf(context as Application).clearBroadcastIntents()
+        assertThat(view.findViewById<View>(id).performClick()).isTrue()
+        idle()
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun running_textOpensStatus() {
+        val view = inflate(model(snapshot(RunState.RUNNING)), wide = true)
+
+        click(view, R.id.fork_widget_text)
+
+        val started = shadowOf(context as Application).nextStartedActivity
+        assertThat(started.component).isEqualTo(ComponentName(context, MainActivity::class.java))
+        assertThat(started.getBooleanExtra(MainActivity.EXTRA_OPEN_STATUS, false)).isTrue()
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun notRunning_textOpensApp_buttonHidden() {
+        val m = model(RunSnapshot(false, RunState.STOPPED, null, -1, 0))
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?: Intent(context, MainActivity::class.java)
+        for (wide in listOf(true, false)) {
+            val view = inflate(m, wide)
+            val button = if (wide) R.id.fork_widget_button else R.id.fork_widget_button_icon
+            assertWithMessage("wide=$wide").that(view.findViewById<View>(button).visibility).isEqualTo(View.GONE)
+            assertWithMessage("wide=$wide").that(view.findViewById<TextView>(R.id.fork_widget_word).text.toString())
+                .isEqualTo("Syncthing")
+
+            click(view, R.id.fork_widget_text)
+
+            val started = shadowOf(context as Application).nextStartedActivity
+            assertWithMessage("wide=$wide").that(started.component).isEqualTo(launch.component)
+            assertWithMessage("wide=$wide").that(started.hasExtra(MainActivity.EXTRA_OPEN_STATUS)).isFalse()
+        }
+    }
+
+    // SPEC:ui-design:R25
+    @Test
+    fun button_sendsStateAction() {
+        for (wide in listOf(true, false)) {
+            val view = inflate(pausedByRules(), wide)
+
+            click(view, if (wide) R.id.fork_widget_button else R.id.fork_widget_button_icon)
+
+            val sent = shadowOf(context as Application).broadcastIntents
+            assertWithMessage("wide=$wide").that(sent).hasSize(1)
+            val expected = StateActionReceiver.intent(context, StateAction.RUN_ANYWAY)
+            assertWithMessage("wide=$wide").that(sent[0].filterEquals(expected)).isTrue()
+            assertWithMessage("wide=$wide").that(sent[0].getStringExtra("action")).isEqualTo(StateAction.RUN_ANYWAY.name)
+        }
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
     private fun installWithOneWidget() {
         val manager = AppWidgetManager.getInstance(context)
         shadowOf(manager).bindAppWidgetId(1, ComponentName(context, RunStateWidget::class.java))
         GlanceSurfaces.drawsForTest = { draws.add(it) }
         GlanceSurfaces.install(context)
+        idle()
+        draws.clear()
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun install_redrawsOnce() {
+        val manager = AppWidgetManager.getInstance(context)
+        shadowOf(manager).bindAppWidgetId(1, ComponentName(context, RunStateWidget::class.java))
+        GlanceSurfaces.drawsForTest = { draws.add(it) }
+
+        GlanceSurfaces.install(context)
+        assertThat(draws).isEmpty()
+        idle()
+        GlanceSurfaces.install(context)
+        idle()
+
+        assertThat(draws).hasSize(1)
+        assertThat(draws[0].toList()).containsExactly(1)
     }
 
     // SPEC:ui-design:R26
@@ -158,9 +239,11 @@ class RunStateWidgetTest {
         LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
         LiveRunState.onCompletion(100, 3)
         LiveRunState.onDecision(Decision(true, emptyList(), false, 0))
+        idle()
         val drawn = draws.size
         // A new decision changes the snapshot but not what a running widget shows.
         LiveRunState.onDecision(Decision(true, emptyList(), false, 5))
+        idle()
 
         assertThat(LiveRunState.current().decision!!.minutesSinceLastRun).isEqualTo(5)
         assertThat(drawn).isAtLeast(1)
@@ -175,8 +258,12 @@ class RunStateWidgetTest {
 
         LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
         LiveRunState.onCompletion(42, 3)
+        idle()
         val drawn = draws.size
         LiveRunState.onCompletion(43, 3)
+        // The listener runs at once, the redraw only once the main thread is free.
+        assertThat(draws).hasSize(drawn)
+        idle()
 
         assertThat(draws).hasSize(drawn + 1)
         assertThat(draws.last().toList()).containsExactly(1)
@@ -197,13 +284,32 @@ class RunStateWidgetTest {
         night.uiMode = (start.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or flipped
 
         app.onConfigurationChanged(night)
+        idle()
         assertThat(draws).hasSize(1)
-        // Another change that keeps the night bits does not redraw.
+        // Another change that keeps the night bits and the locales does not redraw.
         val sameNight = Configuration(night)
         sameNight.fontScale = night.fontScale * 1.1f
         app.onConfigurationChanged(sameNight)
+        idle()
         assertThat(draws).hasSize(1)
         app.onConfigurationChanged(start)
+        idle()
         assertThat(draws).hasSize(2)
+    }
+
+    // SPEC:ui-design:R26
+    @Test
+    fun localeChange_redraws() {
+        installWithOneWidget()
+        val app = context as Application
+        val italian = Configuration(context.resources.configuration)
+        italian.setLocale(Locale.ITALIAN)
+
+        app.onConfigurationChanged(italian)
+        idle()
+        assertThat(draws).hasSize(1)
+        app.onConfigurationChanged(Configuration(italian))
+        idle()
+        assertThat(draws).hasSize(1)
     }
 }
