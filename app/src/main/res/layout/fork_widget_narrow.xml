@@ -39,11 +39,10 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:singleLine="true"
             android:text="@string/fork_tile_app_label"
-            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:textAppearance="@android:style/TextAppearance.Material.Body2"
             android:textColor="@color/fork_widget_on_surface" />
 
         <TextView
@@ -55,7 +54,7 @@
             android:maxLines="1"
             android:singleLine="true"
             android:text="@string/fork_tile_not_running"
-            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:textAppearance="@android:style/TextAppearance.Material.Caption"
             android:textColor="@color/fork_widget_on_surface_variant" />
     </LinearLayout>
 

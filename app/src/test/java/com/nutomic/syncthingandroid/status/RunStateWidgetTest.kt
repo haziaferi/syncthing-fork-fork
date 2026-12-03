@@ -400,6 +400,26 @@ class RunStateWidgetTest {
         assertThat(narrow.findViewById<TextView>(R.id.fork_widget_line).maxLines).isEqualTo(1)
     }
 
+    // SPEC:ui-design:R07 — the word is titleSmall (14 sp), the reason bodySmall (12 sp), on both
+    // sizes; the launcher's theme must not decide them.
+    @Test
+    fun textSizes_followTypeScale() {
+        val metrics = context.resources.displayMetrics
+        val sp14 = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14f, metrics)
+        val sp12 = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, metrics)
+        for (wide in listOf(true, false)) {
+            val view = inflate(pausedByRules(), wide)
+
+            assertWithMessage("word wide=$wide").that(view.findViewById<TextView>(R.id.fork_widget_word).textSize).isEqualTo(sp14)
+            assertWithMessage("line wide=$wide").that(view.findViewById<TextView>(R.id.fork_widget_line).textSize).isEqualTo(sp12)
+        }
+        // labelLarge, 14 sp, without capitals.
+        val button = inflate(pausedByRules(), wide = true).findViewById<TextView>(R.id.fork_widget_button)
+        assertThat(button.textSize).isEqualTo(sp14)
+        assertThat(button.text.toString()).isEqualTo("Run anyway")
+        assertThat(button.isAllCaps).isFalse()
+    }
+
     // SPEC:ui-design:R26
     @Test
     @Config(sdk = [30])
