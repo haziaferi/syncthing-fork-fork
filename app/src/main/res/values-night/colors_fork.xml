@@ -47,4 +47,9 @@
     <color name="fork_tertiary_fixed_dim">#cfc0e8</color>
     <color name="fork_on_tertiary_fixed">#150b29</color>
     <color name="fork_on_tertiary_fixed_variant">#3b3151</color>
+    <color name="fork_widget_surface">#1f2327</color>
+    <color name="fork_widget_on_surface">#dfe8ee</color>
+    <color name="fork_widget_on_surface_variant">#a8bdc9</color>
+    <color name="fork_widget_primary">#68ccff</color>
+    <color name="fork_widget_error">#ffa197</color>
 </resources>
