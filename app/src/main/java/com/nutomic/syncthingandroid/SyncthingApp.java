@@ -7,6 +7,7 @@ import android.util.Log;
 import androidx.preference.PreferenceManager;
 
 import com.nutomic.syncthingandroid.backup.AutoBackupScheduler;
+import com.nutomic.syncthingandroid.status.GlanceSurfaces;
 import com.nutomic.syncthingandroid.util.ConfigImporter;
 import com.nutomic.syncthingandroid.util.RecentTasksController;
 
@@ -41,6 +42,9 @@ public class SyncthingApp extends Application {
         mRecentTasksController = new RecentTasksController(this,
                 PreferenceManager.getDefaultSharedPreferences(this));
         mRecentTasksController.start();
+
+        // The home-screen widget follows the run state (fork, spec ui-design R26).
+        GlanceSurfaces.install(this);
 
         // Set VM policy to avoid crash when sending folder URI to file manager.
         StrictMode.VmPolicy vmPolicy = new StrictMode.VmPolicy.Builder()

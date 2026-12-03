@@ -89,6 +89,9 @@ public class MainActivity extends SyncthingActivity
     /** Boolean extra: show the Status page (the notification's "Open" button, SPEC:ui-design:R25). */
     public static final String EXTRA_OPEN_STATUS = ".MainActivity.OPEN_STATUS";
 
+    /** Boolean extra: show the device ID dialog (the "Show device ID" shortcut, SPEC:ui-design:R27). */
+    public static final String EXTRA_SHOW_DEVICE_ID = ".MainActivity.SHOW_DEVICE_ID";
+
     /**
      * Time after first start when usage reporting dialog should be shown.
      * See {@link #showUsageReportingDialog}
@@ -391,6 +394,13 @@ public class MainActivity extends SyncthingActivity
             }
         }
         showStatusIfAsked();
+        if (mLastIntent.getBooleanExtra(EXTRA_SHOW_DEVICE_ID, false)) {
+            mLastIntent.removeExtra(EXTRA_SHOW_DEVICE_ID);
+            // A recreated activity gets the extra back, next to its restored dialog.
+            if (getSupportFragmentManager().findFragmentByTag("DeviceIdDialog") == null) {
+                showQrCodeDialog();
+            }
+        }
 
         super.onResume();
     }

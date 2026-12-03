@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 4 x 1 home-screen widget (SPEC:ui-design:R26). RunStateWidget sets the texts, the icon and the button. -->
+<!-- No tint on the icon: Android 12 and later tint it in code, older versions draw a role-coloured copy. -->
+<!-- The word and the line may each take two lines: R26 lets only the 2 x 1 layout cut them, and an
+     Italian word or reason beside "Segui le regole" is wider than one line. -->
+<!-- The button keeps 8 dp of side padding, not the system's wider default, to leave the text room. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/fork_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fork_widget_background"
+    android:clipToOutline="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp">
+
+    <LinearLayout
+        android:id="@+id/fork_widget_text"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="?android:attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+
+        <ImageView
+            android:id="@+id/fork_widget_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@string/fork_tile_app_label"
+            android:src="@drawable/fork_widget_ic_paused_muted" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/fork_widget_word"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/fork_tile_app_label"
+                android:textAppearance="@android:style/TextAppearance.Material.Body2"
+                android:textColor="@color/fork_widget_on_surface" />
+
+            <TextView
+                android:id="@+id/fork_widget_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/fork_tile_not_running"
+                android:textAppearance="@android:style/TextAppearance.Material.Caption"
+                android:textColor="@color/fork_widget_on_surface_variant" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/fork_widget_button"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minWidth="48dp"
+        android:minHeight="48dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="@string/fork_action_open"
+        android:textAllCaps="false"
+        android:textAppearance="@android:style/TextAppearance.Material.Button"
+        android:textColor="@color/fork_widget_primary"
+        android:visibility="gone" />
+</LinearLayout>

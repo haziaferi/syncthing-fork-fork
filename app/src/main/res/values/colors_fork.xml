@@ -48,4 +48,10 @@
     <color name="fork_tertiary_fixed_dim">#5b4f71</color>
     <color name="fork_on_tertiary_fixed">#ffffff</color>
     <color name="fork_on_tertiary_fixed_variant">#ffffff</color>
+    <!-- Home-screen widget (SPEC:ui-design:R04): surface is surfaceContainer, the rest the text and icon roles. -->
+    <color name="fork_widget_surface">#eaedf2</color>
+    <color name="fork_widget_on_surface">#0b2230</color>
+    <color name="fork_widget_on_surface_variant">#3c4b54</color>
+    <color name="fork_widget_primary">#004872</color>
+    <color name="fork_widget_error">#970010</color>
 </resources>

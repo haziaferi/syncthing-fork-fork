@@ -640,39 +640,72 @@ The Quick Settings tile:
 | 4 × 1 | R06 icon, R20 word, short reason (or "Up to date · N devices", or "42% · N devices"), button with its label |
 | 2 × 1 | icon and word on one line, short reason cut with an ellipsis, icon-only button (label read by TalkBack) |
 
+The word is the R20 glance word ("Paused", not "Paused by your rules"). The line per state:
+
+| State | Line |
+|---|---|
+| Running, completion 0 or more | "Up to date · N devices" |
+| Running, completion −1 (no devices) | "No devices connected" |
+| Syncing | "42% · N devices" |
+| Paused by your rules, Paused by you, Running anyway | the first short reason (R21) |
+| Starting | none |
+| Stopped | "Open Status to see why." |
+| App not running | "Syncthing" with "Not running", the paused icon and no button; a tap opens the app (R25) |
+
 | Measure | Value |
 |---|---|
-| corner radius | the system widget radius |
+| corner radius | the system widget radius from Android 12, 16 dp below |
 | button hit area | 48 dp |
+| size switch | below 250 dp of width the 2 × 1 layout, otherwise 4 × 1; the 250 dp grows with the user's text size (500 dp at 200%), so large text gets the icon-only button |
 | state change shown | within 2 s of the run decision |
 
-**Evidence:** Owner rulings 22 to 24, 2026-11-25. No widget exists today (`res/xml` holds none).
+| Colour role | Value |
+|---|---|
+| background | `surfaceContainer` |
+| word | `onSurface` |
+| line | `onSurfaceVariant` |
+| icon | the R06 role colour: primary for Running, Syncing and the forced states, `onSurfaceVariant` for Paused by your rules and Starting, `error` for Stopped |
+| button | text button in `primary` |
+
+**Evidence:** Owner rulings 22 to 24, 2026-11-25; plan confirmed 2026-12-03. No widget existed before step 5.
 
 **Acceptance:** On the owner's phone (`.debug` build beside the release), the widget shows each R20 state as the table says, the button does R25's action, and turning Wi-Fi off shows "Paused" with "No Wi-Fi" within the stop delay plus 2 s.
 
 **Not:** Device or folder names on the widget: it sits on a home screen others can see.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-03 · owner · line per state, colour roles, size switch, corner radius; size switch grows with the text size
 
 ### D-R27 · Launcher shortcuts
 
-**Rule:** A long press on the app icon shows the shortcuts below. The run-state shortcuts follow R25: at most two show at once, those whose action differs from the current state.
+**Rule:** A long press on the app icon shows the shortcuts below. The run-state shortcuts follow R25 and the stored force choice, not the live state: at most two show at once, those whose action differs from the force choice.
 
 **Values:**
 
 | Shortcut | Icon | Shown when |
 |---|---|---|
-| "Run anyway" | `play_arrow` | not Running anyway |
-| "Pause" | `pause` | not Paused by you |
-| "Follow my rules" | `rule` | a forced state is on |
+| "Run anyway" | `play_arrow` | the force choice is not Run anyway |
+| "Pause" | `pause` | the force choice is not Pause |
+| "Follow rules" | `rule` | the force choice is not follow rules |
 | "Show device ID" | `qr_code` | always |
-| "Add device" | `qr_code_scanner` | always; opens the QR scanner |
+| "Add device" | `qr_code_scanner` | always; opens the new-device form with its QR scanner started |
 
-**Evidence:** Owner ruling 25, 2026-11-25.
+| Force choice | Run-state shortcuts |
+|---|---|
+| follow rules | "Run anyway", "Pause" |
+| Run anyway | "Pause", "Follow rules" |
+| Pause | "Run anyway", "Follow rules" |
+
+| Case | Behaviour |
+|---|---|
+| app exited | the run-state shortcuts still follow the stored choice and open no screen; "Run anyway" and "Follow rules" store the choice and start the service; "Pause" stores the choice and starts nothing |
+| onboarding not finished | every shortcut opens onboarding |
+| TV (R37) | no shortcuts are published |
+
+**Evidence:** Owner ruling 25, 2026-11-25; plan confirmed 2026-12-03.
 
 **Acceptance:** On the owner's phone the long press shows four shortcuts, and each does its action without opening another screen first, except Show device ID and Add device.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-03 · owner · follow rules label, stored force choice, exited app, onboarding, TV
 
 ### D-R43 · Live state on the Run conditions screen
 

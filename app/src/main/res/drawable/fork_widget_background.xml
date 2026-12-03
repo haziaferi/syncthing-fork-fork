@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's background (SPEC:ui-design:R26): surfaceContainer with the widget corner radius. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="@dimen/fork_widget_radius" />
+    <solid android:color="@color/fork_widget_surface" />
+</shape>
