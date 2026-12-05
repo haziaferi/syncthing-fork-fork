@@ -2,10 +2,12 @@
 <!-- Night override of upstream's camera-intro button style (values-night/themes.xml), applied to its
      <Button>s as a view style: their black labels sat on AppCompat's dark button grey (3.0:1), so at
      night the buttons keep the light-mode grey (14.6:1, 5.4:1 against the intro background).
-     values-night-v23 outranks values-night and always applies (minSdk 23). -->
+     values-night-v23 outranks values-night and always applies (minSdk 23). Labels are in sentence
+     case, not AppCompat's capitals (SPEC:ui-design:R17). -->
 <resources>
     <style name="Theme.Syncthing.GreyButton" parent="ThemeOverlay.AppCompat.Dark">
         <item name="android:textColor">@color/btn_welcome_slide_color</item>
         <item name="backgroundTint">@color/fork_intro_button</item>
+        <item name="android:textAllCaps">false</item>
     </style>
 </resources>

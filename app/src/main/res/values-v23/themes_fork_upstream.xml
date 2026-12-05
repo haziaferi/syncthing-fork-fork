@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light override of upstream's camera-intro button style (values/themes.xml), applied to its
+     <Button>s as a view style. It keeps upstream's label colour and turns off AppCompat's capitals,
+     so the labels are in sentence case (SPEC:ui-design:R17). values-v23 outranks values and always
+     applies (minSdk 23); the night version is in values-night-v23. -->
+<resources>
+    <style name="Theme.Syncthing.GreyButton" parent="ThemeOverlay.AppCompat.Light">
+        <item name="android:textColor">@color/btn_welcome_slide_color</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+</resources>
