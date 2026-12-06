@@ -189,7 +189,7 @@ class ConfigResultTest {
             // SPEC:auto-config-backup:R17: the fix is in the password dialog (remove the password).
             Row(ConfigResult.Failed(FailureReason.EXPORT_NOT_ENCRYPTED), false,
                 "Restore failed: the export file is not encrypted, but a backup password is set",
-                FixAction.SET_PASSWORD),
+                FixAction.CHANGE_PASSWORD),
             Row(ConfigResult.Failed(null), false, "Restore failed. Nothing changed.", FixAction.OPEN_LOG),
         )
         for (row in rows) {

@@ -111,7 +111,7 @@ private data class PendingFileRestore(
 /** The fixes that open another screen, so any screen can offer them (spec R30, R32). */
 internal fun FixAction.opensAnotherScreen(): Boolean = when (this) {
     FixAction.ALLOW_STORAGE, FixAction.OPEN_STORAGE_SETTINGS, FixAction.OPEN_LOG -> true
-    FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD -> false
+    FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD, FixAction.CHANGE_PASSWORD -> false
 }
 
 /** Opens the screen of a fix for which [opensAnotherScreen] is true. */
@@ -125,7 +125,7 @@ internal fun openFixScreen(context: Context, activity: Activity?, action: FixAct
             Log.w(TAG, "No storage settings screen", e)
         }
         FixAction.OPEN_LOG -> context.startActivity(Intent(context, LogActivity::class.java))
-        FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD -> Unit
+        FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD, FixAction.CHANGE_PASSWORD -> Unit
     }
 }
 
@@ -214,6 +214,8 @@ fun SettingsBackupScreen() {
         when (action) {
             FixAction.CHANGE_FOLDER -> pathDialog = PathDialog.FOLDER
             FixAction.SET_PASSWORD -> passwordFrom = OpenedFrom.FAILURE_ROW
+            // As from the password row: saving there leaves automatic backup as it is.
+            FixAction.CHANGE_PASSWORD -> passwordFrom = OpenedFrom.PASSWORD_ROW
             else -> openFixScreen(context, activity, action)
         }
     }

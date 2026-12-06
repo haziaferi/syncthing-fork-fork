@@ -104,6 +104,7 @@
     <string name="fork_action_open_storage_settings">Apri le impostazioni della memoria</string>
     <string name="fork_action_open_log">Apri il log</string>
     <string name="fork_action_set_password">Imposta la password</string>
+    <string name="fork_action_change_password">Cambia la password</string>
     <string name="fork_backup_export_title">Esporta la configurazione</string>
     <string name="fork_backup_export_last">Ultima esportazione %1$s</string>
     <string name="fork_backup_export_never">Non ancora esportata</string>

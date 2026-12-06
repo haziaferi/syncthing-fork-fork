@@ -842,6 +842,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 | failed, known reason | "Export failed: no storage access" (and the other R30 reasons) | the R30 action |
 | export failed, other reason | "Export failed" | "Open log" |
 | restore from export file failed, known reason | "Restore failed: no storage access" (and the other R30 reasons) | the R30 action |
+| restore from export file refused, not encrypted while a password is set (backup R17) | "Restore failed: the export file is not encrypted, but a backup password is set" | "Change password", opens the password dialog as from the password row: "Remove" lets the file restore, and saving a new password leaves automatic backup as it is |
 | restore failed, wrong password | "Restore failed: wrong password" | none; the password field stays open |
 | restore failed, other reason | "Restore failed. Nothing changed." | "Open log" |
 
@@ -851,7 +852,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 
 **Not:** A timed snackbar as the only trace of a failure: it is gone before a TV user can reach it.
 
-**Since:** 2026-12-01 · owner · export asks before overwriting an existing file
+**Since:** 2026-12-06 · owner · export asks before overwriting an existing file; an unencrypted export refused while a password is set offers "Change password"
 
 ### D-R33 · Backup password dialog
 

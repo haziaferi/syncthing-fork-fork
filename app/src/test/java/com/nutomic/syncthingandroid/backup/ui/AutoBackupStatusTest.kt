@@ -155,6 +155,7 @@ class AutoBackupStatusTest {
             FixAction.OPEN_STORAGE_SETTINGS to "Open storage settings",
             FixAction.OPEN_LOG to "Open log",
             FixAction.SET_PASSWORD to "Set password",
+            FixAction.CHANGE_PASSWORD to "Change password",
         )
         assertThat(words.keys).containsExactlyElementsIn(FixAction.values())
         for ((action, word) in words) {

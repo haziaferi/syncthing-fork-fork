@@ -15,6 +15,13 @@ enum class FixAction(@StringRes val label: Int) {
     OPEN_STORAGE_SETTINGS(R.string.fork_action_open_storage_settings),
     OPEN_LOG(R.string.fork_action_open_log),
     SET_PASSWORD(R.string.fork_action_set_password),
+
+    /**
+     * A restore refused an unencrypted export file while a password is set: the password dialog
+     * as from the password row, where "Remove" lets the file restore and saving a new password
+     * does not turn automatic backup on (spec ui-design R32).
+     */
+    CHANGE_PASSWORD(R.string.fork_action_change_password),
 }
 
 data class FailureRow(@StringRes val title: Int, val lastTriedMillis: Long, val action: FixAction)
@@ -85,6 +92,6 @@ object AutoBackupStatus {
         FailureReason.CHECK_FAILED, FailureReason.RETENTION_FAILED -> FixAction.OPEN_LOG
         FailureReason.PASSWORD_REMOVED -> FixAction.SET_PASSWORD
         // The password dialog is where the password can be removed to restore the file.
-        FailureReason.EXPORT_NOT_ENCRYPTED -> FixAction.SET_PASSWORD
+        FailureReason.EXPORT_NOT_ENCRYPTED -> FixAction.CHANGE_PASSWORD
     }
 }
