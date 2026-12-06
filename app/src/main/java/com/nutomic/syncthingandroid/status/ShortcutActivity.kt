@@ -20,8 +20,9 @@ import com.nutomic.syncthingandroid.util.ConfigXml
 import com.nutomic.syncthingandroid.util.PermissionUtil
 
 /**
- * Runs a launcher shortcut from [RunShortcuts] (SPEC:ui-design:R27), then finishes; it shows
- * nothing itself. Not exported, so only this app's shortcuts reach it.
+ * Runs a launcher shortcut from [RunShortcuts] (SPEC:ui-design:R27), or the persistent
+ * notification's state button (R24, so a locked phone unlocks first), then finishes; it shows
+ * nothing itself. Not exported, so only this app's shortcuts and notification reach it.
  */
 class ShortcutActivity : Activity() {
 
