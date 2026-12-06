@@ -573,7 +573,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R24 · Persistent notification
 
-**Rule:** The persistent notification's title is the R20 word, with progress while syncing ("Syncing · 42%"), and its text is the short reason when paused or "Up to date · 3 devices" when running. Its actions are R25's button, then "Exit". On the lock screen it shows the word only, with no device or folder names.
+**Rule:** The persistent notification's title is the R20 word, with progress while syncing ("Syncing · 42%"), and its text is the short reason when paused or "Up to date · 3 devices" when running. Its actions are R25's button, then "Exit"; both ask a locked phone to unlock first. On the lock screen it shows the word only, with no device or folder names.
 
 **Values:**
 
@@ -592,9 +592,9 @@ Syncing with no devices left (completion below 0) counts as Running with "No dev
 
 **Evidence:** Today it shows a title only, with "Exit" as its one action (`NotificationHandler.java:146-219`); `:74` sets the lock-screen visibility on the wrong channel.
 
-**Acceptance:** In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only; the lock-screen version shows the word only.
+**Acceptance:** In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only; the lock-screen version shows the word only; on a locked phone, pressing either button asks to unlock and does nothing until it is unlocked.
 
-**Since:** 2026-12-02 · owner · text per state, public version, private channels
+**Since:** 2026-12-06 · owner · text per state, public version, private channels; buttons ask to unlock
 
 ### D-R25 · State button
 
@@ -995,7 +995,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 - R21 · Reasons: A unit test finds every short form at 48 characters or fewer, in every language the app ships, and the run decision for each case returns its row's words: the reasons that let it run while it runs, the reasons that stop it while it is paused.
 - R22 · Help for beginners: Each step of "Where to begin" opens its screen; each info icon opens its glossary entry; both screens work by D-pad.
 - R23 · Status destination: With Syncthing paused by a rule, Status shows the card with the word, the long reason and "Run anyway" above the details.
-- R24 · Persistent notification: In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only; the lock-screen version shows the word only.
+- R24 · Persistent notification: In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only; the lock-screen version shows the word only; on a locked phone, pressing either button asks to unlock and does nothing until it is unlocked.
 - R25 · State button: From each state, one tap on the widget, the tile or Status reaches the result in the table, and one more tap on "Follow rules" returns control to the run conditions; the tile reads its glance word and the button label as subtitle, and "Syncthing" / "Not running" with the app exited.
 - R26 · Home-screen widget: On the owner's phone (`.debug` build beside the release), the widget shows each R20 state as the table says, the button does R25's action, and turning Wi-Fi off shows "Paused" with "No Wi-Fi" within the stop delay plus 2 s.
 - R27 · Launcher shortcuts: On the owner's phone the long press shows four shortcuts, and each does its action without opening another screen first, except Show device ID and Add device.
