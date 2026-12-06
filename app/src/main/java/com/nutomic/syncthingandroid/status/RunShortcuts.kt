@@ -79,6 +79,10 @@ object RunShortcuts {
         listOf(StateAction.PAUSE, StateAction.RUN_ANYWAY, StateAction.FOLLOW_RULES)
             .firstOrNull { stateId(it) == id }
 
+    /** The shortcut id that names [action], which [actionOf] reads back. */
+    @JvmStatic
+    fun idOf(action: StateAction): String = stateId(action)
+
     private fun stateId(action: StateAction) = STATE_PREFIX + action.name
 
     @DrawableRes

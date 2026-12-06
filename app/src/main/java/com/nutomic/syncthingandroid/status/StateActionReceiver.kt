@@ -4,13 +4,15 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.core.app.NotificationCompat
 import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.runstate.StateAction
 import com.nutomic.syncthingandroid.runstate.StateButtons
 
 /**
- * Performs the persistent notification's state button (SPEC:ui-design:R25). Registered in the
- * manifest as not exported, so only this app's pending intents reach it.
+ * Performs the widget's state button (SPEC:ui-design:R25). The notification's button goes through
+ * ShortcutActivity instead ([notificationAction]). Registered in the manifest as not exported, so
+ * only this app's pending intents reach it.
  */
 class StateActionReceiver : BroadcastReceiver() {
 
@@ -48,6 +50,33 @@ class StateActionReceiver : BroadcastReceiver() {
             return PendingIntent.getBroadcast(context, action.ordinal + 2, intent(context, action), flags)
         }
 
+        /**
+         * The notification's state button. The notification can show on the lock screen, and a
+         * broadcast would run there without unlocking, so the button starts ShortcutActivity
+         * instead: Android asks a locked phone to unlock before it starts an activity. API 31+
+         * also marks the action as needing authentication (SPEC:ui-design:R24).
+         */
+        @JvmStatic
+        fun notificationAction(context: Context, action: StateAction): NotificationCompat.Action {
+            val pending = if (action == StateAction.OPEN_STATUS) {
+                pendingIntent(context, action)
+            } else {
+                val perform = Intent(context, ShortcutActivity::class.java)
+                    .setAction(context.packageName + ".NOTIFICATION_ACTION")
+                    .putExtra(RunShortcuts.EXTRA_SHORTCUT, RunShortcuts.idOf(action))
+                PendingIntent.getActivity(
+                    context, REQUEST_NOTIFICATION + action.ordinal, perform,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            }
+            return NotificationCompat.Action.Builder(0, context.getString(action.label), pending)
+                .setAuthenticationRequired(true)
+                .build()
+        }
+
         private const val REQUEST_OPEN_STATUS = 1
+
+        /** Past the broadcasts' 2 + ordinal, so no two pending intents share a code. */
+        private const val REQUEST_NOTIFICATION = 20
     }
 }

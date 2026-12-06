@@ -186,11 +186,13 @@ public class NotificationHandler {
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(publicVersion)
                 .setContentIntent(PendingIntent.getActivity(mContext, 0, openAppIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        // Both buttons ask a locked phone to unlock first (SPEC:ui-design:R24).
         if (content.getAction() != null) {
-            builder.addAction(0, mContext.getString(content.getAction().getLabel()),
-                    StateActionReceiver.pendingIntent(mContext, content.getAction()));
+            builder.addAction(StateActionReceiver.notificationAction(mContext, content.getAction()));
         }
-        builder.addAction(R.drawable.baseline_close_24, mContext.getString(R.string.exit), exitPendingIntent);
+        builder.addAction(new NotificationCompat.Action.Builder(R.drawable.baseline_close_24,
+                mContext.getString(R.string.exit), exitPendingIntent)
+                .setAuthenticationRequired(true).build());
         if (!appShutdownInProgress) {
             if (startForegroundService) {
                 Log.v(TAG, "Starting foreground service or updating notification");
