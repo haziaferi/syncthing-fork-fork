@@ -60,14 +60,14 @@ class RunConditionEvaluatorObjectTest {
             putBoolean(Constants.PREF_RUN_ON_WIFI, false)
             putBoolean(Constants.DYN_PREF_OBJECT_SYNC_ON_WIFI(it), false)
         },
-        Case("unvalidatedWifi, roaming disallowed", folder,
-            unvalidatedWifi().transport(Transport.WIFI).mobileConnected(true).roaming(true).build(), false) {
+        Case("unvalidatedWifi carries traffic, roaming data in the background", folder,
+            unvalidatedWifi().transport(Transport.WIFI).mobileConnected(true).roaming(true).build(), true) {
             putBoolean(Constants.PREF_RUN_ON_MOBILE_DATA, true)
             putBoolean(Constants.PREF_RUN_ON_ROAMING, false)
             putBoolean(Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(it), true)
         },
         Case("unvalidatedWifi, object mobile pref", folder,
-            unvalidatedWifi().transport(Transport.WIFI).mobileConnected(true).build(), true) {
+            unvalidatedWifi().transport(Transport.MOBILE).mobileConnected(true).build(), true) {
             putBoolean(Constants.PREF_RUN_ON_MOBILE_DATA, false)
             putBoolean(Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(it), true)
         },
@@ -98,6 +98,11 @@ class RunConditionEvaluatorObjectTest {
             true),
         Case("R07 row 2", folder, unvalidatedWifi().transport(Transport.WIFI).build(), true),
         Case("R07 row 3", folder, unvalidatedWifi().transport(Transport.MOBILE).mobileConnected(true).build(), false),
+        Case("R07 row 3, validated Wi-Fi beside mobile", folder,
+            device().transport(Transport.MOBILE).mobileConnected(true).wifiConnected(true).wifiValidated(true).build(),
+            false),
+        Case("R07 row 1, mobile in the background", folder,
+            unvalidatedWifi().transport(Transport.WIFI).mobileConnected(true).build(), true),
         Case("R07 row 4", folder,
             device().transport(Transport.ETHERNET).ethernetConnected(true).wifiConnected(true).wifiValidated(true)
                 .wifiMetered(true).build(), true),
@@ -120,7 +125,7 @@ class RunConditionEvaluatorObjectTest {
             assertWithMessage("${case.name}: checkObjectConditions").that(checked).isEqualTo(case.expected)
             assertWithMessage("${case.name}: decideObject").that(decision.shouldRun).isEqualTo(checked)
             assertWithMessage("${case.name}: onEthernet").that(decision.onEthernet)
-                .isEqualTo(case.device.ethernetConnected)
+                .isEqualTo(case.device.transport == Transport.ETHERNET)
             assertWithMessage("${case.name}: onMobileData").that(decision.onMobileData)
                 .isEqualTo(case.device.transport == Transport.MOBILE)
         }

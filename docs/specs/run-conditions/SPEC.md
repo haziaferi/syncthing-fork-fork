@@ -133,26 +133,26 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 ### D-R07 · Which network counts
 
-**Rule:** The conditions see Wi-Fi, mobile data or Ethernet as the table says. Flight mode means no physical network is connected.
+**Rule:** The conditions see Wi-Fi, mobile data or Ethernet by the network that carries the traffic, as the table says: the default network, or with a VPN the physical network it runs over (R06). Flight mode means no physical network is connected.
 
-**Why:** On a Wi-Fi without internet, Android sends internet traffic over mobile data, so counting that Wi-Fi under "Wi-Fi only" would let relays and global discovery use mobile data. Counting it when mobile data is allowed or off keeps LAN sync on a local-only Wi-Fi or a hotspot (#286).
+**Why:** Syncthing's relays, global discovery and remote devices go over the network that carries the traffic. A Wi-Fi beside it, validated or not, does not stop mobile data being used, so it cannot count under "Wi-Fi only". A Wi-Fi without internet that carries the traffic, as on a local-only network the user chose to stay on, sends nothing over mobile data, so it counts and LAN sync runs (#286), whatever background mobile network Android keeps up.
 
 **Values:**
 
 | Situation | Counts as |
 |---|---|
-| a validated Wi-Fi is connected | Wi-Fi |
-| a Wi-Fi without internet is connected, and mobile data is allowed by the conditions being checked (with the app's roaming setting permitting it while roaming) or no mobile network is connected | Wi-Fi |
-| a Wi-Fi without internet is connected, mobile data is not allowed (or only while not roaming, and it is roaming), and a mobile network is connected | not Wi-Fi, with its own reason in the explanation |
-| Ethernet is connected | Wi-Fi, unmetered, as today (`RunConditionEvaluator.java:318`) |
-| a mobile network is the default network | mobile data |
+| a Wi-Fi carries the traffic, validated or not | Wi-Fi |
+| mobile data carries the traffic, and a Wi-Fi without internet is connected | mobile data; the Wi-Fi does not count, with its own reason in the explanation |
+| mobile data carries the traffic, and a validated Wi-Fi is connected | mobile data; the Wi-Fi does not count |
+| Ethernet carries the traffic | Wi-Fi, unmetered |
+| mobile data carries the traffic, with no Wi-Fi | mobile data |
 | no physical network | flight mode |
 
 **Acceptance:** Unit tests for each row, for the whole-app decision and for per-object conditions.
 
-**Not:** Any connected Wi-Fi counts: under "Wi-Fi only", relays would use mobile data. Only the default network: a local-only Wi-Fi with mobile data off would still count, but with mobile data on and allowed it would read as mobile.
+**Not:** Any connected Wi-Fi counts: under "Wi-Fi only", relays would use mobile data. A Wi-Fi without internet counts only with no mobile network connected: Android keeps a mobile network up in the background on many phones, so a local-only Wi-Fi the user chose to stay on would stop syncing (found 2026-12-06, comparing with upstream, which judged the default network). When mobile data carries the traffic and is allowed, the mobile route runs first, so the Wi-Fi need not count.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-06 · owner · the network that carries the traffic decides
 
 ### D-R08 · Metered, roaming and Wi-Fi name
 
@@ -168,11 +168,11 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 | roaming | the mobile network that counts |
 | Wi-Fi name, API 31 and later | that Wi-Fi network's `NetworkCapabilities` transport info |
 | Wi-Fi name, API 23 to 30 | `WifiManager.getConnectionInfo()` |
-| Wi-Fi name, on Ethernet | none: the Wi-Fi list does not apply, and Ethernet runs |
+| Wi-Fi name, Ethernet carrying the traffic | none: the Wi-Fi list does not apply, and Ethernet runs |
 
 **Acceptance:** Unit tests: an unmetered Wi-Fi with a metered default network runs under "unmetered Wi-Fi only"; a metered Wi-Fi does not; a whitelisted name runs, and a hidden name gives the location reason; Ethernet runs with the Wi-Fi list on, for the whole app and for a folder's or device's own list.
 
-**Since:** 2026-11-27 · owner · agreed rewording
+**Since:** 2026-12-06 · owner · Ethernet runs with the Wi-Fi list on when it carries the traffic
 
 ## 4. Acting on the decision
 

@@ -150,7 +150,7 @@ class RunReasonsTest {
     }
 
     /**
-     * Ethernet and a Wi-Fi outside the list both connected, Wi-Fi the default network: the list
+     * Ethernet and a Wi-Fi outside the list both connected, Ethernet carrying the traffic: the list
      * passes because of Ethernet (run-conditions R08), so "This Wi-Fi network is allowed" would be false.
      */
     // SPEC:ui-design:R21
@@ -161,26 +161,28 @@ class RunReasonsTest {
             .putStringSet(Constants.PREF_WIFI_SSID_WHITELIST, setOf("\"Office\""))
             .commit()
         val d = decide(
-            device().transport(Transport.WIFI).wifiConnected(true).wifiValidated(true)
+            device().transport(Transport.ETHERNET).wifiConnected(true).wifiValidated(true)
                 .wifiInfoAvailable(true).wifiSsid("\"Home\"").ethernetConnected(true).build()
         )
         assertThat(d.shouldRun).isTrue()
         assertThat(RunReasons.shown(d, RunState.RUNNING)).containsExactly(Reason.ON_WIFI)
     }
 
+    /**
+     * Roaming data carries the traffic beside a connected Wi-Fi: the Wi-Fi does not count
+     * (run-conditions R07), so it pauses for roaming, not for anything about the Wi-Fi.
+     */
     // SPEC:ui-design:R21
     @Test
-    fun shown_runningAfterRoamingBlocked_isTheWifiBranchOnly() {
+    fun shown_roamingBesideWifi_pausesForRoaming() {
         prefs.edit().putBoolean(Constants.PREF_RUN_ON_MOBILE_DATA, true).commit()
         val d = decide(
             device().transport(Transport.MOBILE).mobileConnected(true).roaming(true)
                 .wifiConnected(true).wifiValidated(true)
                 .wifiInfoAvailable(true).wifiSsid("\"Home\"").build()
         )
-        assertThat(d.shouldRun).isTrue()
-        val shown = RunReasons.shown(d, RunState.RUNNING)
-        assertThat(shown).doesNotContain(Reason.ON_MOBILE_DATA)
-        assertThat(shown).containsExactly(Reason.ON_WIFI, Reason.ON_NONMETERED_WIFI).inOrder()
+        assertThat(d.shouldRun).isFalse()
+        assertThat(RunReasons.shown(d, RunState.PAUSED_BY_RULES)).contains(Reason.NOT_NONROAMING_MOBILE_DATA)
     }
 
     @Test

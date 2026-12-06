@@ -159,9 +159,9 @@ public final class RunConditionEvaluator {
                                   long nowElapsedMs, boolean timeConditionMatch) {
         List<Reason> reasons = new ArrayList<>();
         boolean onMobileData = device.transport == Transport.MOBILE;
-        // The same test as isMetered() and the Wi-Fi list (run-conditions R08): Ethernet connected,
-        // whichever network is the default.
-        boolean onEthernet = device.ethernetConnected;
+        // The same test as isMetered() and the Wi-Fi list (run-conditions R08): Ethernet carries
+        // the traffic.
+        boolean onEthernet = device.transport == Transport.ETHERNET;
         boolean wifiListInUse = prefs.getBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, false);
 
         int prefBtnStateForceStartStop = prefs.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_NO_FORCE_START_STOP);
@@ -216,7 +216,7 @@ public final class RunConditionEvaluator {
             }
         }
 
-        check = checkWifi(prefs, device, Constants.PREF_RUN_ON_WIFI, Constants.PREF_RUN_ON_MOBILE_DATA);
+        check = checkWifi(prefs, device, Constants.PREF_RUN_ON_WIFI);
         reasons.add(check.reason);
         if (check.met) {
             check = checkMeteredWifi(prefs, device, Constants.PREF_RUN_ON_METERED_WIFI);
@@ -251,8 +251,7 @@ public final class RunConditionEvaluator {
         if (checkMobileData(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(objectPrefixAndId)).met) {
             return true;
         }
-        return checkWifi(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_WIFI(objectPrefixAndId),
-                        Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(objectPrefixAndId)).met
+        return checkWifi(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_WIFI(objectPrefixAndId)).met
                 && checkMeteredWifi(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_METERED_WIFI(objectPrefixAndId)).met
                 && checkWhitelistedWifi(prefs, device,
                         Constants.DYN_PREF_OBJECT_USE_WIFI_SSID_WHITELIST(objectPrefixAndId),
@@ -268,7 +267,7 @@ public final class RunConditionEvaluator {
                                         String objectPrefixAndId) {
         List<Reason> reasons = new ArrayList<>();
         boolean onMobileData = device.transport == Transport.MOBILE;
-        boolean onEthernet = device.ethernetConnected;
+        boolean onEthernet = device.transport == Transport.ETHERNET;
         boolean wifiListInUse = prefs.getBoolean(
                 Constants.DYN_PREF_OBJECT_USE_WIFI_SSID_WHITELIST(objectPrefixAndId), false);
 
@@ -283,8 +282,7 @@ public final class RunConditionEvaluator {
             return new Decision(true, reasons, false, 0, onMobileData, wifiListInUse, onEthernet);
         }
         boolean met = false;
-        check = checkWifi(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_WIFI(objectPrefixAndId),
-                Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(objectPrefixAndId));
+        check = checkWifi(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_WIFI(objectPrefixAndId));
         reasons.add(check.reason);
         if (check.met) {
             check = checkMeteredWifi(prefs, device, Constants.DYN_PREF_OBJECT_SYNC_ON_METERED_WIFI(objectPrefixAndId));
@@ -301,31 +299,31 @@ public final class RunConditionEvaluator {
     }
 
     /**
-     * Whether the phone is on Wi-Fi for these conditions (spec R07). Ethernet counts as Wi-Fi.
-     * A Wi-Fi without internet counts only if mobile data is allowed by the same conditions
-     * ({@code mobilePrefName}, and roaming permitting) or no mobile network is connected:
-     * otherwise Android would send Syncthing's internet traffic over mobile data.
+     * Whether the phone is on Wi-Fi for these conditions (spec R07): Wi-Fi or Ethernet must carry
+     * the traffic ({@link DeviceConditions#transport}, the default network, or with a VPN the
+     * physical network it runs over). A Wi-Fi without internet that carries it counts, as on a
+     * local-only network the user chose to stay on: nothing goes over mobile data then. A Wi-Fi
+     * beside mobile data that carries the traffic does not count, validated or not, since
+     * relays, discovery and remote devices would use mobile data.
      */
-    private static Check checkWifi(SharedPreferences prefs, DeviceConditions device, String prefName,
-                                   String mobilePrefName) {
+    private static Check checkWifi(SharedPreferences prefs, DeviceConditions device, String prefName) {
         if (!prefs.getBoolean(prefName, true)) {
             return new Check(false, Reason.WIFI_DISALLOWED);
         }
-        if (device.ethernetConnected) {
-            return new Check(true, Reason.ON_WIFI);
-        }
-        if (device.wifiConnected) {
-            // Mobile data counts as allowed only if roaming does not rule it out; objects have
-            // no roaming option of their own and follow the app's.
-            boolean mobileAllowed = prefs.getBoolean(mobilePrefName, false)
-                    && (prefs.getBoolean(Constants.PREF_RUN_ON_ROAMING, false) || !device.roaming);
-            if (device.wifiValidated || mobileAllowed || !device.mobileConnected) {
+        switch (device.transport) {
+            case WIFI:
+            case ETHERNET:
                 return new Check(true, Reason.ON_WIFI);
-            }
-            return new Check(false, Reason.WIFI_WITHOUT_INTERNET);
+            case MOBILE:
+                if (device.wifiConnected && !device.wifiValidated) {
+                    // Android moved the traffic to mobile data because this Wi-Fi has no internet.
+                    return new Check(false, Reason.WIFI_WITHOUT_INTERNET);
+                }
+                return new Check(false, Reason.NOT_ON_WIFI);
+            default:
+                // Not returning early on purpose: the flight-mode check in decide() still runs.
+                return new Check(false, Reason.NOT_ON_WIFI);
         }
-        // Not returning early on purpose: the flight-mode check in decide() still runs.
-        return new Check(false, Reason.NOT_ON_WIFI);
     }
 
     private static Check checkPowerSource(SharedPreferences prefs, DeviceConditions device, String prefName) {
@@ -356,7 +354,7 @@ public final class RunConditionEvaluator {
         }
         // The list applies only to Wi-Fi: Ethernet has no name to match, and it runs.
         // SPEC:run-conditions:R08
-        if (device.ethernetConnected) {
+        if (device.transport == Transport.ETHERNET) {
             return new Check(true, Reason.ON_WHITELISTED_WIFI);
         }
         if (!device.wifiInfoAvailable) {
@@ -407,12 +405,12 @@ public final class RunConditionEvaluator {
     }
 
     /**
-     * The Wi-Fi's own metered state, not the default network's (spec R08): a VPN or mobile
-     * data carrying the traffic says nothing about the Wi-Fi. Ethernet is treated as unmetered,
-     * to allow syncing on Android TV and emulators.
+     * The Wi-Fi's own metered state (spec R08), read once Wi-Fi carries the traffic (R07): a VPN
+     * over it is not the Wi-Fi and says nothing about it. Ethernet carrying the traffic is
+     * treated as unmetered, to allow syncing on Android TV and emulators.
      */
     private static boolean isMetered(DeviceConditions device) {
-        if (device.ethernetConnected || !device.wifiConnected) {
+        if (device.transport == Transport.ETHERNET || !device.wifiConnected) {
             return false;
         }
         return device.wifiMetered;
