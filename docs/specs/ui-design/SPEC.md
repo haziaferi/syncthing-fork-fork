@@ -598,7 +598,7 @@ Syncing with no devices left (completion below 0) counts as Running with "No dev
 
 ### D-R25 · State button
 
-**Rule:** Every surface that changes the run state shows one button whose action follows the state, as the table says. The Quick Settings Force tile uses the same logic: its label is the R20 glance word and a tap does the button's action.
+**Rule:** Every surface that changes the run state shows one button whose action follows the state, as the table says. The Quick Settings Force tile uses the same logic: its label is the R20 glance word and a tap does the button's action, after a locked phone unlocks.
 
 **Values:**
 
@@ -627,7 +627,7 @@ The Quick Settings tile:
 
 **Not:** A three-way cycle: a forced state is two taps away from the rules.
 
-**Since:** 2026-12-02 · owner · tile label, subtitle, states and not-running case
+**Since:** 2026-12-06 · owner · tile label, subtitle, states and not-running case; a tap on a locked phone unlocks first
 
 ### D-R26 · Home-screen widget
 

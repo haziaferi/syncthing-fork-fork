@@ -92,3 +92,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-03 · R27 · changed · "Follow rules", stored force choice with table, exited app, new-device form, onboarding, TV · owner
 - 2026-12-03 · R26 · changed · the 250 dp size switch grows with the user's text size · owner
 - 2026-12-06 · R24 · changed · both buttons ask a locked phone to unlock first: a broadcast button ran on the lock screen without unlocking · owner
+- 2026-12-06 · R25 · changed · a tap on the tile asks a locked phone to unlock first, as the notification's buttons do · owner

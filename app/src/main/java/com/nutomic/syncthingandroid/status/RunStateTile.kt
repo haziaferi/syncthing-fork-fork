@@ -44,6 +44,16 @@ class RunStateTile : TileService() {
 
     override fun onClick() {
         super.onClick()
+        // The tile can be tapped on a locked phone: unlock first, as the notification's buttons
+        // do (SPEC:ui-design:R24, R25). The state is read again once unlocked.
+        if (isLocked) {
+            unlockAndRun { act() }
+        } else {
+            act()
+        }
+    }
+
+    private fun act() {
         val model = TileModels.of(resources, LiveRunState.current())
         val action = model.action
         if (action != null) {
