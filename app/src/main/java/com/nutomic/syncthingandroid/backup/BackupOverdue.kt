@@ -105,7 +105,7 @@ object BackupOverdue {
             }
             FixAction.OPEN_STORAGE_SETTINGS -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
             FixAction.OPEN_LOG -> Intent(context, LogActivity::class.java)
-            FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD -> null
+            FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD, FixAction.CHANGE_PASSWORD -> null
         }
         if (direct == null || direct.resolveActivity(context.packageManager) == null) {
             return backupScreen(context)

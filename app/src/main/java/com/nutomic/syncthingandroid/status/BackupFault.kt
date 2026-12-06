@@ -61,6 +61,8 @@ object BackupFault {
             FailureReason.CHECK_FAILED -> R.string.fork_status_backup_reason_check
             FailureReason.RETENTION_FAILED -> R.string.fork_status_backup_reason_retention
             FailureReason.PASSWORD_REMOVED -> R.string.fork_status_backup_reason_password
+            // Never recorded for an automatic backup; listed so the when stays exhaustive.
+            FailureReason.EXPORT_NOT_ENCRYPTED -> R.string.fork_status_backup_reason_check
         }
     )
 }

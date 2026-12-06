@@ -98,7 +98,8 @@ class BackupFaultTest {
     @Test
     fun everyReason_hasASentence() {
         val seen = HashSet<String>()
-        for (reason in FailureReason.values()) {
+        // Every reason an automatic backup can record; EXPORT_NOT_ENCRYPTED comes from a restore only.
+        for (reason in FailureReason.values().filter { it != FailureReason.EXPORT_NOT_ENCRYPTED }) {
             val sentence = BackupFault.reasonSentence(res, reason)
             assertWithMessage(reason.name).that(sentence).isNotEmpty()
             assertWithMessage(reason.name).that(seen.add(sentence)).isTrue()

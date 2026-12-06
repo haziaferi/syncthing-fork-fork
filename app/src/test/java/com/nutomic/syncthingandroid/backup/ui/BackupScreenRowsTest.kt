@@ -113,7 +113,7 @@ class BackupScreenRowsTest {
         assertThat(row(rows, RowKind.PASSWORD).summary)
             .isEqualTo("Set · protects the device key in every backup")
         assertThat(row(build(state(passwordSet = false)), RowKind.PASSWORD).summary)
-            .isEqualTo("Not set · needed for automatic backup")
+            .isEqualTo("Not set · exports are not encrypted, so other apps can read the device key")
         assertThat(res.getString(row(rows, RowKind.RESTORE).title)).isEqualTo("Restore a backup")
         assertThat(row(rows, RowKind.RESTORE).summary).isEqualTo("1 automatic backup, from 20 Nov 2026")
         assertThat(row(build(state(entries = emptyList())), RowKind.RESTORE).summary)

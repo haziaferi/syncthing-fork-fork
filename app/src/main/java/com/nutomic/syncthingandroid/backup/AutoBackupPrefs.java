@@ -54,7 +54,9 @@ public final class AutoBackupPrefs {
         OUT_OF_SPACE,
         CHECK_FAILED,
         PASSWORD_REMOVED,
-        RETENTION_FAILED
+        RETENTION_FAILED,
+        /** A restore only: the export file is not encrypted while a backup password is set. */
+        EXPORT_NOT_ENCRYPTED
     }
 
     public static final class Failure {

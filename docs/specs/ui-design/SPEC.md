@@ -427,13 +427,13 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | "FOLLOW RUN CONDITIONS" | "Follow rules" |
 | "…failed. Go to Settings-Troubleshooting-Open log to see details." | "Export failed: no storage access", action "Allow storage access" |
 | "Click for logs" | "Open log" |
-| a warning emoji, then "Password not set." | "Not set · needed for automatic backup" |
+| a warning emoji, then "Password not set." | "Not set · exports are not encrypted, so other apps can read the device key" |
 
 **Evidence:** Owner rulings 7 and 8, 2026-11-25. Audit: Title Case, sentence case and ALL CAPS side by side; 6 emoji lines; menu paths at `strings.xml:689`, `:696`.
 
 **Acceptance:** A CI check flags, in the fork-owned string files (R41), strings in ALL CAPS, strings with emoji, and strings containing "Click", "Tap" or "Go to Settings".
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-06 · owner · agreed rewording; the password row's example warns that exports are not encrypted
 
 ### D-R18 · Terms
 
@@ -740,7 +740,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 | Automatic backup | "Back up automatically" (switch) | R29 |
 | Automatic backup | failure row, only while failing | R30 |
 | Automatic backup | "Backup folder" | "Internal storage/backups/syncthing/auto · keeps 5" |
-| Password | "Backup password" | "Set · protects the device key in every backup", or "Not set · needed for automatic backup" |
+| Password | "Backup password" | "Set · protects the device key in every backup", or "Not set · exports are not encrypted, so other apps can read the device key" |
 | Restore | "Restore a backup" | "5 automatic backups, newest 20 Nov 2026", or "No automatic backups yet" |
 | Restore | "Restore from export file" | "Internal storage/backups/syncthing/config.zip" |
 | Manual export | "Export file" | the path |
@@ -752,7 +752,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 
 **Not:** A separate "Automatic backup" screen beside "Import and Export": restore and password would sit in two places. Import under its own section below Export: it sat one row from Export and away from Restore. An eye icon on the password row: it shows the password on a list screen.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-06 · owner · agreed rewording; the password row warns that exports are not encrypted when no password is set
 
 ### D-R29 · Automatic backup status
 
@@ -842,6 +842,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 | failed, known reason | "Export failed: no storage access" (and the other R30 reasons) | the R30 action |
 | export failed, other reason | "Export failed" | "Open log" |
 | restore from export file failed, known reason | "Restore failed: no storage access" (and the other R30 reasons) | the R30 action |
+| restore from export file refused, not encrypted while a password is set (backup R17) | "Restore failed: the export file is not encrypted, but a backup password is set" | "Change password", opens the password dialog as from the password row: "Remove" lets the file restore, and saving a new password leaves automatic backup as it is |
 | restore failed, wrong password | "Restore failed: wrong password" | none; the password field stays open |
 | restore failed, other reason | "Restore failed. Nothing changed." | "Open log" |
 
@@ -851,7 +852,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 
 **Not:** A timed snackbar as the only trace of a failure: it is gone before a TV user can reach it.
 
-**Since:** 2026-12-01 · owner · export asks before overwriting an existing file
+**Since:** 2026-12-06 · owner · export asks before overwriting an existing file; an unencrypted export refused while a password is set offers "Change password"
 
 ### D-R33 · Backup password dialog
 

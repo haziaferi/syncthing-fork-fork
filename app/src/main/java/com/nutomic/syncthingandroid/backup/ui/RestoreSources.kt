@@ -48,8 +48,8 @@ object RestoreSources {
 
     /**
      * The password that opens [zip] for a restore with [password] entered or set: none for an
-     * unencrypted file (a manual export made with no password), which the set password does not
-     * apply to (spec auto-config-backup R17). Reads the file: call it off the main thread.
+     * unencrypted export file. With a password set, [refusesUnencrypted] has already refused such
+     * a file (spec auto-config-backup R17). Reads the file: call it off the main thread.
      */
     @JvmStatic
     fun openPassword(zip: File, password: String, exportFile: Boolean): String {
@@ -59,12 +59,14 @@ object RestoreSources {
     }
 
     /**
-     * True for an unencrypted automatic backup: the app writes them encrypted only (backup R05),
-     * so the restore refuses one (backup R17). The export file may be unencrypted.
+     * True when the restore refuses [zip] for not being encrypted (backup R17): an automatic
+     * backup always (the app writes them encrypted only, backup R05), and the export file while a
+     * password is set ([passwordSet]), since every export made with it is encrypted and an
+     * unencrypted one may have been put there by another app. Reads the file.
      */
     @JvmStatic
-    fun refusesUnencrypted(zip: File, exportFile: Boolean): Boolean =
-        !exportFile && isEncrypted(zip) == false
+    fun refusesUnencrypted(zip: File, exportFile: Boolean, passwordSet: Boolean): Boolean =
+        (!exportFile || passwordSet) && isEncrypted(zip) == false
 
     @JvmStatic
     @JvmOverloads
