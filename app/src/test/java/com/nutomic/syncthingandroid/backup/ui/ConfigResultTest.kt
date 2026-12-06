@@ -186,6 +186,10 @@ class ConfigResultTest {
             Row(ConfigResult.Failed(FailureReason.CHECK_FAILED), false,
                 "Restore failed: the file failed its check", FixAction.OPEN_LOG),
             Row(ConfigResult.WrongPassword, false, "Restore failed: wrong password", null),
+            // SPEC:auto-config-backup:R17: the fix is in the password dialog (remove the password).
+            Row(ConfigResult.Failed(FailureReason.EXPORT_NOT_ENCRYPTED), false,
+                "Restore failed: the export file is not encrypted, but a backup password is set",
+                FixAction.SET_PASSWORD),
             Row(ConfigResult.Failed(null), false, "Restore failed. Nothing changed.", FixAction.OPEN_LOG),
         )
         for (row in rows) {

@@ -100,7 +100,9 @@ class AutoBackupStatusTest {
             FailRow(FailureReason.RETENTION_FAILED, "Old backups couldn't be removed", FixAction.OPEN_LOG),
             FailRow(FailureReason.PASSWORD_REMOVED, "Automatic backup is off: no password", FixAction.SET_PASSWORD),
         )
-        assertThat(rows.map { it.reason }).containsExactlyElementsIn(FailureReason.values())
+        // Every reason an automatic backup can record; EXPORT_NOT_ENCRYPTED comes from a restore only.
+        assertThat(rows.map { it.reason })
+            .containsExactlyElementsIn(FailureReason.values().filter { it != FailureReason.EXPORT_NOT_ENCRYPTED })
         for (row in rows) {
             val shown = AutoBackupStatus.failureRow(0, failure(tried, row.reason))!!
             assertWithMessage(row.reason.name).that(res.getString(shown.title)).isEqualTo(row.title)

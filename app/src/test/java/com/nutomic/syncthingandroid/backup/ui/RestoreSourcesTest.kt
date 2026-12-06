@@ -147,15 +147,25 @@ class RestoreSourcesTest {
         assertThat(RestoreSources.needsPassword(zip, "", tmp.newFolder("scratch"), false)).isTrue()
     }
 
+    /**
+     * With a backup password set, every export the app writes is encrypted, so an unencrypted
+     * export file may have been replaced by another app: it is refused, as upstream did.
+     */
     // SPEC:auto-config-backup:R17
     @Test
-    fun unencryptedFileWithPasswordSet_restoresWithoutOne() {
+    fun unencryptedExportWithPasswordSet_isRefused() {
+        val zip = backup(at(20, 10, 0), "")
+        assertThat(RestoreSources.refusesUnencrypted(zip, true, true)).isTrue()
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun unencryptedExportWithNoPasswordSet_restoresWithoutOne() {
         val zip = backup(at(20, 10, 0), "")
         val scratch = tmp.newFolder("scratch")
-        assertThat(RestoreSources.needsPassword(zip, "pw", scratch, true)).isFalse()
-        val open = RestoreSources.openPassword(zip, "pw", true)
-        assertThat(open).isEmpty()
-        assertThat(ConfigArchive.check(zip, open, AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch))
+        assertThat(RestoreSources.refusesUnencrypted(zip, true, false)).isFalse()
+        assertThat(RestoreSources.needsPassword(zip, "", scratch, true)).isFalse()
+        assertThat(ConfigArchive.check(zip, "", AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch))
             .isEqualTo(ConfigArchive.Check.OK)
     }
 
@@ -164,14 +174,15 @@ class RestoreSourcesTest {
     fun unencryptedAutomaticBackup_isRefused() {
         val zip = backup(at(20, 10, 0), "")
         val scratch = tmp.newFolder("scratch")
-        assertThat(RestoreSources.refusesUnencrypted(zip, false)).isTrue()
+        assertThat(RestoreSources.refusesUnencrypted(zip, false, true)).isTrue()
+        assertThat(RestoreSources.refusesUnencrypted(zip, false, false)).isTrue()
         assertThat(RestoreSources.openPassword(zip, "pw", false)).isEqualTo("pw")
         // With no password set the field shows, as for any automatic backup.
         assertThat(RestoreSources.needsPassword(zip, "", scratch, false)).isTrue()
-        // The same file as the export file is not refused.
-        assertThat(RestoreSources.refusesUnencrypted(zip, true)).isFalse()
+        // The same file as the export file is refused only while a password is set.
+        assertThat(RestoreSources.refusesUnencrypted(zip, true, false)).isFalse()
         // An encrypted automatic backup is not refused.
-        assertThat(RestoreSources.refusesUnencrypted(backup(at(21, 10, 0), "pw"), false)).isFalse()
+        assertThat(RestoreSources.refusesUnencrypted(backup(at(21, 10, 0), "pw"), false, true)).isFalse()
     }
 
     // SPEC:auto-config-backup:R17

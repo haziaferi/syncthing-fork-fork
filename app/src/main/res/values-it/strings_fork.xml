@@ -122,6 +122,7 @@
     <string name="fork_backup_reason_folder">impossibile scrivere nella cartella</string>
     <string name="fork_backup_reason_space">memoria del telefono piena</string>
     <string name="fork_backup_reason_check">il file non ha superato il controllo</string>
+    <string name="fork_backup_reason_export_not_encrypted">il file di esportazione non è cifrato, ma è impostata una password di backup</string>
     <string name="fork_settings_needs_syncthing">Disponibile mentre Syncthing è in esecuzione</string>
     <string name="fork_backup_internal_path">Memoria interna/%1$s</string>
     <string name="fork_backup_restore_title">Ripristina un backup</string>
@@ -135,7 +136,7 @@
     <string name="fork_backup_restore_empty">Nessun backup in %1$s. Copia lì i file di backup, oppure ripristina da un file di esportazione.</string>
     <string name="fork_backup_password_title">Password dei backup</string>
     <string name="fork_backup_password_set">Impostata · protegge la chiave del dispositivo in ogni backup</string>
-    <string name="fork_backup_password_not_set">Non impostata · necessaria per il backup automatico</string>
+    <string name="fork_backup_password_not_set">Non impostata · le esportazioni non sono cifrate, quindi altre app possono leggere la chiave del dispositivo</string>
     <string name="fork_backup_password_set_title">Imposta una password dei backup</string>
     <string name="fork_backup_password_needed">Il backup automatico richiede una password.</string>
     <string name="fork_backup_password_explanation">Cifra la chiave del dispositivo in ogni esportazione e backup. Serve per il ripristino. I backup più vecchi mantengono la password con cui sono stati creati.</string>

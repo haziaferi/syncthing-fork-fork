@@ -71,6 +71,8 @@ object AutoBackupStatus {
             FailureReason.CHECK_FAILED -> R.string.fork_backup_failure_check
             FailureReason.RETENTION_FAILED -> R.string.fork_backup_failure_retention
             FailureReason.PASSWORD_REMOVED -> R.string.fork_backup_failure_password
+            // Never recorded for an automatic backup; listed so the when stays exhaustive.
+            FailureReason.EXPORT_NOT_ENCRYPTED -> R.string.fork_backup_failure_check
         }
         return FailureRow(title, failure.timeMillis, fixFor(failure.reason))
     }
@@ -82,5 +84,7 @@ object AutoBackupStatus {
         FailureReason.OUT_OF_SPACE -> FixAction.OPEN_STORAGE_SETTINGS
         FailureReason.CHECK_FAILED, FailureReason.RETENTION_FAILED -> FixAction.OPEN_LOG
         FailureReason.PASSWORD_REMOVED -> FixAction.SET_PASSWORD
+        // The password dialog is where the password can be removed to restore the file.
+        FailureReason.EXPORT_NOT_ENCRYPTED -> FixAction.SET_PASSWORD
     }
 }

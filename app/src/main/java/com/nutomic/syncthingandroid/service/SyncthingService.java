@@ -1011,12 +1011,16 @@ public class SyncthingService extends Service {
         boolean exportFile = zip.equals(getBackupZipFile());
         // One manual export or restore at a time, and no automatic backup beside it (spec R14).
         ConfigResult result = AutoBackupGate.runManualOperation(() -> {
-            // The app writes automatic backups encrypted only; an unencrypted one is refused.
-            if (RestoreSources.refusesUnencrypted(zip, exportFile)) {
-                Log.e(TAG, "importConfig: an automatic backup that is not encrypted is refused");
-                return new ConfigResult.Failed(FailureReason.CHECK_FAILED);
+            // The app writes automatic backups encrypted only, and exports encrypted while a
+            // password is set: an unencrypted one is refused (spec auto-config-backup R17).
+            boolean passwordSet = !mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, "").isEmpty();
+            if (RestoreSources.refusesUnencrypted(zip, exportFile, passwordSet)) {
+                Log.e(TAG, "importConfig: an unencrypted " + (exportFile ? "export file" : "automatic backup")
+                        + " is refused while it must be encrypted");
+                return new ConfigResult.Failed(exportFile
+                        ? FailureReason.EXPORT_NOT_ENCRYPTED : FailureReason.CHECK_FAILED);
             }
-            // An unencrypted export file opens with no password, even when one is set.
+            // An unencrypted export file opens with no password (none is set, see above).
             String openPassword = RestoreSources.openPassword(zip, password, exportFile);
             // Decided before the import, so it lands in the same commit as the restored settings.
             String keepPassword = RestorePassword.keep(

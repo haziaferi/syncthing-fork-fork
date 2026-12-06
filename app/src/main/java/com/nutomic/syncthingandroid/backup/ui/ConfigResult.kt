@@ -65,6 +65,7 @@ object ConfigResults {
         FailureReason.FOLDER_NOT_WRITABLE -> R.string.fork_backup_reason_folder
         FailureReason.OUT_OF_SPACE -> R.string.fork_backup_reason_space
         FailureReason.CHECK_FAILED -> R.string.fork_backup_reason_check
+        FailureReason.EXPORT_NOT_ENCRYPTED -> R.string.fork_backup_reason_export_not_encrypted
         else -> null
     }
 

@@ -122,6 +122,7 @@
     <string name="fork_backup_reason_folder">can\'t write to the folder</string>
     <string name="fork_backup_reason_space">phone storage is full</string>
     <string name="fork_backup_reason_check">the file failed its check</string>
+    <string name="fork_backup_reason_export_not_encrypted">the export file is not encrypted, but a backup password is set</string>
     <string name="fork_settings_needs_syncthing">Available while Syncthing runs</string>
     <string name="fork_backup_internal_path">Internal storage/%1$s</string>
     <string name="fork_backup_restore_title">Restore a backup</string>
@@ -135,7 +136,7 @@
     <string name="fork_backup_restore_empty">No backups in %1$s. Copy your backup files there, or restore from an export file.</string>
     <string name="fork_backup_password_title">Backup password</string>
     <string name="fork_backup_password_set">Set · protects the device key in every backup</string>
-    <string name="fork_backup_password_not_set">Not set · needed for automatic backup</string>
+    <string name="fork_backup_password_not_set">Not set · exports are not encrypted, so other apps can read the device key</string>
     <string name="fork_backup_password_set_title">Set a backup password</string>
     <string name="fork_backup_password_needed">Automatic backup needs a password.</string>
     <string name="fork_backup_password_explanation">Encrypts the device key in every export and backup. You need it to restore. Older backups keep the password they were made with.</string>

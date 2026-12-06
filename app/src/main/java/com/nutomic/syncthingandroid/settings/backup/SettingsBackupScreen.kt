@@ -295,6 +295,16 @@ fun SettingsBackupScreen() {
                 return@launch
             }
             val setPassword = prefs.getString(Constants.PREF_BACKUP_PASSWORD, "") ?: ""
+            // Refused before any confirmation: the restore records and explains it (backup R17).
+            val refused = withContext(Dispatchers.IO) {
+                RestoreSources.refusesUnencrypted(zip, true, setPassword.isNotEmpty())
+            }
+            if (refused) {
+                val result = withContext(Dispatchers.IO) { svc.restoreConfigFrom(zip, setPassword) }
+                reload++
+                showResult(result, false)
+                return@launch
+            }
             val (needs, changed) = withContext(Dispatchers.IO) {
                 val scratch = File(context.cacheDir, "restore-check-${System.nanoTime()}").apply { mkdirs() }
                 try {
