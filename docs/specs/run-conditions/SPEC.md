@@ -75,15 +75,15 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 ### D-R03 · Network callbacks
 
-**Rule:** The run-condition monitor learns about network changes from a `ConnectivityManager.NetworkCallback` registered for every network, from the moment it is created until `shutdown()`; nothing listens for `CONNECTIVITY_ACTION`. A callback rebuilds the network snapshot and re-evaluates the decision on the main thread.
+**Rule:** The run-condition monitor learns about network changes from a `ConnectivityManager.NetworkCallback` registered for every network and, from API 24, one registered for the default network, from the moment it is created until `shutdown()`; nothing listens for `CONNECTIVITY_ACTION`. A callback rebuilds the network snapshot and re-evaluates the decision on the main thread.
 
-**Why:** `CONNECTIVITY_ACTION` is deprecated and, per #405, not always delivered to a running app; callbacks report each network's own changes, including its metered state.
+**Why:** `CONNECTIVITY_ACTION` is deprecated and, per #405, not always delivered to a running app; callbacks report each network's own changes, including its metered state. Which network carries the traffic decides Wi-Fi (R07), and Android can move the traffic from a Wi-Fi that stays connected and validated to mobile data without changing any network's capabilities: only the default-network callback reports that move.
 
 **Evidence:** `NetworkCallback` and `registerNetworkCallback(NetworkRequest, NetworkCallback)` exist from API 21, below the app's `minSdk` 23 (`gradle/libs.versions.toml:5`).
 
-**Acceptance:** A unit test creates the monitor, makes a Wi-Fi network appear through the callback, and sees the decision change; after `shutdown()` the callback is unregistered.
+**Acceptance:** A unit test creates the monitor, makes a Wi-Fi network appear through the callback, and sees the decision change; a switch of the default network alone re-evaluates; after `shutdown()` both callbacks are unregistered.
 
-**Since:** 2026-11-24 · builder · own words
+**Since:** 2026-12-06 · owner · a callback for the default network reports a switch of the network that carries the traffic
 
 ### D-R04 · Re-check without a callback
 
@@ -217,7 +217,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 ## Acceptance list
 
-- R03 · Network callbacks: A unit test creates the monitor, makes a Wi-Fi network appear through the callback, and sees the decision change; after `shutdown()` the callback is unregistered.
+- R03 · Network callbacks: A unit test creates the monitor, makes a Wi-Fi network appear through the callback, and sees the decision change; a switch of the default network alone re-evaluates; after `shutdown()` both callbacks are unregistered.
 - R04 · Re-check without a callback: A unit test advances the clock 15 minutes after an evaluation and sees a new evaluation, and sees one when a screen-on broadcast arrives.
 - R05 · Network snapshot: A unit test with a VPN and a Wi-Fi network connected builds a snapshot with only the Wi-Fi, and the decision under "Run on Wi-Fi" is to run.
 - R06 · Physical networks stay visible under a VPN: In the device run, a VPN over Wi-Fi leaves the Wi-Fi network in the snapshot with its metered state.

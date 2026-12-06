@@ -60,6 +60,13 @@ final class NetworkTracker {
      */
     private final Set<Network> mLost = new HashSet<>();
     @Nullable private ConnectivityManager.NetworkCallback mCallback;
+    /**
+     * Told when Android moves the traffic to another network, or a VPN to another physical one.
+     * Which network carries the traffic decides Wi-Fi (R07), and a switch need not change any
+     * network's capabilities, so the callback above may say nothing. API 24 and later.
+     */
+    @Nullable private ConnectivityManager.NetworkCallback mDefaultCallback;
+    private boolean mStarted;
 
     NetworkTracker(Context context, Listener listener) {
         mContext = context.getApplicationContext();
@@ -68,9 +75,10 @@ final class NetworkTracker {
     }
 
     void start() {
-        if (mCallback != null) {
+        if (mStarted) {
             return;
         }
+        mStarted = true;
         mCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 ? new Callback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO)
                 : new Callback();
@@ -82,17 +90,24 @@ final class NetworkTracker {
             Log.e(TAG, "registerNetworkCallback failed", e);
             mCallback = null;
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            mDefaultCallback = new DefaultCallback();
+            try {
+                mConnectivityManager.registerDefaultNetworkCallback(mDefaultCallback);
+            } catch (RuntimeException e) {
+                // The re-checks of R04 still catch a switch of the default network.
+                Log.e(TAG, "registerDefaultNetworkCallback failed", e);
+                mDefaultCallback = null;
+            }
+        }
     }
 
     void stop() {
-        if (mCallback != null) {
-            try {
-                mConnectivityManager.unregisterNetworkCallback(mCallback);
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "unregisterNetworkCallback: callback was not registered", e);
-            }
-            mCallback = null;
-        }
+        mStarted = false;
+        unregister(mCallback);
+        mCallback = null;
+        unregister(mDefaultCallback);
+        mDefaultCallback = null;
         synchronized (mNetworks) {
             mNetworks.clear();
             mLost.clear();
@@ -215,8 +230,43 @@ final class NetworkTracker {
         return info instanceof WifiInfo ? (WifiInfo) info : null;
     }
 
+    private void unregister(@Nullable ConnectivityManager.NetworkCallback callback) {
+        if (callback == null) {
+            return;
+        }
+        try {
+            mConnectivityManager.unregisterNetworkCallback(callback);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "unregisterNetworkCallback: callback was not registered", e);
+        }
+    }
+
     private void changed() {
         mMainHandler.post(mListener::onNetworksChanged);
+    }
+
+    /**
+     * Only says when to look again: snapshot() reads the networks from Android. It sees the VPN
+     * when one is the default, so it keeps no capabilities of its own.
+     */
+    @VisibleForTesting
+    final class DefaultCallback extends ConnectivityManager.NetworkCallback {
+
+        @Override
+        public void onAvailable(@NonNull Network network) {
+            changed();
+        }
+
+        @Override
+        public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities caps) {
+            // With a VPN as the default, a move to another physical network shows up here.
+            changed();
+        }
+
+        @Override
+        public void onLost(@NonNull Network network) {
+            changed();
+        }
     }
 
     private final class Callback extends ConnectivityManager.NetworkCallback {

@@ -24,3 +24,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-11-27 · R10 · changed · wording final, from the ui-design spec · owner
 - 2026-12-06 · R07 · changed · the network that carries the traffic decides: a Wi-Fi beside mobile data never counts, a Wi-Fi without internet that carries the traffic always does · owner
 - 2026-12-06 · R08 · changed · Ethernet skips the Wi-Fi list and reads as unmetered only when it carries the traffic · owner
+- 2026-12-06 · R03 · changed · a default-network callback re-evaluates when Android moves the traffic, since that network decides Wi-Fi (R07) · owner

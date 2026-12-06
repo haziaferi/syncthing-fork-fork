@@ -57,6 +57,16 @@ public class NetworkTrackerLegacyTest {
     }
 
     @SuppressWarnings("deprecation")
+    /** The callback for every network; from API 24 a default-network one is registered too. */
+    private ConnectivityManager.NetworkCallback everyNetworkCallback() {
+        for (ConnectivityManager.NetworkCallback c : shadowOf(cm).getNetworkCallbacks()) {
+            if (!(c instanceof NetworkTracker.DefaultCallback)) {
+                return c;
+            }
+        }
+        throw new AssertionError("no callback for every network registered");
+    }
+
     private NetworkInfo connected(Network network, int legacyType, int transport, int... capabilities) {
         NetworkCapabilities caps = ShadowNetworkCapabilities.newInstance();
         shadowOf(caps).addTransportType(transport);
@@ -112,7 +122,7 @@ public class NetworkTrackerLegacyTest {
         // At API 24 Robolectric itself calls the callback when a network is added; count from here.
         shadowOf(Looper.getMainLooper()).idle();
         int before = notified;
-        shadowOf(cm).getNetworkCallbacks().iterator().next().onAvailable(wifi);
+        everyNetworkCallback().onAvailable(wifi);
         shadowOf(Looper.getMainLooper()).idle();
 
         assertThat(notified).isEqualTo(before + 1);
