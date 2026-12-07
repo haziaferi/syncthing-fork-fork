@@ -4,11 +4,9 @@ import android.os.Environment
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -30,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.preference.PreferenceManager
+import me.zhanghai.compose.preference.Preference
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.ui.BackupDates
@@ -189,35 +188,36 @@ fun RestoreBackupScreen() {
             if (list != null && list.isEmpty()) {
                 val relFolder = AutoBackupPrefs.backupFolder(prefs, root).relativeTo(root).path
                 item {
-                    ListItem(headlineContent = { Text(RestoreSources.emptyText(res, relFolder)) })
+                    Preference(title = { Text(RestoreSources.emptyText(res, relFolder)) })
                 }
             }
             list?.forEach { entry ->
                 item(key = entry.file.path) {
-                    ListItem(
-                        modifier = Modifier.clickable(enabled = rowsEnabled) {
-                            choose(entry.file, entry.timeMillis, false)
-                        },
-                        headlineContent = { Text(BackupDates.dateTime(entry.timeMillis)) },
-                        supportingContent = when {
+                    // Settings-library rows, so the list follows the density setting (SPEC:ui-design:R09).
+                    Preference(
+                        title = { Text(BackupDates.dateTime(entry.timeMillis)) },
+                        enabled = rowsEnabled,
+                        summary = when {
                             !rowsEnabled -> { { Text(RestoreSources.disabledSummary(res)) } }
                             entry.newest -> { { Text(stringResource(R.string.fork_backup_restore_newest)) } }
                             else -> null
                         },
+                        onClick = { choose(entry.file, entry.timeMillis, false) },
                     )
                 }
             }
             if (list != null) {
                 item {
-                    ListItem(
-                        modifier = Modifier.clickable(enabled = rowsEnabled) {
-                            val zip = service?.backupZipFile ?: return@clickable
-                            choose(zip, null, true)
-                        },
-                        headlineContent = { Text(stringResource(R.string.fork_backup_restore_from_file_title)) },
-                        supportingContent = if (!rowsEnabled) {
+                    Preference(
+                        title = { Text(stringResource(R.string.fork_backup_restore_from_file_title)) },
+                        enabled = rowsEnabled,
+                        summary = if (!rowsEnabled) {
                             { Text(RestoreSources.disabledSummary(res)) }
                         } else null,
+                        onClick = {
+                            val zip = service?.backupZipFile ?: return@Preference
+                            choose(zip, null, true)
+                        },
                     )
                 }
             }
