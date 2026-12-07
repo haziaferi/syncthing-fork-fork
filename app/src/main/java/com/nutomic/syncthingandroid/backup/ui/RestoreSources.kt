@@ -100,6 +100,9 @@ object RestoreSources {
     fun privateCopy(zip: File, dir: File): File? {
         if (!zip.isFile) return null
         dir.mkdirs()
+        // A copy left behind by a restore the system killed is never read again. Restores run
+        // one at a time, so nothing in here is in use.
+        dir.listFiles()?.forEach { it.delete() }
         val copy = File.createTempFile("restore-", ".zip", dir)
         try {
             zip.copyTo(copy, overwrite = true)

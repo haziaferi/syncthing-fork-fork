@@ -153,6 +153,32 @@ public class ConfigArchiveTest {
         assertThat(ConfigArchive.encryptionOf(zip)).isEqualTo(ConfigArchive.Encryption.MIXED);
     }
 
+    /**
+     * zip4j decides whether to decrypt an entry from its local header, not from the central
+     * directory it lists entries by. An archive whose central directory says AES while the
+     * local header of config.xml says plaintext must not count as encrypted.
+     */
+    // SPEC:auto-config-backup:R17
+    @Test
+    public void localHeaderSaysPlaintext_isNotEncrypted() throws Exception {
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, includes(), "pw");
+        byte[] bytes = Files.readAllBytes(zip.toPath());
+        // The first entry is config.xml, its local header at offset 0 ("PK\3\4"); bit 0 of the
+        // general purpose flag at offset 6 marks it encrypted.
+        assertThat(new ZipFile(zip).getFileHeaders().get(0).getFileName()).isEqualTo(Constants.CONFIG_FILE);
+        assertThat(bytes[0]).isEqualTo((byte) 'P');
+        assertThat(bytes[3]).isEqualTo((byte) 4);
+        bytes[6] &= (byte) ~1;
+        Files.write(zip.toPath(), bytes);
+        // The central directory still says every entry is AES-encrypted.
+        assertThat(new ZipFile(zip).getFileHeaders().get(0).isEncrypted()).isTrue();
+
+        assertThat(ConfigArchive.encryptionOf(zip)).isEqualTo(ConfigArchive.Encryption.MIXED);
+        assertThat(ConfigArchive.check(zip, "pw", REQUIRED, scratch))
+                .isEqualTo(Check.NOT_ENCRYPTED_BUT_PASSWORD_SET);
+    }
+
     @Test
     public void check_missingZip() {
         assertThat(ConfigArchive.check(zip, "", REQUIRED, scratch)).isEqualTo(Check.MISSING_ZIP);

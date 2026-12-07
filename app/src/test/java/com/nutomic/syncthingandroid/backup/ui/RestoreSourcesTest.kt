@@ -232,6 +232,16 @@ class RestoreSourcesTest {
 
     // SPEC:auto-config-backup:R17
     @Test
+    fun privateCopy_removesCopiesLeftByAnEarlierRestore() {
+        val dir = tmp.newFolder("cache")
+        val left = File(dir, "restore-left.zip").apply { writeBytes(byteArrayOf(1)) }
+        val copy = RestoreSources.privateCopy(backup(at(20, 10, 0), "pw"), dir)!!
+        assertThat(left.exists()).isFalse()
+        assertThat(dir.listFiles()!!.toList()).containsExactly(copy)
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
     fun encryptedFile_opensWithTheGivenPassword() {
         val zip = backup(at(20, 10, 0), "pw")
         assertThat(RestoreSources.openPassword(zip, "pw", true)).isEqualTo("pw")

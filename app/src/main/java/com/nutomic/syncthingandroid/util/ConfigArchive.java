@@ -8,7 +8,10 @@ import com.nutomic.syncthingandroid.service.Constants;
 
 import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.exception.ZipException;
+import net.lingala.zip4j.headers.HeaderReader;
+import net.lingala.zip4j.model.AbstractFileHeader;
 import net.lingala.zip4j.model.FileHeader;
+import net.lingala.zip4j.model.LocalFileHeader;
 import net.lingala.zip4j.model.UnzipParameters;
 import net.lingala.zip4j.model.ZipParameters;
 import net.lingala.zip4j.model.enums.AesKeyStrength;
@@ -103,29 +106,41 @@ public final class ConfigArchive {
     /**
      * How the files of {@code zip} are encrypted. zip4j's own {@code isEncrypted()} is true as
      * soon as one entry is, and it extracts plaintext entries even when given a password, so
-     * each entry is looked at. Folders hold no data and are skipped.
+     * each entry is looked at. zip4j lists entries by the central directory but decides whether
+     * to decrypt one from its local header, so a file counts as AES-encrypted only when both
+     * say so. Folders hold no data (zip4j stores them unencrypted) and are skipped.
      */
     public static Encryption encryptionOf(File zip) throws ZipException {
-        return encryptionOf(new ZipFile(zip));
-    }
-
-    private static Encryption encryptionOf(ZipFile zipFile) throws ZipException {
+        ZipFile zipFile = new ZipFile(zip);
         boolean anyAes = false;
         boolean anyOther = false;
-        for (FileHeader header : zipFile.getFileHeaders()) {
-            if (header.isDirectory()) {
-                continue;
+        HeaderReader headerReader = new HeaderReader();
+        try (FileInputStream in = new FileInputStream(zip)) {
+            for (FileHeader header : zipFile.getFileHeaders()) {
+                if (header.isDirectory()) {
+                    continue;
+                }
+                in.getChannel().position(header.getOffsetLocalHeader());
+                LocalFileHeader local = headerReader.readLocalFileHeader(in, zipFile.getCharset());
+                if (isAes(header) && local != null && isAes(local)) {
+                    anyAes = true;
+                } else {
+                    anyOther = true;
+                }
             }
-            if (header.isEncrypted() && header.getEncryptionMethod() == EncryptionMethod.AES) {
-                anyAes = true;
-            } else {
-                anyOther = true;
-            }
+        } catch (ZipException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new ZipException(e);
         }
         if (anyAes) {
             return anyOther ? Encryption.MIXED : Encryption.ALL;
         }
         return Encryption.NONE;
+    }
+
+    private static boolean isAes(AbstractFileHeader header) {
+        return header.isEncrypted() && header.getEncryptionMethod() == EncryptionMethod.AES;
     }
 
     private static ZipFile open(File zip, String password) {
@@ -177,7 +192,7 @@ public final class ConfigArchive {
         try {
             ZipFile zipFile = open(zip, password);
             // Every file, not just one: a plaintext entry would extract without the password.
-            if (!password.isEmpty() && encryptionOf(zipFile) != Encryption.ALL) {
+            if (!password.isEmpty() && encryptionOf(zip) != Encryption.ALL) {
                 Log.e(TAG, "ZIP file is not fully encrypted, but a password was specified.");
                 return Check.NOT_ENCRYPTED_BUT_PASSWORD_SET;
             }
