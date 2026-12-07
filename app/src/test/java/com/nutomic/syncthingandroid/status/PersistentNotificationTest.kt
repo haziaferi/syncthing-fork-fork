@@ -84,6 +84,24 @@ class PersistentNotificationTest {
 
     // SPEC:ui-design:R24
     @Test
+    fun upgradedInstall_keepsAPersistentChannelTheUserTurnedOff() {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel("01_syncthing_persistent", "old", NotificationManager.IMPORTANCE_NONE))
+        manager.createNotificationChannel(
+            NotificationChannel("03_syncthing_persistent_waiting", "old", NotificationManager.IMPORTANCE_MIN))
+
+        NotificationHandler(context, PreferenceManager.getDefaultSharedPreferences(context))
+
+        val byId = manager.notificationChannels.associateBy { it.id }
+        assertThat(byId["01_syncthing_persistent_private"]!!.importance)
+            .isEqualTo(NotificationManager.IMPORTANCE_NONE)
+        assertThat(byId["03_syncthing_persistent_waiting_private"]!!.importance)
+            .isEqualTo(NotificationManager.IMPORTANCE_MIN)
+    }
+
+    // SPEC:ui-design:R24
+    @Test
     fun pausedOnMobileData_wordsButtonsAndLockScreen() {
         LiveRunState.onServiceState(SyncthingService.State.DISABLED)
         LiveRunState.onDecision(Decision(false, listOf(Reason.MOBILE_DATA_DISALLOWED), false, 0, true))
