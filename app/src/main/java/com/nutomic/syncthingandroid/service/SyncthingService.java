@@ -69,6 +69,13 @@ public class SyncthingService extends Service {
             ".SyncthingService.RESTART";
 
     /**
+     * Intent action from the "Run anyway" and "Follow rules" shortcuts: start Syncthing if the
+     * rules now allow it, also after a fault.
+     */
+    public static final String ACTION_START_IF_ALLOWED =
+            ".SyncthingService.START_IF_ALLOWED";
+
+    /**
      * Intent action to perform a Syncthing stop.
      */
     public static final String ACTION_STOP =
@@ -262,6 +269,12 @@ public class SyncthingService extends Service {
      */
     private boolean mStoragePermissionGranted = false;
 
+    /**
+     * True while a restore swaps the configuration in. Decisions are recorded but not acted on,
+     * and run conditions leave config.xml alone; the restore decides once when it ends.
+     */
+    private volatile boolean mImportInProgress = false;
+
     /** Set first in {@link #onDestroy}, so a deferred shutdown does not report a service that is gone. */
     private volatile boolean mDestroyed = false;
 
@@ -333,13 +346,19 @@ public class SyncthingService extends Service {
             return START_STICKY;
         }
 
+        if (ACTION_START_IF_ALLOWED.equals(intent.getAction())) {
+            // Decide with the force choice the shortcut just stored, whatever order its broadcast
+            // and this start arrive in.
+            mRunConditionMonitor.updateShouldRunDecision();
+        }
+
         if (ACTION_RESTART.equals(intent.getAction()) && mCurrentState == State.ACTIVE) {
             shutdown(State.INIT);
             launchStartupTask(SyncthingRunnable.Command.main);
-        } else if (ACTION_RESTART.equals(intent.getAction()) && mCurrentState == State.DISABLED
-                && mLastDeterminedShouldRun) {
-            // Fork: "Restart app" after a fault, which leaves Syncthing stopped though the rules let it run
-            // (SPEC:ui-design:R23).
+        } else if (startsOnRequest(intent.getAction(), mCurrentState, mLastDeterminedShouldRun,
+                mImportInProgress)) {
+            // Fork: "Restart app", or a "Run anyway" or "Follow rules" shortcut, after a fault that left
+            // Syncthing stopped though the rules let it run (SPEC:ui-design:R20, R23).
             launchStartupTask(SyncthingRunnable.Command.main);
         } else if (ACTION_STOP.equals(intent.getAction())) {
             if (intent.getBooleanExtra(EXTRA_STOP_AFTER_CRASHED_NATIVE, false)) {
@@ -425,6 +444,17 @@ public class SyncthingService extends Service {
     }
 
     /**
+     * Whether a start request with {@code action} starts Syncthing. "Restart app" and the
+     * shortcuts' start request do once Syncthing is stopped and the rules let it run: after a
+     * fault the decision stays "run", so no decision change would start it. A plain start, as
+     * every app open sends, never does, and nothing starts while a restore runs.
+     */
+    static boolean startsOnRequest(String action, State state, boolean shouldRun, boolean importing) {
+        boolean asks = ACTION_RESTART.equals(action) || ACTION_START_IF_ALLOWED.equals(action);
+        return asks && state == State.DISABLED && shouldRun && !importing;
+    }
+
+    /**
      * Event handler ot catch a fresh service startup right after the run condition evaluation took place
      * and SyncthingNative may be starting in the background meanwhilst or non-present.
      */
@@ -456,6 +486,11 @@ public class SyncthingService extends Service {
         if (newShouldRunDecision != mLastDeterminedShouldRun) {
             Log.i(TAG, "shouldRun decision changed to " + newShouldRunDecision + " according to configured run conditions.");
             mLastDeterminedShouldRun = newShouldRunDecision;
+            if (mImportInProgress) {
+                // The restore decides once when it ends, with the restored rules.
+                Log.i(TAG, "A restore is running; the new decision waits for it.");
+                return;
+            }
 
             // React to the shouldRun condition change.
             if (newShouldRunDecision) {
@@ -487,6 +522,10 @@ public class SyncthingService extends Service {
      * unpause devices and folders as defined in per-object sync preferences.
      */
     private void applyCustomRunConditions(RunConditionMonitor runConditionMonitor) {
+        if (mImportInProgress) {
+            // config.xml is being replaced; the restore re-decides when it ends.
+            return;
+        }
         synchronized (mStateLock) {
             if (mRestApi != null && mCurrentState == State.ACTIVE) {
                 // Forward event because syncthing is running.
@@ -1012,6 +1051,15 @@ public class SyncthingService extends Service {
      */
     public ConfigResult restoreConfigFrom(File zip, String password) {
         boolean exportFile = zip.equals(getBackupZipFile());
+        if (!haveStorageAccess()) {
+            // Storage access can be taken away while the app runs (spec ui-design R32).
+            Log.e(TAG, "importConfig: no storage access; nothing changed");
+            ConfigResult noAccess = new ConfigResult.Failed(FailureReason.NO_STORAGE_ACCESS);
+            if (exportFile) {
+                ConfigResults.recordRestoreFromFile(mPreferences, System.currentTimeMillis(), noAccess);
+            }
+            return noAccess;
+        }
         // One manual export or restore at a time, and no automatic backup beside it (spec R14).
         ConfigResult result = AutoBackupGate.runManualOperation(
                 () -> restoreFromPrivateCopy(zip, password, exportFile), null);
@@ -1023,6 +1071,11 @@ public class SyncthingService extends Service {
             ConfigResults.recordRestoreFromFile(mPreferences, System.currentTimeMillis(), result);
         }
         return result;
+    }
+
+    /** Whether the app may read shared storage now; a test can answer for the platform. */
+    protected boolean haveStorageAccess() {
+        return PermissionUtil.haveStoragePermission(this);
     }
 
     /**
@@ -1093,46 +1146,52 @@ public class SyncthingService extends Service {
             return new ConfigResult.Failed(null);
         }
 
-        // Shutdown SyncthingNative.
+        // Shutdown SyncthingNative. From here until the end, decisions (the restored prefs bring
+        // one per changed key) wait, so nothing starts while files are swapped and cleaned up.
         Log.d(TAG, "importConfig BEGIN");
-        if (mCurrentState != State.DISABLED) {
-            // Shutdown synchronously.
-            shutdown(State.DISABLED);
-        }
-
-        // Finish any earlier rollback first; commit refuses to run while one is pending.
-        if (ConfigImporter.isRollbackPending(getFilesDir())) {
-            ConfigImporter.recoverInterruptedImport(getFilesDir(), mPreferences);
-        }
-
-        // Swap the staged files in; on any failure the previous configuration is put back.
-        boolean success;
+        mImportInProgress = true;
+        boolean success = false;
         try {
-            ConfigImporter.commit(staged, getFilesDir(), mPreferences, File::renameTo, keepPassword);
-            success = true;
-        } catch (ConfigImporter.ImportException e) {
-            Log.e(TAG, "importConfig: " + e.getMessage() + ". The previous configuration was restored.");
-            success = false;
-        }
-
-        if (success) {
-            try {
-                cleanupImportedFolderDatabases();
-            } catch (Exception e) {
-                Log.e(TAG, "importConfig: Failed to cleanup invalid folder databases", e);
+            if (mCurrentState != State.DISABLED) {
+                // Shutdown synchronously.
+                shutdown(State.DISABLED);
             }
-        }
 
-        // Start syncthing again if run conditions apply, with the imported or the restored config.
-        if (mLastDeterminedShouldRun) {
-            Handler mainLooper = new Handler(Looper.getMainLooper());
-            Runnable launchStartupTaskRunnable = new Runnable() {
-                @Override
-                public void run() {
+            // Finish any earlier rollback first; commit refuses to run while one is pending.
+            if (ConfigImporter.isRollbackPending(getFilesDir())) {
+                ConfigImporter.recoverInterruptedImport(getFilesDir(), mPreferences);
+            }
+
+            // Swap the staged files in; on any failure the previous configuration is put back.
+            try {
+                ConfigImporter.commit(staged, getFilesDir(), mPreferences, File::renameTo, keepPassword);
+                success = true;
+            } catch (ConfigImporter.ImportException e) {
+                Log.e(TAG, "importConfig: " + e.getMessage() + ". The previous configuration was restored.");
+                success = false;
+            }
+
+            if (success) {
+                try {
+                    cleanupImportedFolderDatabases();
+                } catch (Exception e) {
+                    Log.e(TAG, "importConfig: Failed to cleanup invalid folder databases", e);
+                }
+            }
+        } finally {
+            // Start syncthing again if run conditions apply, with the imported or the restored
+            // config. Posted after the decisions the restored prefs queued, so it decides with all
+            // of them; in a finally, so the hold always ends.
+            new Handler(Looper.getMainLooper()).post(() -> {
+                mImportInProgress = false;
+                if (mRunConditionMonitor != null) {
+                    mRunConditionMonitor.updateShouldRunDecision();
+                }
+                // The re-decision may have started it already.
+                if (mLastDeterminedShouldRun && mCurrentState == State.DISABLED) {
                     launchStartupTask(SyncthingRunnable.Command.main);
                 }
-            };
-            mainLooper.post(launchStartupTaskRunnable);
+            });
         }
         return success ? ConfigResult.Done.INSTANCE : new ConfigResult.Failed(null);
     }
