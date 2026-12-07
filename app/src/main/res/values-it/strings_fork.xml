@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Le parole del fork (specifica R41). Il file strings.xml originale non viene modificato. -->
 <resources>
+    <string name="fork_broadcast_service_control_warning">Finché è attivo, qualsiasi app su questo telefono può avviare o fermare la sincronizzazione.</string>
     <string name="fork_ui_density_title">Densità</string>
     <string name="fork_ui_density_standard">Standard</string>
     <string name="fork_ui_density_compact">Compatta</string>

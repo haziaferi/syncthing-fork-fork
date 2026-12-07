@@ -37,7 +37,13 @@ fun SettingsBehaviorScreen() {
         item {
             SwitchPreference(
                 title = { Text(stringResource(R.string.broadcast_service_control_title))},
-                summary = { Text(stringResource(R.string.broadcast_service_control_summary))},
+                // The fork's warning: no permission guards the broadcast, so Tasker and the like can use it.
+                summary = {
+                    Text(
+                        stringResource(R.string.broadcast_service_control_summary) + "\n" +
+                            stringResource(R.string.fork_broadcast_service_control_warning)
+                    )
+                },
                 state = broadcast,
             )
         }

@@ -45,8 +45,13 @@ public class AppConfigReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        // The receiver is exported, so any app can send it an intent with no action or a foreign one.
+        String intentAction = actionSuffix(intent.getAction(), context.getPackageName());
+        if (intentAction == null) {
+            Log.w(TAG, "Ignored intent with action \"" + intent.getAction() + "\"");
+            return;
+        }
         ((SyncthingApp) context.getApplicationContext()).component().inject(this);
-        String intentAction = intent.getAction().replaceFirst(context.getPackageName(), "");
         if (!getPrefBroadcastServiceControl(context)) {
             switch (intentAction) {
                 case ACTION_FOLLOW:
@@ -77,6 +82,14 @@ public class AppConfigReceiver extends BroadcastReceiver {
             default:
                 Log.w(TAG, "invalid intent action: " + intentAction);
         }
+    }
+
+    /** The part of {@code action} after this app's package name, or null when it does not start with it. */
+    static String actionSuffix(String action, String packageName) {
+        if (action == null || !action.startsWith(packageName)) {
+            return null;
+        }
+        return action.substring(packageName.length());
     }
 
     private static boolean getPrefBroadcastServiceControl(Context context) {
