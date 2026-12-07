@@ -19,6 +19,7 @@ import com.nutomic.syncthingandroid.activities.SyncthingActivity
 import com.nutomic.syncthingandroid.service.NotificationHandler
 import com.nutomic.syncthingandroid.service.SyncthingService
 import com.nutomic.syncthingandroid.theme.ApplicationTheme
+import com.nutomic.syncthingandroid.theme.densityPreferenceTheme
 import com.nutomic.syncthingandroid.util.LocalActivityScope
 import jakarta.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,7 +83,8 @@ class SettingsActivity : SyncthingActivity() {
                     LocalSyncthingService provides syncthingServiceState,
                     LocalServiceUpdateTick provides serviceUpdateTick,
                 ) {
-                    ProvidePreferenceLocals(flow = prefFlow) {
+                    // Every settings row and heading follows the density setting (SPEC:ui-design:R09).
+                    ProvidePreferenceLocals(flow = prefFlow, theme = densityPreferenceTheme()) {
                         SettingsNavDisplay(
                             backStack = backStack,
                         )

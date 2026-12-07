@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.runstate.StateAction
 import com.nutomic.syncthingandroid.theme.LocalStatusColors
+import com.nutomic.syncthingandroid.theme.LocalUiDensity
 
 /**
  * Status (spec ui-design R23): the full run-state card, the fault cards (backup first, then
@@ -55,17 +56,22 @@ fun StatusScreen(
         }
         items(faults) { FaultCardView(it, onFault) }
         if (details != null) {
+            // One item, so the list's 12 dp gap between cards does not fall between the rows:
+            // the heading and rows take their spacing from the density setting (SPEC:ui-design:R09).
             item {
-                Text(
-                    stringResource(R.string.fork_status_details),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            items(details) { row ->
+                val density = LocalUiDensity.current
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(row.label, style = MaterialTheme.typography.bodyMedium)
-                    Text(row.value, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.fork_status_details),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = density.headingSpaceAbove, bottom = density.headingSpaceBelow),
+                    )
+                    details.forEach { row ->
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = density.rowPadding(2))) {
+                            Text(row.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(row.value, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                 }
             }
         }
