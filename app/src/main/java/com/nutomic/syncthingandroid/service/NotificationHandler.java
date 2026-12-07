@@ -36,9 +36,14 @@ public class NotificationHandler {
     private static final int ID_STOP_BACKGROUND_WARNING = 3;
     private static final int ID_CRASH = 9;
     private static final int ID_MISSING_PERM = 10;
-    private static final String CHANNEL_PERSISTENT = "01_syncthing_persistent";
+    // The persistent channels have new ids because Android keeps a channel's lock-screen
+    // setting once the channel exists: installs upgraded from upstream would otherwise keep the
+    // notification hidden on the lock screen (SPEC:ui-design:R24). The old ids are deleted.
+    private static final String CHANNEL_PERSISTENT = "01_syncthing_persistent_private";
     private static final String CHANNEL_INFO = "02_syncthing_notifications";
-    private static final String CHANNEL_PERSISTENT_WAITING = "03_syncthing_persistent_waiting";
+    private static final String CHANNEL_PERSISTENT_WAITING = "03_syncthing_persistent_waiting_private";
+    private static final String[] RETIRED_CHANNELS = {
+            "01_syncthing_persistent", "03_syncthing_persistent_waiting"};
 
     private final Context mContext;
     private final SharedPreferences mPreferences;
@@ -84,6 +89,10 @@ public class NotificationHandler {
             mInfoChannel.setSound(null, null);
             mInfoChannel.setShowBadge(true);
             mNotificationManager.createNotificationChannel(mInfoChannel);
+
+            for (String id : RETIRED_CHANNELS) {
+                mNotificationManager.deleteNotificationChannel(id);
+            }
         } else {
             mPersistentChannel = null;
             mPersistentChannelWaiting = null;
