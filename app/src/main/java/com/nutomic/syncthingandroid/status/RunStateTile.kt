@@ -1,8 +1,6 @@
 package com.nutomic.syncthingandroid.status
 
 import android.annotation.SuppressLint
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -11,14 +9,17 @@ import androidx.annotation.RequiresApi
 import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
-import com.nutomic.syncthingandroid.runstate.RunState
 import com.nutomic.syncthingandroid.runstate.StateAction
 import com.nutomic.syncthingandroid.runstate.StateButtons
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The Quick Settings tile: it shows the run state's glance word and performs the state button
  * (SPEC:ui-design:R25). It replaces upstream's Force tile in the manifest.
+ *
+ * It redraws whenever the system binds it, which happens each time the Quick Settings panel
+ * opens, so it never needs a refresh while the panel is closed. (requestListeningState would
+ * do nothing here: it works only for tiles declared active, and the system binds an active
+ * tile only on request or on a click, not when the panel opens.)
  */
 @RequiresApi(Build.VERSION_CODES.N)
 class RunStateTile : TileService() {
@@ -27,7 +28,6 @@ class RunStateTile : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        installRefresh(applicationContext)
         LiveRunState.addListener(listener)
         draw(LiveRunState.current())
     }
@@ -86,40 +86,6 @@ class RunStateTile : TileService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
-        }
-    }
-
-    companion object {
-        private val refreshInstalled = AtomicBoolean(false)
-
-        /** What the tile last showed, as (serviceRunning, state); main thread only. */
-        private var lastShown: Pair<Boolean, RunState>? = null
-
-        /**
-         * From the tile's first bind in this process on, a [LiveRunState] change that alters
-         * the tile asks the system to redraw it, so it is current while the panel is closed.
-         * Sync progress and new decisions alone do not change the tile, so they bind nothing.
-         */
-        private fun installRefresh(context: Context) {
-            if (!refreshInstalled.compareAndSet(false, true)) {
-                return
-            }
-            lastShown = shownOf(LiveRunState.current())
-            LiveRunState.addListener { s ->
-                val shown = shownOf(s)
-                if (shown != lastShown) {
-                    lastShown = shown
-                    requestRefresh(context)
-                }
-            }
-        }
-
-        private fun shownOf(s: RunSnapshot) = Pair(s.serviceRunning, s.state)
-
-        /** Asks the system to bind the tile and redraw it. API 24 and later, as the class. */
-        @JvmStatic
-        fun requestRefresh(context: Context) {
-            requestListeningState(context, ComponentName(context, RunStateTile::class.java))
         }
     }
 }

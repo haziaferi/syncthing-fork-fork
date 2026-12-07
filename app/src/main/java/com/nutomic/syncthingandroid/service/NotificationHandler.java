@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import androidx.annotation.RequiresApi;
 import androidx.annotation.StringRes;
 import androidx.core.app.NotificationCompat;
 import android.util.Log;
@@ -36,9 +37,14 @@ public class NotificationHandler {
     private static final int ID_STOP_BACKGROUND_WARNING = 3;
     private static final int ID_CRASH = 9;
     private static final int ID_MISSING_PERM = 10;
-    private static final String CHANNEL_PERSISTENT = "01_syncthing_persistent";
+    // The persistent channels have new ids because Android keeps a channel's lock-screen
+    // setting once the channel exists: installs upgraded from upstream would otherwise keep the
+    // notification hidden on the lock screen (SPEC:ui-design:R24). The old ids are deleted.
+    private static final String CHANNEL_PERSISTENT = "01_syncthing_persistent_private";
     private static final String CHANNEL_INFO = "02_syncthing_notifications";
-    private static final String CHANNEL_PERSISTENT_WAITING = "03_syncthing_persistent_waiting";
+    private static final String CHANNEL_PERSISTENT_WAITING = "03_syncthing_persistent_waiting_private";
+    private static final String RETIRED_CHANNEL_PERSISTENT = "01_syncthing_persistent";
+    private static final String RETIRED_CHANNEL_PERSISTENT_WAITING = "03_syncthing_persistent_waiting";
 
     private final Context mContext;
     private final SharedPreferences mPreferences;
@@ -65,6 +71,7 @@ public class NotificationHandler {
             mPersistentChannel.setSound(null, null);
             mPersistentChannel.setShowBadge(false);
             mPersistentChannel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PRIVATE);
+            keepImportance(mPersistentChannel, RETIRED_CHANNEL_PERSISTENT);
             mNotificationManager.createNotificationChannel(mPersistentChannel);
 
             mPersistentChannelWaiting = new NotificationChannel(
@@ -75,6 +82,7 @@ public class NotificationHandler {
             mPersistentChannelWaiting.setSound(null, null);
             mPersistentChannelWaiting.setShowBadge(false);
             mPersistentChannelWaiting.setLockscreenVisibility(NotificationCompat.VISIBILITY_PRIVATE);
+            keepImportance(mPersistentChannelWaiting, RETIRED_CHANNEL_PERSISTENT_WAITING);
             mNotificationManager.createNotificationChannel(mPersistentChannelWaiting);
 
             mInfoChannel = new NotificationChannel(
@@ -84,10 +92,26 @@ public class NotificationHandler {
             mInfoChannel.setSound(null, null);
             mInfoChannel.setShowBadge(true);
             mNotificationManager.createNotificationChannel(mInfoChannel);
+
+            mNotificationManager.deleteNotificationChannel(RETIRED_CHANNEL_PERSISTENT);
+            mNotificationManager.deleteNotificationChannel(RETIRED_CHANNEL_PERSISTENT_WAITING);
         } else {
             mPersistentChannel = null;
             mPersistentChannelWaiting = null;
             mInfoChannel = null;
+        }
+    }
+
+    /**
+     * Gives {@code channel} the importance the user left on the channel it replaces, so a
+     * notification the user turned off stays off. Only the lock-screen setting is meant to
+     * change. Does nothing once the retired channel is gone.
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    private void keepImportance(NotificationChannel channel, String retiredId) {
+        NotificationChannel retired = mNotificationManager.getNotificationChannel(retiredId);
+        if (retired != null) {
+            channel.setImportance(retired.getImportance());
         }
     }
 

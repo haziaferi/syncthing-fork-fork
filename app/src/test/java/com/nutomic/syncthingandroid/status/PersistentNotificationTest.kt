@@ -1,6 +1,7 @@
 package com.nutomic.syncthingandroid.status
 
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationCompat
@@ -56,6 +57,47 @@ class PersistentNotificationTest {
         val all = shadowOf(manager).allNotifications
         assertThat(all).hasSize(1)
         return all[0]
+    }
+
+    // SPEC:ui-design:R24
+    @Test
+    fun upgradedInstall_persistentChannelsBecomePrivateOnTheLockScreen() {
+        // Upstream created these two channels hidden on the lock screen, and Android keeps a
+        // channel's lock-screen setting once it exists, whatever the app asks for later.
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        for (id in listOf("01_syncthing_persistent", "03_syncthing_persistent_waiting")) {
+            val old = NotificationChannel(id, id, NotificationManager.IMPORTANCE_MIN)
+            old.lockscreenVisibility = NotificationCompat.VISIBILITY_SECRET
+            manager.createNotificationChannel(old)
+        }
+
+        NotificationHandler(context, PreferenceManager.getDefaultSharedPreferences(context))
+
+        val ids = manager.notificationChannels.map { it.id }
+        assertThat(ids).containsNoneOf("01_syncthing_persistent", "03_syncthing_persistent_waiting")
+        val persistent = manager.notificationChannels.filter { it.id.contains("persistent") }
+        assertThat(persistent).hasSize(2)
+        for (channel in persistent) {
+            assertThat(channel.lockscreenVisibility).isEqualTo(NotificationCompat.VISIBILITY_PRIVATE)
+        }
+    }
+
+    // SPEC:ui-design:R24
+    @Test
+    fun upgradedInstall_keepsAPersistentChannelTheUserTurnedOff() {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel("01_syncthing_persistent", "old", NotificationManager.IMPORTANCE_NONE))
+        manager.createNotificationChannel(
+            NotificationChannel("03_syncthing_persistent_waiting", "old", NotificationManager.IMPORTANCE_MIN))
+
+        NotificationHandler(context, PreferenceManager.getDefaultSharedPreferences(context))
+
+        val byId = manager.notificationChannels.associateBy { it.id }
+        assertThat(byId["01_syncthing_persistent_private"]!!.importance)
+            .isEqualTo(NotificationManager.IMPORTANCE_NONE)
+        assertThat(byId["03_syncthing_persistent_waiting_private"]!!.importance)
+            .isEqualTo(NotificationManager.IMPORTANCE_MIN)
     }
 
     // SPEC:ui-design:R24
