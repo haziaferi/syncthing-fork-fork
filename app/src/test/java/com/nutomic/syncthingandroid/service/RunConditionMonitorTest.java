@@ -68,10 +68,16 @@ public class RunConditionMonitorTest {
         shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS);
     }
 
+    /** The callback for every network; the default-network one is left out. */
     private ConnectivityManager.NetworkCallback callback() {
-        Set<ConnectivityManager.NetworkCallback> callbacks = shadowOf(cm).getNetworkCallbacks();
+        List<ConnectivityManager.NetworkCallback> callbacks = new ArrayList<>();
+        for (ConnectivityManager.NetworkCallback c : shadowOf(cm).getNetworkCallbacks()) {
+            if (!(c instanceof NetworkTracker.DefaultCallback)) {
+                callbacks.add(c);
+            }
+        }
         assertThat(callbacks).hasSize(1);
-        return callbacks.iterator().next();
+        return callbacks.get(0);
     }
 
     /** Connects a network the way a device does: Android knows it, then the callback reports it. */

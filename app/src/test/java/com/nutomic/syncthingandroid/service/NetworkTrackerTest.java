@@ -24,6 +24,7 @@ import org.robolectric.shadows.ShadowNetwork;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.shadows.ShadowNetworkInfo;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -65,10 +66,25 @@ public class NetworkTrackerTest {
         shadowOf(cm).setNetworkCapabilities(network, caps);
     }
 
+    /** The callback for every network; the default-network one is left out. */
     private ConnectivityManager.NetworkCallback callback() {
-        Set<ConnectivityManager.NetworkCallback> callbacks = shadowOf(cm).getNetworkCallbacks();
+        List<ConnectivityManager.NetworkCallback> callbacks = new ArrayList<>();
+        for (ConnectivityManager.NetworkCallback c : shadowOf(cm).getNetworkCallbacks()) {
+            if (!(c instanceof NetworkTracker.DefaultCallback)) {
+                callbacks.add(c);
+            }
+        }
         assertThat(callbacks).hasSize(1);
-        return callbacks.iterator().next();
+        return callbacks.get(0);
+    }
+
+    private NetworkTracker.DefaultCallback defaultCallback() {
+        for (ConnectivityManager.NetworkCallback c : shadowOf(cm).getNetworkCallbacks()) {
+            if (c instanceof NetworkTracker.DefaultCallback) {
+                return (NetworkTracker.DefaultCallback) c;
+            }
+        }
+        throw new AssertionError("no default-network callback registered");
     }
 
     // SPEC:run-conditions:R05
@@ -83,12 +99,30 @@ public class NetworkTrackerTest {
 
     // SPEC:run-conditions:R03
     @Test
-    public void start_registersOneCallback_stopUnregisters() {
+    public void start_registersEveryNetworkAndDefaultCallbacks_stopUnregisters() {
         tracker.start();
-        assertThat(shadowOf(cm).getNetworkCallbacks()).hasSize(1);
+        tracker.start();
+        assertThat(shadowOf(cm).getNetworkCallbacks()).hasSize(2);
+        defaultCallback();
         tracker.stop();
         assertThat(shadowOf(cm).getNetworkCallbacks()).isEmpty();
         tracker.stop();
+    }
+
+    /**
+     * Android can move the traffic from a Wi-Fi that stays connected and validated to mobile
+     * data (a weak signal) with no network appearing and no capability changing. Which network
+     * carries the traffic decides Wi-Fi (R07), so the switch alone must re-evaluate.
+     */
+    // SPEC:run-conditions:R03
+    @Test
+    public void defaultNetworkSwitch_alone_notifies() {
+        tracker.start();
+        shadowOf(Looper.getMainLooper()).idle();
+        int before = notified;
+        defaultCallback().onAvailable(ShadowNetwork.newInstance(5));
+        shadowOf(Looper.getMainLooper()).idle();
+        assertThat(notified).isEqualTo(before + 1);
     }
 
     // SPEC:run-conditions:R05

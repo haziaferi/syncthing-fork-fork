@@ -364,9 +364,34 @@ public class RunConditionEvaluatorTest {
 
     // SPEC:run-conditions:R07
     @Test
-    public void validatedWifi_runsUnderWifiOnly() {
+    public void validatedWifi_carryingTraffic_runsUnderWifiOnly() {
+        Decision d = decide(device().transport(Transport.WIFI).mobileConnected(true)
+                .wifiConnected(true).wifiValidated(true).build());
+        assertThat(d.shouldRun).isTrue();
+        assertThat(d.reasons).contains(Reason.ON_WIFI);
+    }
+
+    /**
+     * Wi-Fi stays connected and validated, but Android sends the traffic over mobile data (a weak
+     * signal, adaptive connectivity): under "Wi-Fi only" nothing may run, as upstream decided.
+     */
+    // SPEC:run-conditions:R07
+    @Test
+    public void validatedWifi_besideMobileCarryingTraffic_doesNotRun() {
         Decision d = decide(device().transport(Transport.MOBILE).mobileConnected(true)
                 .wifiConnected(true).wifiValidated(true).build());
+        assertThat(d.shouldRun).isFalse();
+        assertThat(d.reasons).containsExactly(Reason.MOBILE_DATA_DISALLOWED, Reason.NOT_ON_WIFI).inOrder();
+    }
+
+    /**
+     * A local Wi-Fi without internet that the user told Android to stay on carries the traffic,
+     * with mobile data kept up in the background: it counts, so LAN sync runs, as upstream did.
+     */
+    // SPEC:run-conditions:R07
+    @Test
+    public void unvalidatedWifi_carryingTraffic_mobileInBackground_runs() {
+        Decision d = decide(unvalidatedWifi().transport(Transport.WIFI).mobileConnected(true).build());
         assertThat(d.shouldRun).isTrue();
         assertThat(d.reasons).contains(Reason.ON_WIFI);
     }
@@ -393,10 +418,13 @@ public class RunConditionEvaluatorTest {
         assertThat(d.shouldRun).isFalse();
         assertThat(d.reasons).contains(Reason.WIFI_WITHOUT_INTERNET);
 
+        // A folder follows the same rule: the roaming mobile network carries the traffic.
         String obj = Constants.PREF_OBJECT_PREFIX_FOLDER + "abc";
-        prefs.edit().putBoolean(Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(obj), true).commit();
+        DeviceConditions roamingRoute = unvalidatedWifi().transport(Transport.MOBILE).mobileConnected(true).roaming(true).build();
+        assertThat(RunConditionEvaluator.checkObjectConditions(prefs, roamingRoute, obj)).isFalse();
+        // Once the Wi-Fi carries the traffic, nothing goes over roaming data, and it counts.
         DeviceConditions onWifiRoute = unvalidatedWifi().transport(Transport.WIFI).mobileConnected(true).roaming(true).build();
-        assertThat(RunConditionEvaluator.checkObjectConditions(prefs, onWifiRoute, obj)).isFalse();
+        assertThat(RunConditionEvaluator.checkObjectConditions(prefs, onWifiRoute, obj)).isTrue();
     }
 
     // SPEC:run-conditions:R07
@@ -449,8 +477,8 @@ public class RunConditionEvaluatorTest {
                 .putBoolean(Constants.PREF_RUN_ON_MOBILE_DATA, false)
                 .putBoolean(Constants.DYN_PREF_OBJECT_SYNC_ON_MOBILE_DATA(obj), true)
                 .commit();
-        // A roaming-free mobile network that is not the default: the mobile route alone does not decide.
-        DeviceConditions d = unvalidatedWifi().transport(Transport.WIFI).mobileConnected(true).build();
+        // Mobile data carries the traffic beside a Wi-Fi without internet: only the folder allows it.
+        DeviceConditions d = unvalidatedWifi().transport(Transport.MOBILE).mobileConnected(true).build();
         assertThat(RunConditionEvaluator.checkObjectConditions(prefs, d, obj)).isTrue();
         assertThat(decide(d).shouldRun).isFalse();
         assertThat(decide(d).reasons).contains(Reason.WIFI_WITHOUT_INTERNET);
@@ -458,9 +486,10 @@ public class RunConditionEvaluatorTest {
 
     // SPEC:run-conditions:R08
     @Test
-    public void unmeteredWifi_meteredDefault_runsUnderUnmeteredOnly() {
-        // A VPN or mobile data carries traffic and is metered; the Wi-Fi itself is not.
-        Decision d = decide(device().transport(Transport.MOBILE).mobileConnected(true)
+    public void unmeteredWifi_underAVpn_runsUnderUnmeteredOnly() {
+        // A VPN over the Wi-Fi is the default network; the snapshot names the Wi-Fi it runs over
+        // (R06), and the Wi-Fi's own unmetered state decides.
+        Decision d = decide(device().transport(Transport.WIFI).mobileConnected(true)
                 .wifiConnected(true).wifiValidated(true).wifiMetered(false).build());
         assertThat(d.shouldRun).isTrue();
         assertThat(d.reasons).contains(Reason.ON_NONMETERED_WIFI);
@@ -482,7 +511,7 @@ public class RunConditionEvaluatorTest {
                 .putBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, true)
                 .putStringSet(Constants.PREF_WIFI_SSID_WHITELIST, new HashSet<>(Collections.singleton("\"Home\"")))
                 .commit();
-        Decision d = decide(device().transport(Transport.MOBILE).mobileConnected(true)
+        Decision d = decide(device().transport(Transport.WIFI).mobileConnected(true)
                 .wifiConnected(true).wifiValidated(true).wifiInfoAvailable(true).wifiSsid("\"Home\"").build());
         assertThat(d.shouldRun).isTrue();
     }
@@ -613,16 +642,16 @@ public class RunConditionEvaluatorTest {
     }
 
     /**
-     * Same test as the evaluator's own Ethernet rules (isMetered, the Wi-Fi list): Ethernet connected,
-     * whichever network Android picked as default.
+     * Same test as the evaluator's own Ethernet rules (isMetered, the Wi-Fi list): Ethernet carries
+     * the traffic (R07). Ethernet beside a Wi-Fi that carries it does not count.
      */
     @Test
-    public void onEthernet_followsEthernetConnected() {
+    public void onEthernet_followsTheNetworkCarryingTraffic() {
         assertThat(decide(device().transport(Transport.ETHERNET).ethernetConnected(true).build()).onEthernet)
                 .isTrue();
         assertThat(decide(device().transport(Transport.WIFI).wifiConnected(true).wifiValidated(true)
                 .wifiInfoAvailable(true).wifiSsid("\"Home\"").ethernetConnected(true).build()).onEthernet)
-                .isTrue();
+                .isFalse();
         assertThat(decide(wifi()).onEthernet).isFalse();
         assertThat(decide(device().transport(Transport.MOBILE).build()).onEthernet).isFalse();
         assertThat(decide(device().build()).onEthernet).isFalse();
