@@ -71,7 +71,9 @@ class ShortcutActivity : Activity() {
         StateButtons.perform(action, this)
         val starts = action == StateAction.RUN_ANYWAY || action == StateAction.FOLLOW_RULES
         if (starts) {
+            // The start request also starts Syncthing after a fault (SPEC:ui-design:R20).
             val service = Intent(this, SyncthingService::class.java)
+                .setAction(SyncthingService.ACTION_START_IF_ALLOWED)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(service)
             } else {

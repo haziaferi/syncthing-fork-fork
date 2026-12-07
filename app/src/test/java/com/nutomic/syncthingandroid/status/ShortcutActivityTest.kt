@@ -102,6 +102,7 @@ class ShortcutActivityTest {
         assertThat(force()).isEqualTo(Constants.BTNSTATE_FORCE_START)
         val service = shadowOf(app).nextStartedService
         assertThat(service.component).isEqualTo(ComponentName(app, SyncthingService::class.java))
+        assertThat(service.action).isEqualTo(SyncthingService.ACTION_START_IF_ALLOWED)
         assertThat(shadowOf(activity).nextStartedActivity).isNull()
     }
 
