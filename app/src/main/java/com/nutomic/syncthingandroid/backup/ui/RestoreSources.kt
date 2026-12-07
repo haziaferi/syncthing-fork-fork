@@ -4,12 +4,13 @@ import android.content.SharedPreferences
 import android.content.res.Resources
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
+import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason
 import com.nutomic.syncthingandroid.backup.AutoBackupWriter
 import com.nutomic.syncthingandroid.backup.BackupFolder
 import com.nutomic.syncthingandroid.util.ConfigArchive
-import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.TimeZone
 
@@ -38,13 +39,19 @@ object RestoreSources {
             zip, setPassword, AutoBackupWriter.REQUIRED_ENTRIES.toList(), scratch,
         ) == ConfigArchive.Check.CANNOT_OPEN
 
-    /** Whether [zip] is encrypted; null when it cannot be read. Reads the file. */
-    @JvmStatic
-    fun isEncrypted(zip: File): Boolean? = try {
-        ZipFile(zip).use { it.isEncrypted }
+    /** How [zip]'s files are encrypted; null when it cannot be read. Reads the file. */
+    private fun encryptionOf(zip: File): ConfigArchive.Encryption? = try {
+        ConfigArchive.encryptionOf(zip)
     } catch (e: ZipException) {
         null
     }
+
+    /**
+     * Whether every file in [zip] is encrypted; null when it cannot be read. A zip with some
+     * plaintext files is not encrypted. Reads the file.
+     */
+    @JvmStatic
+    fun isEncrypted(zip: File): Boolean? = encryptionOf(zip)?.let { it == ConfigArchive.Encryption.ALL }
 
     /**
      * The password that opens [zip] for a restore with [password] entered or set: none for an
@@ -59,14 +66,52 @@ object RestoreSources {
     }
 
     /**
-     * True when the restore refuses [zip] for not being encrypted (backup R17): an automatic
-     * backup always (the app writes them encrypted only, backup R05), and the export file while a
-     * password is set ([passwordSet]), since every export made with it is encrypted and an
-     * unencrypted one may have been put there by another app. Reads the file.
+     * Why the restore refuses [zip] for its encryption (backup R17), or null when it does not.
+     * An automatic backup must be encrypted (the app writes them encrypted only, backup R05), and
+     * so must the export file while a password is set ([passwordSet]), since every export made
+     * with it is encrypted and an unencrypted one may have been put there by another app. A zip
+     * with only some files encrypted is refused always: the app never writes one. An unreadable
+     * file is left to the restore's own check. Reads the file.
      */
     @JvmStatic
+    fun refusalReason(zip: File, exportFile: Boolean, passwordSet: Boolean): FailureReason? =
+        when (encryptionOf(zip)) {
+            ConfigArchive.Encryption.MIXED -> FailureReason.CHECK_FAILED
+            ConfigArchive.Encryption.NONE -> when {
+                !exportFile -> FailureReason.CHECK_FAILED
+                passwordSet -> FailureReason.EXPORT_NOT_ENCRYPTED
+                else -> null
+            }
+            ConfigArchive.Encryption.ALL, null -> null
+        }
+
+    /** True when the restore refuses [zip] for its encryption ([refusalReason]). Reads the file. */
+    @JvmStatic
     fun refusesUnencrypted(zip: File, exportFile: Boolean, passwordSet: Boolean): Boolean =
-        (!exportFile || passwordSet) && isEncrypted(zip) == false
+        refusalReason(zip, exportFile, passwordSet) != null
+
+    /**
+     * A copy of [zip] in [dir], private to the app, or null when [zip] does not exist. The
+     * restore checks and extracts the copy only: the original sits in shared storage, where
+     * another app or a synced device could replace it between the check and the extraction.
+     */
+    @JvmStatic
+    @Throws(IOException::class)
+    fun privateCopy(zip: File, dir: File): File? {
+        if (!zip.isFile) return null
+        dir.mkdirs()
+        // A copy left behind by a restore the system killed is never read again. Restores run
+        // one at a time, so nothing in here is in use.
+        dir.listFiles()?.forEach { it.delete() }
+        val copy = File.createTempFile("restore-", ".zip", dir)
+        try {
+            zip.copyTo(copy, overwrite = true)
+        } catch (e: IOException) {
+            copy.delete()
+            throw e
+        }
+        return copy
+    }
 
     @JvmStatic
     @JvmOverloads

@@ -57,6 +57,9 @@ public class SyncthingService extends Service {
 
     private static final String TAG = "SyncthingService";
 
+    /** Folder in the app's cache for the private copy a restore reads. */
+    private static final String RESTORE_COPY_DIR = "restore-copy";
+
     private Boolean ENABLE_VERBOSE_LOG = false;
 
     /**
@@ -1010,23 +1013,8 @@ public class SyncthingService extends Service {
     public ConfigResult restoreConfigFrom(File zip, String password) {
         boolean exportFile = zip.equals(getBackupZipFile());
         // One manual export or restore at a time, and no automatic backup beside it (spec R14).
-        ConfigResult result = AutoBackupGate.runManualOperation(() -> {
-            // The app writes automatic backups encrypted only, and exports encrypted while a
-            // password is set: an unencrypted one is refused (spec auto-config-backup R17).
-            boolean passwordSet = !mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, "").isEmpty();
-            if (RestoreSources.refusesUnencrypted(zip, exportFile, passwordSet)) {
-                Log.e(TAG, "importConfig: an unencrypted " + (exportFile ? "export file" : "automatic backup")
-                        + " is refused while it must be encrypted");
-                return new ConfigResult.Failed(exportFile
-                        ? FailureReason.EXPORT_NOT_ENCRYPTED : FailureReason.CHECK_FAILED);
-            }
-            // An unencrypted export file opens with no password (none is set, see above).
-            String openPassword = RestoreSources.openPassword(zip, password, exportFile);
-            // Decided before the import, so it lands in the same commit as the restored settings.
-            String keepPassword = RestorePassword.keep(
-                    openPassword, mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, ""));
-            return importConfigGated(zip, openPassword, keepPassword);
-        }, null);
+        ConfigResult result = AutoBackupGate.runManualOperation(
+                () -> restoreFromPrivateCopy(zip, password, exportFile), null);
         if (result == null) {
             Log.w(TAG, "importConfig: another export or restore is running; nothing changed");
             return new ConfigResult.Failed(null);
@@ -1035,6 +1023,44 @@ public class SyncthingService extends Service {
             ConfigResults.recordRestoreFromFile(mPreferences, System.currentTimeMillis(), result);
         }
         return result;
+    }
+
+    /**
+     * The gated part of {@link #restoreConfigFrom}. Every check and the extraction read one
+     * private copy of {@code zip}: the original sits in shared storage, where another app or a
+     * synced device could replace it after the checks (spec auto-config-backup R17).
+     */
+    private ConfigResult restoreFromPrivateCopy(File zip, String password, boolean exportFile) {
+        File copy;
+        try {
+            copy = RestoreSources.privateCopy(zip, new File(getCacheDir(), RESTORE_COPY_DIR));
+        } catch (IOException e) {
+            Log.e(TAG, "importConfig: cannot copy the backup into the app's cache, " + e.getMessage());
+            return new ConfigResult.Failed(null);
+        }
+        // No copy for a missing file: the check reports it on the original path.
+        File source = copy != null ? copy : zip;
+        try {
+            // The app writes automatic backups encrypted only, and exports encrypted while a
+            // password is set: an unencrypted or partly encrypted one is refused (spec R17).
+            boolean passwordSet = !mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, "").isEmpty();
+            FailureReason refused = RestoreSources.refusalReason(source, exportFile, passwordSet);
+            if (refused != null) {
+                Log.e(TAG, "importConfig: the " + (exportFile ? "export file" : "automatic backup")
+                        + " is refused, as it is not fully encrypted: " + refused);
+                return new ConfigResult.Failed(refused);
+            }
+            // An unencrypted export file opens with no password (none is set, see above).
+            String openPassword = RestoreSources.openPassword(source, password, exportFile);
+            // Decided before the import, so it lands in the same commit as the restored settings.
+            String keepPassword = RestorePassword.keep(
+                    openPassword, mPreferences.getString(Constants.PREF_BACKUP_PASSWORD, ""));
+            return importConfigGated(source, openPassword, keepPassword);
+        } finally {
+            if (copy != null && !copy.delete()) {
+                Log.w(TAG, "importConfig: could not delete " + copy);
+            }
+        }
     }
 
     private ConfigResult importConfigGated(File zipFilePath, String zipEncryptionPassword,

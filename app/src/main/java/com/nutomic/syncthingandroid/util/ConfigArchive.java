@@ -8,6 +8,10 @@ import com.nutomic.syncthingandroid.service.Constants;
 
 import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.exception.ZipException;
+import net.lingala.zip4j.headers.HeaderReader;
+import net.lingala.zip4j.model.AbstractFileHeader;
+import net.lingala.zip4j.model.FileHeader;
+import net.lingala.zip4j.model.LocalFileHeader;
 import net.lingala.zip4j.model.UnzipParameters;
 import net.lingala.zip4j.model.ZipParameters;
 import net.lingala.zip4j.model.enums.AesKeyStrength;
@@ -85,6 +89,60 @@ public final class ConfigArchive {
     private ConfigArchive() {
     }
 
+    /** How the files in a backup zip are encrypted. */
+    public enum Encryption {
+        /** No file is encrypted. */
+        NONE,
+        /** Every file is AES-encrypted, as the app writes them. */
+        ALL,
+        /**
+         * Some files are plaintext or not AES. The app never writes such a zip: it may be the
+         * user's encrypted keys copied beside a config.xml someone else wrote (spec
+         * auto-config-backup R17).
+         */
+        MIXED
+    }
+
+    /**
+     * How the files of {@code zip} are encrypted. zip4j's own {@code isEncrypted()} is true as
+     * soon as one entry is, and it extracts plaintext entries even when given a password, so
+     * each entry is looked at. zip4j lists entries by the central directory but decides whether
+     * to decrypt one from its local header, so a file counts as AES-encrypted only when both
+     * say so. Folders hold no data (zip4j stores them unencrypted) and are skipped.
+     */
+    public static Encryption encryptionOf(File zip) throws ZipException {
+        ZipFile zipFile = new ZipFile(zip);
+        boolean anyAes = false;
+        boolean anyOther = false;
+        HeaderReader headerReader = new HeaderReader();
+        try (FileInputStream in = new FileInputStream(zip)) {
+            for (FileHeader header : zipFile.getFileHeaders()) {
+                if (header.isDirectory()) {
+                    continue;
+                }
+                in.getChannel().position(header.getOffsetLocalHeader());
+                LocalFileHeader local = headerReader.readLocalFileHeader(in, zipFile.getCharset());
+                if (isAes(header) && local != null && isAes(local)) {
+                    anyAes = true;
+                } else {
+                    anyOther = true;
+                }
+            }
+        } catch (ZipException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new ZipException(e);
+        }
+        if (anyAes) {
+            return anyOther ? Encryption.MIXED : Encryption.ALL;
+        }
+        return Encryption.NONE;
+    }
+
+    private static boolean isAes(AbstractFileHeader header) {
+        return header.isEncrypted() && header.getEncryptionMethod() == EncryptionMethod.AES;
+    }
+
     private static ZipFile open(File zip, String password) {
         return password.isEmpty() ? new ZipFile(zip) : new ZipFile(zip, password.toCharArray());
     }
@@ -121,7 +179,8 @@ public final class ConfigArchive {
     }
 
     /**
-     * Checks that the zip exists, matches the password setting, holds every required entry,
+     * Checks that the zip exists, matches the password setting (with a password, every file must
+     * be AES-encrypted), holds every required entry,
      * and can be decrypted (by a trial extraction of {@link Constants#PUBLIC_KEY_FILE} into
      * {@code scratchDir}, which is deleted again).
      */
@@ -132,8 +191,9 @@ public final class ConfigArchive {
         }
         try {
             ZipFile zipFile = open(zip, password);
-            if (!password.isEmpty() && !zipFile.isEncrypted()) {
-                Log.e(TAG, "ZIP file is not encrypted, but a password was specified.");
+            // Every file, not just one: a plaintext entry would extract without the password.
+            if (!password.isEmpty() && encryptionOf(zip) != Encryption.ALL) {
+                Log.e(TAG, "ZIP file is not fully encrypted, but a password was specified.");
                 return Check.NOT_ENCRYPTED_BUT_PASSWORD_SET;
             }
             // Log every missing entry, so one attempt shows all that needs fixing.

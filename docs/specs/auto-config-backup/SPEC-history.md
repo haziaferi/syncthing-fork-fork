@@ -50,3 +50,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-02 · R17 · changed · notification counts 7 days from the last good backup or first waiting change; text when no failure is current · owner
 - 2026-12-02 · R17 · changed · the waiting change must be older than the job's longest wait (60 minutes) · runner
 - 2026-12-06 · R17 · changed · an unencrypted export file is refused while a backup password is set, as upstream did · owner
+- 2026-12-07 · R17 · changed · encrypted means every file in the archive; a partly encrypted archive is refused, and the restore reads a private copy · owner
