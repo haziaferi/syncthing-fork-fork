@@ -8,6 +8,7 @@ import com.nutomic.syncthingandroid.service.Constants;
 
 import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.exception.ZipException;
+import net.lingala.zip4j.model.FileHeader;
 import net.lingala.zip4j.model.UnzipParameters;
 import net.lingala.zip4j.model.ZipParameters;
 import net.lingala.zip4j.model.enums.AesKeyStrength;
@@ -85,6 +86,48 @@ public final class ConfigArchive {
     private ConfigArchive() {
     }
 
+    /** How the files in a backup zip are encrypted. */
+    public enum Encryption {
+        /** No file is encrypted. */
+        NONE,
+        /** Every file is AES-encrypted, as the app writes them. */
+        ALL,
+        /**
+         * Some files are plaintext or not AES. The app never writes such a zip: it may be the
+         * user's encrypted keys copied beside a config.xml someone else wrote (spec
+         * auto-config-backup R17).
+         */
+        MIXED
+    }
+
+    /**
+     * How the files of {@code zip} are encrypted. zip4j's own {@code isEncrypted()} is true as
+     * soon as one entry is, and it extracts plaintext entries even when given a password, so
+     * each entry is looked at. Folders hold no data and are skipped.
+     */
+    public static Encryption encryptionOf(File zip) throws ZipException {
+        return encryptionOf(new ZipFile(zip));
+    }
+
+    private static Encryption encryptionOf(ZipFile zipFile) throws ZipException {
+        boolean anyAes = false;
+        boolean anyOther = false;
+        for (FileHeader header : zipFile.getFileHeaders()) {
+            if (header.isDirectory()) {
+                continue;
+            }
+            if (header.isEncrypted() && header.getEncryptionMethod() == EncryptionMethod.AES) {
+                anyAes = true;
+            } else {
+                anyOther = true;
+            }
+        }
+        if (anyAes) {
+            return anyOther ? Encryption.MIXED : Encryption.ALL;
+        }
+        return Encryption.NONE;
+    }
+
     private static ZipFile open(File zip, String password) {
         return password.isEmpty() ? new ZipFile(zip) : new ZipFile(zip, password.toCharArray());
     }
@@ -121,7 +164,8 @@ public final class ConfigArchive {
     }
 
     /**
-     * Checks that the zip exists, matches the password setting, holds every required entry,
+     * Checks that the zip exists, matches the password setting (with a password, every file must
+     * be AES-encrypted), holds every required entry,
      * and can be decrypted (by a trial extraction of {@link Constants#PUBLIC_KEY_FILE} into
      * {@code scratchDir}, which is deleted again).
      */
@@ -132,8 +176,9 @@ public final class ConfigArchive {
         }
         try {
             ZipFile zipFile = open(zip, password);
-            if (!password.isEmpty() && !zipFile.isEncrypted()) {
-                Log.e(TAG, "ZIP file is not encrypted, but a password was specified.");
+            // Every file, not just one: a plaintext entry would extract without the password.
+            if (!password.isEmpty() && encryptionOf(zipFile) != Encryption.ALL) {
+                Log.e(TAG, "ZIP file is not fully encrypted, but a password was specified.");
                 return Check.NOT_ENCRYPTED_BUT_PASSWORD_SET;
             }
             // Log every missing entry, so one attempt shows all that needs fixing.

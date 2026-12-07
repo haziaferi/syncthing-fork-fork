@@ -9,7 +9,10 @@ import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.AutoBackupWriter
 import com.nutomic.syncthingandroid.backup.BackupFolder
 import com.nutomic.syncthingandroid.service.Constants
+import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason
 import com.nutomic.syncthingandroid.util.ConfigArchive
+import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.model.ZipParameters
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -183,6 +186,48 @@ class RestoreSourcesTest {
         assertThat(RestoreSources.refusesUnencrypted(zip, true, false)).isFalse()
         // An encrypted automatic backup is not refused.
         assertThat(RestoreSources.refusesUnencrypted(backup(at(21, 10, 0), "pw"), false, true)).isFalse()
+    }
+
+    /** Encrypted keys copied from a real backup beside a plaintext config.xml someone else wrote. */
+    private fun mixedBackup(millis: Long): File {
+        val target = backup(millis, "pw")
+        File(source, Constants.CONFIG_FILE).writeText("<configuration><device id=\"OTHER\"/></configuration>")
+        ZipFile(target, "pw".toCharArray()).use { zip ->
+            zip.removeFile(Constants.CONFIG_FILE)
+            zip.addFile(File(source, Constants.CONFIG_FILE), ZipParameters().apply { isEncryptFiles = false })
+        }
+        return target
+    }
+
+    /**
+     * An archive with one plaintext entry is refused everywhere, whether a password is set or
+     * not: the app never writes one, so someone else did (backup R17).
+     */
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun mixedArchive_isRefused_asAutomaticBackupAndAsExportFile() {
+        val zip = mixedBackup(at(20, 10, 0))
+        assertThat(RestoreSources.isEncrypted(zip)).isFalse()
+        assertThat(RestoreSources.refusesUnencrypted(zip, false, true)).isTrue()
+        assertThat(RestoreSources.refusesUnencrypted(zip, true, true)).isTrue()
+        assertThat(RestoreSources.refusesUnencrypted(zip, true, false)).isTrue()
+        // Not "the export file is not encrypted, but a password is set": part of it is.
+        assertThat(RestoreSources.refusalReason(zip, true, true)).isEqualTo(FailureReason.CHECK_FAILED)
+        assertThat(RestoreSources.refusalReason(backup(at(21, 10, 0), ""), true, true))
+            .isEqualTo(FailureReason.EXPORT_NOT_ENCRYPTED)
+        assertThat(RestoreSources.refusalReason(backup(at(22, 10, 0), "pw"), false, true)).isNull()
+    }
+
+    /** The restore reads a private copy, so a file swapped after the checks is not what it extracts. */
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun privateCopy_isUnchangedWhenTheOriginalIsReplaced() {
+        val zip = backup(at(20, 10, 0), "pw")
+        val bytes = zip.readBytes()
+        val copy = RestoreSources.privateCopy(zip, tmp.newFolder("cache"))!!
+        zip.writeBytes(byteArrayOf(1, 2, 3))
+        assertThat(copy.readBytes()).isEqualTo(bytes)
+        assertThat(RestoreSources.privateCopy(File(folder, "missing.zip"), tmp.newFolder("cache2"))).isNull()
     }
 
     // SPEC:auto-config-backup:R17

@@ -13,6 +13,7 @@ import com.nutomic.syncthingandroid.service.Constants;
 import com.nutomic.syncthingandroid.util.ConfigArchive.Check;
 
 import net.lingala.zip4j.ZipFile;
+import net.lingala.zip4j.model.ZipParameters;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -115,6 +116,41 @@ public class ConfigArchiveTest {
         ZipFile z = new ZipFile(zip);
         assertThat(z.getFileHeader("index-v2/sub/000001.log")).isNotNull();
         assertThat(z.getFileHeader(Constants.HTTPS_CERT_FILE)).isNull();
+    }
+
+    /**
+     * The user's own encrypted keys, copied from a real backup, beside a plaintext config.xml
+     * that someone else wrote: zip4j calls the archive encrypted because one entry is.
+     */
+    private void writeMixedZip() throws Exception {
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, Arrays.asList(
+                new File(source, Constants.PRIVATE_KEY_FILE),
+                new File(source, Constants.PUBLIC_KEY_FILE)), "pw");
+        ZipParameters plain = new ZipParameters();
+        plain.setEncryptFiles(false);
+        new ZipFile(zip, "pw".toCharArray()).addFile(new File(source, Constants.CONFIG_FILE), plain);
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    public void check_mixedArchive_withPassword_isRefused() throws Exception {
+        writeMixedZip();
+        assertThat(new ZipFile(zip).isEncrypted()).isTrue();
+        assertThat(ConfigArchive.check(zip, "pw", REQUIRED, scratch))
+                .isEqualTo(Check.NOT_ENCRYPTED_BUT_PASSWORD_SET);
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    public void encryptionOf_noneAllMixed() throws Exception {
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, includes(), "");
+        assertThat(ConfigArchive.encryptionOf(zip)).isEqualTo(ConfigArchive.Encryption.NONE);
+        ConfigArchive.writeZip(zip, includes(), "pw");
+        assertThat(ConfigArchive.encryptionOf(zip)).isEqualTo(ConfigArchive.Encryption.ALL);
+        writeMixedZip();
+        assertThat(ConfigArchive.encryptionOf(zip)).isEqualTo(ConfigArchive.Encryption.MIXED);
     }
 
     @Test
