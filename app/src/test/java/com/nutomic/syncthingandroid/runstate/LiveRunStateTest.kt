@@ -177,10 +177,25 @@ class LiveRunStateTest {
         LiveRunState.onForceChoice(Constants.BTNSTATE_FORCE_STOP)
         assertThat(LiveRunState.current().state).isEqualTo(RunState.PAUSED_BY_YOU)
 
+        // "Run anyway" starts Syncthing; until it does, the fault still reads Stopped (R20).
         LiveRunState.onForceChoice(Constants.BTNSTATE_FORCE_START)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
+        LiveRunState.onServiceState(State.STARTING)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.STARTING)
+        LiveRunState.onServiceState(State.ACTIVE)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.RUNNING_ANYWAY)
+    }
+
+    // SPEC:ui-design:R20
+    @Test
+    fun crashWhileRunningAnyway_isStopped() {
+        LiveRunState.onForceChoice(Constants.BTNSTATE_FORCE_START)
+        LiveRunState.onServiceState(State.ACTIVE)
         assertThat(LiveRunState.current().state).isEqualTo(RunState.RUNNING_ANYWAY)
 
-        LiveRunState.onForceChoice(Constants.BTNSTATE_NO_FORCE_START_STOP)
+        LiveRunState.onServiceState(State.ERROR)
+        LiveRunState.onServiceState(State.DISABLED)
+
         assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
     }
 

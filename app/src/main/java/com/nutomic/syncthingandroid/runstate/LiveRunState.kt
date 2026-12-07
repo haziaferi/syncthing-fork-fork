@@ -150,12 +150,9 @@ object LiveRunState {
     private fun stateOf(service: SyncthingService.State?): RunState = when {
         service == null -> RunState.STOPPED
         fault && (service == SyncthingService.State.DISABLED || service == SyncthingService.State.INIT) ->
-            // A force choice wins over the fault: one tap reaches its state (SPEC:ui-design:R25).
-            when (force) {
-                Constants.BTNSTATE_FORCE_STOP -> RunState.PAUSED_BY_YOU
-                Constants.BTNSTATE_FORCE_START -> RunState.RUNNING_ANYWAY
-                else -> RunState.STOPPED
-            }
+            // "Pause" wins over the fault: Syncthing is stopped, as chosen (SPEC:ui-design:R25).
+            // "Run anyway" does not: it reads Stopped until Syncthing starts again (R20).
+            if (force == Constants.BTNSTATE_FORCE_STOP) RunState.PAUSED_BY_YOU else RunState.STOPPED
         else -> RunState.of(service, force, completion)
     }
 

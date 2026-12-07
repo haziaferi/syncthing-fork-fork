@@ -612,6 +612,11 @@ public class SyncthingService extends Service {
      * Prepares to launch the syncthing binary.
      */
     private void launchStartupTask(SyncthingRunnable.Command srCommand) {
+        if (mImportInProgress) {
+            // A restore is swapping the configuration in; it starts Syncthing when it ends.
+            Log.w(TAG, "launchStartupTask: A restore is running. Not starting now.");
+            return;
+        }
         synchronized (mStateLock) {
             if (mCurrentState != State.DISABLED && mCurrentState != State.INIT) {
                 Log.e(TAG, "launchStartupTask: Wrong state " + mCurrentState + " detected. Cancelling.");
@@ -1184,6 +1189,9 @@ public class SyncthingService extends Service {
             // of them; in a finally, so the hold always ends.
             new Handler(Looper.getMainLooper()).post(() -> {
                 mImportInProgress = false;
+                if (mDestroyed) {
+                    return;
+                }
                 if (mRunConditionMonitor != null) {
                     mRunConditionMonitor.updateShouldRunDecision();
                 }

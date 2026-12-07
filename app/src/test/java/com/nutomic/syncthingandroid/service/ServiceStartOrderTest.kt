@@ -64,6 +64,18 @@ class ServiceStartOrderTest {
         assertThat(service.currentState).isEqualTo(State.DISABLED)
     }
 
+    // Review finding M2 (2026-12-07): no spec rule covers the order yet.
+    @Test
+    fun duringARestore_noOtherPathLaunchesSyncthing() {
+        val service = Robolectric.buildService(SyncthingService::class.java).get()
+        set(service, "mImportInProgress", true)
+
+        // Export, certificate replacement and the resets launch directly; none may mid-restore.
+        call(service, "launchStartupTask", SyncthingRunnable.Command::class.java, SyncthingRunnable.Command.main)
+
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
     // SPEC:ui-design:R32
     @Test
     fun restore_withoutStorageAccess_saysSo() {
