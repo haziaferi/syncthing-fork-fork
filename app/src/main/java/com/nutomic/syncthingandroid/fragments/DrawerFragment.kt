@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
@@ -29,9 +31,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -56,6 +59,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
@@ -70,6 +74,7 @@ import com.nutomic.syncthingandroid.service.SyncthingService
 import com.nutomic.syncthingandroid.service.SyncthingService.OnServiceStateChangeListener
 import com.nutomic.syncthingandroid.settings.SettingsActivity
 import com.nutomic.syncthingandroid.theme.ApplicationTheme
+import com.nutomic.syncthingandroid.theme.LocalUiDensity
 import com.nutomic.syncthingandroid.util.isTelevision
 
 class DrawerFragment : Fragment(), OnServiceStateChangeListener {
@@ -322,39 +327,42 @@ private fun ExitDrawerItem() {
     }
 }
 
-// drawer item wrapper because NavigationDrawerItem doesn't support `enabled`
+/**
+ * A drawer row. Fork: NavigationDrawerItem is fixed at 56 dp, so the drawer drew its own rows to
+ * follow the density setting (SPEC:ui-design:R09): the 24 dp icon plus R09's one-line padding,
+ * 48 dp in Standard and 36 dp in Compact, growing with the text size. Same shape, colours, text
+ * style and spacing as NavigationDrawerItem; a disabled row is greyed and does nothing.
+ */
 @Composable
-private fun DrawerItem(
+internal fun DrawerItem(
     icon: @Composable () -> Unit,
     label: @Composable () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    if (enabled) {
-        NavigationDrawerItem(
-            icon = icon,
-            label = label,
-            onClick = onClick,
-            selected = false,
-            modifier = modifier
-        )
+    val density = LocalUiDensity.current
+    val color = if (enabled) {
+        MaterialTheme.colorScheme.onSurfaceVariant
     } else {
-        val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        Surface(
-            color = Color.Transparent,
-            modifier = modifier
-                .heightIn(min = 56.dp)
-                .fillMaxWidth(),
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(start = 16.dp, end = 24.dp)
+            .padding(vertical = density.rowPadding(1)),
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides color,
+            LocalTextStyle provides MaterialTheme.typography.labelLarge,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 16.dp, end = 24.dp)
-            ) {
-                CompositionLocalProvider(LocalContentColor provides color, content = icon)
-                Spacer(Modifier.width(12.dp))
-                CompositionLocalProvider(LocalContentColor provides color, content = label)
-            }
+            icon()
+            Spacer(Modifier.width(12.dp))
+            label()
         }
     }
 }

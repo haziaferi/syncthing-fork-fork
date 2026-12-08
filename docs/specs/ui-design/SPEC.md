@@ -251,6 +251,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | row, 2 lines | text + 26 dp (70 dp) | text + 12 dp (56 dp) |
 | row, 3 lines | text + 28 dp | text + 14 dp |
 | row, 6 lines or more | text + 32 dp | text + 16 dp |
+| navigation drawer row (its 24 dp icon is the tallest part) | 24 + 24 dp (48 dp) | 24 + 12 dp (36 dp) |
 | section heading, space above its text | 32 dp | 18 dp |
 | section heading, space below its text | 16 dp | 8 dp |
 | horizontal margin | 16 dp | 16 dp |
@@ -261,7 +262,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Not:** Material 3's 56 dp one-line item as Standard: the owner asked that Standard not be airy.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-08 · owner · drawer rows follow the density
 
 ### D-R10 · One token set for both stacks
 
