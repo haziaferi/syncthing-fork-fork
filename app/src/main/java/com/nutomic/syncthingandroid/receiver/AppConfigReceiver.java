@@ -45,15 +45,20 @@ public class AppConfigReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        // The receiver is exported, so any app can send it an intent with no action or a foreign one.
+        String intentAction = actionSuffix(intent.getAction(), context.getPackageName());
+        if (intentAction == null) {
+            Log.w(TAG, "Ignored intent with action \"" + intent.getAction() + "\"");
+            return;
+        }
         ((SyncthingApp) context.getApplicationContext()).component().inject(this);
-        String intentAction = intent.getAction().replaceFirst(context.getPackageName(), "");
         if (!getPrefBroadcastServiceControl(context)) {
             switch (intentAction) {
                 case ACTION_FOLLOW:
                 case ACTION_START:
                 case ACTION_STOP:
                     Log.w(TAG, "Ignored intent action \"" + intentAction +
-                                "\". Enable Settings > Experimental > Service Control by Broadcast if you like to control syncthing remotely.");
+                                "\". Enable Settings > Behaviour > Service Control by Broadcast if you like to control syncthing remotely.");
                     break;
             }
             return;
@@ -63,12 +68,12 @@ public class AppConfigReceiver extends BroadcastReceiver {
             case ACTION_FOLLOW:
                 Log.d(TAG, "followRunConditions by intent");
                 setPrefBtnStateForceStartStopAndNotify(context, Constants.BTNSTATE_NO_FORCE_START_STOP);
-                BootReceiver.startServiceCompat(context);
+                startServiceFromBroadcast(context);
                 break;
             case ACTION_START:
                 Log.d(TAG, "forceStart by intent");
                 setPrefBtnStateForceStartStopAndNotify(context, Constants.BTNSTATE_FORCE_START);
-                BootReceiver.startServiceCompat(context);
+                startServiceFromBroadcast(context);
                 break;
             case ACTION_STOP:
                 Log.d(TAG, "forceStop by intent");
@@ -77,6 +82,30 @@ public class AppConfigReceiver extends BroadcastReceiver {
             default:
                 Log.w(TAG, "invalid intent action: " + intentAction);
         }
+    }
+
+    /**
+     * Starts the service, or logs why Android refused. From Android 12 an app in the background may
+     * start a foreground service only with an exemption, such as ignoring battery optimisation; without
+     * one the start throws, and the receiver would crash the app. The force choice is already saved,
+     * so the service applies it the next time it starts.
+     */
+    static boolean startServiceFromBroadcast(Context context) {
+        try {
+            BootReceiver.startServiceCompat(context);
+            return true;
+        } catch (IllegalStateException e) {
+            Log.w(TAG, "Android did not let the broadcast start the service", e);
+            return false;
+        }
+    }
+
+    /** The part of {@code action} after this app's package name, or null when it does not start with it. */
+    static String actionSuffix(String action, String packageName) {
+        if (action == null || !action.startsWith(packageName)) {
+            return null;
+        }
+        return action.substring(packageName.length());
     }
 
     private static boolean getPrefBroadcastServiceControl(Context context) {
