@@ -98,3 +98,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-06 · R32 · changed · a restore refused for an unencrypted export file offers "Change password", opening the dialog as from the password row · owner
 - 2026-12-08 · R09 · changed · the navigation drawer's rows follow the density too: 48 dp Standard, 36 dp Compact · owner
 - 2026-12-08 · R33 · changed · the password is typed twice and needs at least 4 characters of any kind before Save · owner
+- 2026-12-08 · R31 · changed · restore rows say whose backup they are; "Newest" marks this phone's own newest · owner

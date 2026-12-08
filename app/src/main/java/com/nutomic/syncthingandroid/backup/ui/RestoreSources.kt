@@ -7,6 +7,8 @@ import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason
 import com.nutomic.syncthingandroid.backup.AutoBackupWriter
 import com.nutomic.syncthingandroid.backup.BackupFolder
+import com.nutomic.syncthingandroid.backup.DeviceTag
+import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.util.ConfigArchive
 import net.lingala.zip4j.exception.ZipException
 import java.io.File
@@ -14,17 +16,60 @@ import java.io.IOException
 import java.util.Locale
 import java.util.TimeZone
 
-/** One automatic backup in the restore list; [newest] is true on the first (spec ui-design R31). */
-data class RestoreEntry(val file: File, val timeMillis: Long, val newest: Boolean)
+/** Whose backup a restore row is, from the device tag in its name (spec auto-config-backup R12). */
+enum class BackupOrigin { THIS_DEVICE, OTHER_DEVICE, UNTAGGED }
+
+/**
+ * One automatic backup in the restore list (spec ui-design R31). [newest] is true on this
+ * phone's own newest backup only; [tag] is the device tag in the name, null when untagged.
+ */
+data class RestoreEntry(
+    val file: File,
+    val timeMillis: Long,
+    val newest: Boolean,
+    val origin: BackupOrigin = BackupOrigin.THIS_DEVICE,
+    val tag: String? = null,
+)
 
 /** What the restore rows list and say (spec ui-design R28, R31). */
 object RestoreSources {
 
-    /** The automatic backups in the backup folder, newest first. */
+    /**
+     * Every automatic backup in the backup folder, newest first, each marked with whose it is
+     * against [ownTag], this phone's device tag ([ownTag]; null when it cannot be read).
+     */
     @JvmStatic
-    fun list(prefs: SharedPreferences, sharedStorageRoot: File): List<RestoreEntry> =
-        BackupFolder.list(AutoBackupPrefs.backupFolder(prefs, sharedStorageRoot))
-            .mapIndexed { i, file -> RestoreEntry(file, BackupFolder.stampMillis(file), i == 0) }
+    fun list(prefs: SharedPreferences, sharedStorageRoot: File, ownTag: String?): List<RestoreEntry> {
+        val files = BackupFolder.list(AutoBackupPrefs.backupFolder(prefs, sharedStorageRoot))
+        val ownNewest = files.firstOrNull { ownTag != null && BackupFolder.tag(it) == ownTag }
+        return files.map { file ->
+            val tag = BackupFolder.tag(file)
+            val origin = when {
+                tag == null -> BackupOrigin.UNTAGGED
+                tag == ownTag -> BackupOrigin.THIS_DEVICE
+                else -> BackupOrigin.OTHER_DEVICE
+            }
+            RestoreEntry(file, BackupFolder.stampMillis(file), file == ownNewest, origin, tag)
+        }
+    }
+
+    /** This phone's device tag, or null when its certificate cannot be read. Reads a file. */
+    @JvmStatic
+    fun ownTag(filesDir: File): String? = try {
+        DeviceTag.of(File(filesDir, Constants.PUBLIC_KEY_FILE))
+    } catch (e: IOException) {
+        null
+    }
+
+    /** The second line of a restore row (spec ui-design R31), or null for none. */
+    @JvmStatic
+    fun rowSummary(res: Resources, entry: RestoreEntry): String? = when {
+        entry.origin == BackupOrigin.OTHER_DEVICE ->
+            res.getString(R.string.fork_backup_restore_other_device, entry.tag)
+        entry.origin == BackupOrigin.UNTAGGED -> res.getString(R.string.fork_backup_restore_untagged)
+        entry.newest -> res.getString(R.string.fork_backup_restore_newest)
+        else -> null
+    }
 
     /**
      * True when the confirmation needs a password field: none is set for an automatic backup,

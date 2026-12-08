@@ -97,7 +97,9 @@ fun RestoreBackupScreen() {
     var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(reload) {
-        entries = withContext(Dispatchers.IO) { RestoreSources.list(prefs, root) }
+        entries = withContext(Dispatchers.IO) {
+            RestoreSources.list(prefs, root, RestoreSources.ownTag(context.filesDir))
+        }
     }
 
     /**
@@ -199,8 +201,7 @@ fun RestoreBackupScreen() {
                         enabled = rowsEnabled,
                         summary = when {
                             !rowsEnabled -> { { Text(RestoreSources.disabledSummary(res)) } }
-                            entry.newest -> { { Text(stringResource(R.string.fork_backup_restore_newest)) } }
-                            else -> null
+                            else -> RestoreSources.rowSummary(res, entry)?.let { text -> { Text(text) } }
                         },
                         onClick = { choose(entry.file, entry.timeMillis, false) },
                     )

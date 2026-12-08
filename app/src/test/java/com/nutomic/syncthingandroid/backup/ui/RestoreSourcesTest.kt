@@ -8,6 +8,7 @@ import com.google.common.truth.Truth.assertThat
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.AutoBackupWriter
 import com.nutomic.syncthingandroid.backup.BackupFolder
+import com.nutomic.syncthingandroid.backup.DeviceTagTest
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason
 import com.nutomic.syncthingandroid.util.ConfigArchive
@@ -31,6 +32,10 @@ class RestoreSourcesTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    private companion object {
+        const val OWN = "NC3LI5P"
+    }
 
     private val utc = TimeZone.getTimeZone("UTC")
     private lateinit var context: Context
@@ -58,8 +63,8 @@ class RestoreSourcesTest {
             set(2026, Calendar.NOVEMBER, day, hour, minute)
         }.timeInMillis
 
-    private fun backup(millis: Long, password: String = ""): File {
-        val target = BackupFolder.nextFile(folder, null, millis)
+    private fun backup(millis: Long, password: String = "", tag: String? = OWN): File {
+        val target = BackupFolder.nextFile(folder, tag, millis)
         ConfigArchive.writeZip(
             target,
             AutoBackupWriter.REQUIRED_ENTRIES.map { File(source, it) },
@@ -80,7 +85,7 @@ class RestoreSourcesTest {
         File(folder, "config.zip").writeText("manual")
         File(folder, "config-auto-20261125T100000Z.zip.tmp").writeText("partial")
 
-        val list = RestoreSources.list(prefs, storage)
+        val list = RestoreSources.list(prefs, storage, OWN)
 
         assertThat(list.map { it.file }).containsExactly(newest, middle, old).inOrder()
         assertThat(list.map { it.newest }).containsExactly(true, false, false).inOrder()
@@ -92,7 +97,47 @@ class RestoreSourcesTest {
     @Test
     fun list_noFolderGivesNothing() {
         folder.deleteRecursively()
-        assertThat(RestoreSources.list(prefs, storage)).isEmpty()
+        assertThat(RestoreSources.list(prefs, storage, OWN)).isEmpty()
+    }
+
+    // SPEC:ui-design:R31 ("Newest" is this phone's own; other phones' and untagged rows say so)
+    @Test
+    fun list_marksOriginAndOwnNewest() {
+        val ownOld = backup(at(20, 10, 0))
+        val ownNewest = backup(at(22, 10, 0))
+        val untagged = backup(at(23, 10, 0), tag = null)
+        val other = backup(at(24, 10, 0), tag = "ABCDEFG")
+
+        val list = RestoreSources.list(prefs, storage, OWN)
+
+        assertThat(list.map { it.file }).containsExactly(other, untagged, ownNewest, ownOld).inOrder()
+        assertThat(list.map { it.origin }).containsExactly(
+            BackupOrigin.OTHER_DEVICE, BackupOrigin.UNTAGGED, BackupOrigin.THIS_DEVICE, BackupOrigin.THIS_DEVICE,
+        ).inOrder()
+        assertThat(list.map { it.newest }).containsExactly(false, false, true, false).inOrder()
+
+        val res = context.resources
+        assertThat(list.map { RestoreSources.rowSummary(res, it) }).containsExactly(
+            "From another device (ABCDEFG)", "No device tag", "Newest", null,
+        ).inOrder()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun list_ownTagUnreadable_noRowIsNewest() {
+        backup(at(20, 10, 0))
+        val list = RestoreSources.list(prefs, storage, null)
+        assertThat(list.single().origin).isEqualTo(BackupOrigin.OTHER_DEVICE)
+        assertThat(list.single().newest).isFalse()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun ownTag_readsCertificate_orNull() {
+        val files = tmp.newFolder("files")
+        assertThat(RestoreSources.ownTag(files)).isNull()
+        File(files, Constants.PUBLIC_KEY_FILE).writeText(DeviceTagTest.fixtureCertPem())
+        assertThat(RestoreSources.ownTag(files)).isEqualTo(DeviceTagTest.FIXTURE_TAG)
     }
 
     // SPEC:ui-design:R28

@@ -805,12 +805,13 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 
 ### D-R31 · Restore list and dialogs
 
-**Rule:** "Restore a backup" opens a list of the backups, newest first, each row giving the date and time and, on the newest, "Newest". Choosing one opens a confirmation; a password field joins the confirmation when the set password does not open that backup.
+**Rule:** "Restore a backup" opens a list of the backups, newest first, each row giving the date and time and a second line that says whose backup it is: "Newest" on this phone's own newest, nothing on its older ones. Choosing one opens a confirmation; a password field joins the confirmation when the set password does not open that backup.
 
 **Values:**
 
 | Part | Words |
 |---|---|
+| row, second line | "Newest" on this phone's newest backup; "From another device (ABCDEFG)" with the other phone's device tag (auto-config-backup R12); "No device tag" on a backup named before tags; none on this phone's older backups |
 | empty list | "No backups in Internal storage/backups/syncthing/auto. Copy your backup files there, or restore from an export file." with the action "Restore from export file" |
 | confirmation title | "Restore this backup?" |
 | confirmation body | "Your setup is replaced with the one from 24 Nov 2026, 21:40, and this phone takes over that setup's device ID. Turn Syncthing off on the old phone first. If the restore fails, nothing changes." |
@@ -818,11 +819,11 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 | buttons | "Cancel", "Restore" |
 | result | snackbar "Backup restored" or "Restore failed: wrong password" |
 
-**Evidence:** Critique, 2026-11-25: the empty state was undesigned and the device-ID handover was not warned about (both confirmed).
+**Evidence:** Critique, 2026-11-25: the empty state was undesigned and the device-ID handover was not warned about (both confirmed). Owner, 2026-12-08: with several phones syncing one backup folder, "Newest" could mark another phone's backup, whose restore takes over that phone's device ID.
 
-**Acceptance:** On the device run, restoring the second-newest backup onto a cleared debug install shows the confirmation with the password field and ends with "Backup restored".
+**Acceptance:** A unit test lists backups of this phone, of another phone and untagged, and gets each row's second line from the values table. On the device run, restoring the second-newest backup onto a cleared debug install shows the confirmation with the password field and ends with "Backup restored".
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-08 · owner · rows say whose backup they are; "Newest" is this phone's own
 
 ### D-R32 · Manual export and import feedback
 
@@ -1007,7 +1008,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 - R28 · Backup screen layout: The screen shows the rows in this order with these words; a TalkBack walk reads each row's title and summary.
 - R29 · Automatic backup status: A unit test of the summary builder returns each row's text for its state.
 - R30 · Backup failure row: With each failure recorded, the row shows its title and action, and selecting it opens the listed target; selecting the switch row still toggles the switch.
-- R31 · Restore list and dialogs: On the device run, restoring the second-newest backup onto a cleared debug install shows the confirmation with the password field and ends with "Backup restored".
+- R31 · Restore list and dialogs: A unit test lists backups of this phone, of another phone and untagged, and gets each row's second line from the values table. On the device run, restoring the second-newest backup onto a cleared debug install shows the confirmation with the password field and ends with "Backup restored".
 - R32 · Manual export and import feedback: After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
 - R33 · Backup password dialog: Both fields mask their input until the toggle is selected; a unit test finds "Save" refused for 3 characters and for two different entries, and allowed for 4 matching characters; removing the password turns automatic backup off (backup R19).
 - R34 · Backup on Status and in the notification: With a failure recorded, Status shows the card; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
