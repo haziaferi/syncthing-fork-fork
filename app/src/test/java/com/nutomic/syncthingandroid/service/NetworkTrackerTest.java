@@ -161,6 +161,24 @@ public class NetworkTrackerTest {
         assertThat(state.roaming).isFalse();
     }
 
+    // SPEC:run-conditions:R03 — a Wi-Fi connect fires several callbacks in a row; the listener,
+    // which reads the networks afresh, is told once.
+    @Test
+    public void callbackBurst_notifiesOnce() {
+        tracker.start();
+        shadowOf(Looper.getMainLooper()).idle();
+        int before = notified;
+        Network wifi = ShadowNetwork.newInstance(3);
+        NetworkCapabilities wifiCaps = caps(NetworkCapabilities.TRANSPORT_WIFI);
+        connected(wifi, ConnectivityManager.TYPE_WIFI, wifiCaps);
+        callback().onCapabilitiesChanged(wifi, wifiCaps);
+        callback().onCapabilitiesChanged(wifi, caps(NetworkCapabilities.TRANSPORT_WIFI,
+                NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        defaultCallback().onAvailable(wifi);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertThat(notified).isEqualTo(before + 1);
+    }
+
     @Test
     public void lost_notifies_snapshotDropsNetwork() {
         tracker.start();

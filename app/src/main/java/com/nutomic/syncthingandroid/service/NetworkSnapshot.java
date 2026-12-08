@@ -20,7 +20,8 @@ public final class NetworkSnapshot {
         for (NetworkState n : physical) {
             switch (n.kind) {
                 case WIFI:
-                    if (wifi == null || (!wifi.validated && n.validated)) {
+                    // The default Wi-Fi carries the traffic (R08); otherwise a validated one.
+                    if (wifi == null || n.isDefault || (!wifi.isDefault && !wifi.validated && n.validated)) {
                         wifi = n;
                     }
                     break;

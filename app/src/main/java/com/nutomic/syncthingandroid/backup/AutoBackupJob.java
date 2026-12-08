@@ -50,6 +50,9 @@ public final class AutoBackupJob {
         AutoBackupWriter.Outcome outcome;
         try {
             File filesDir = context.getFilesDir();
+            // Read before the blocked check: an import that starts after the check and ends
+            // before the writer's last step then still changes the generation (R14).
+            final int generation = AutoBackupGate.generation();
             if (AutoBackupGate.isBlocked(filesDir)) {
                 // A manual export or import is running, or a rollback is unfinished (R14).
                 AutoBackupScheduler.scheduleIn(context, AutoBackupScheduler.DEBOUNCE_MS);
@@ -57,7 +60,6 @@ public final class AutoBackupJob {
             }
             // Taken before the run, so a change made during it is recorded afresh.
             pendingSince = AutoBackupScheduler.takePendingChange(context);
-            final int generation = AutoBackupGate.generation();
             outcome = new AutoBackupWriter(
                     filesDir,
                     Environment.getExternalStorageDirectory(),

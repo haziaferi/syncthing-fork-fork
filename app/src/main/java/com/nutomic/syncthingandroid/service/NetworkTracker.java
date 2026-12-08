@@ -47,6 +47,7 @@ final class NetworkTracker {
     private final ConnectivityManager mConnectivityManager;
     private final Listener mListener;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mNotify = this::notifyListener;
     /**
      * Capabilities as the callback delivered them, kept for the Wi-Fi name (API 31+ includes
      * it only there). Guarded by itself; written on the connectivity thread.
@@ -242,7 +243,14 @@ final class NetworkTracker {
     }
 
     private void changed() {
-        mMainHandler.post(mListener::onNetworksChanged);
+        // A Wi-Fi connect fires several callbacks in a row; the listener reads the networks
+        // afresh, so one notification for the burst loses nothing.
+        mMainHandler.removeCallbacks(mNotify);
+        mMainHandler.post(mNotify);
+    }
+
+    private void notifyListener() {
+        mListener.onNetworksChanged();
     }
 
     /**

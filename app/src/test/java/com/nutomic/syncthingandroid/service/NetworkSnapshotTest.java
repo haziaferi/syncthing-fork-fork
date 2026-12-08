@@ -98,4 +98,16 @@ public class NetworkSnapshotTest {
         assertThat(d.wifiValidated).isTrue();
         assertThat(d.wifiMetered).isFalse();
     }
+
+    // SPEC:run-conditions:R08 — a second, validated Wi-Fi that does not carry the traffic does not
+    // decide the metered state or the Wi-Fi name, in either order.
+    @Test
+    public void fill_twoWifi_defaultOneCounts() {
+        NetworkState other = wifi(false, true, false, "\"Other\"");
+        NetworkState used = wifi(true, true, true, "\"Home\"");
+        for (DeviceConditions d : Arrays.asList(fill(other, used), fill(used, other))) {
+            assertThat(d.wifiSsid).isEqualTo("\"Home\"");
+            assertThat(d.wifiMetered).isTrue();
+        }
+    }
 }
