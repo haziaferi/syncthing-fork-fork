@@ -2,6 +2,8 @@
 <!-- The fork's own wording (spec R41). Upstream's strings.xml is not edited. -->
 <resources>
     <string name="fork_broadcast_service_control_warning">While this is on, any app on this phone can start or stop syncing.</string>
+    <string name="fork_permission_sync_status_label">see when Syncthing folders finish syncing</string>
+    <string name="fork_permission_sync_status_description">Lets the app learn when a Syncthing folder has finished syncing, with the folder\'s name and path.</string>
     <string name="fork_ui_density_title">Density</string>
     <string name="fork_ui_density_standard">Standard</string>
     <string name="fork_ui_density_compact">Compact</string>

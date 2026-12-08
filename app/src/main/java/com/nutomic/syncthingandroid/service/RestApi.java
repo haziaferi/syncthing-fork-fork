@@ -1139,28 +1139,43 @@ public class RestApi {
     }
 
     private void sendBroadcastToApps(Intent intent) {
+        sendBroadcastToApps(mContext.getApplicationContext(), intent);
+    }
+
+    /**
+     * The action and the permission carry this app's package name in front, as the manifest
+     * declares them (${applicationId}.permission.RECEIVE_SYNC_STATUS). Without it the broadcast
+     * required a permission no app can hold, so no subscriber ever received it.
+     */
+    static void sendBroadcastToApps(Context context, Intent intent) {
         String[] packageIdList = {
             // "com.example.syncthingreceiver",
             "org.decsync.cc"
         };
+        String packageName = context.getPackageName();
         // intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
         for (String packageId : packageIdList) {
             intent.setPackage(packageId);
-            ((SyncthingApp) mContext.getApplicationContext()).sendBroadcast(intent, PERMISSION_RECEIVE_SYNC_STATUS);
+            context.sendBroadcast(intent, packageName + PERMISSION_RECEIVE_SYNC_STATUS);
         }
     }
 
     public void sendBroadcastFolderSyncComplete(String deviceId, 
                                                     final Folder folder, 
                                                     final String folderState) {
+        sendBroadcastToApps(folderSyncCompleteIntent(mContext.getPackageName(), deviceId, folder, folderState));
+    }
+
+    static Intent folderSyncCompleteIntent(String packageName, String deviceId,
+                                           final Folder folder, final String folderState) {
         Intent intent = new Intent();
-        intent.setAction(ACTION_NOTIFY_FOLDER_SYNC_COMPLETE);
+        intent.setAction(packageName + ACTION_NOTIFY_FOLDER_SYNC_COMPLETE);
         intent.putExtra("deviceId", deviceId);
         intent.putExtra("folderId", folder.id);
         intent.putExtra("folderLabel", folder.label);
         intent.putExtra("folderPath", folder.path);
         intent.putExtra("folderState", folderState);
-        sendBroadcastToApps(intent);
+        return intent;
     }
 
     /**
