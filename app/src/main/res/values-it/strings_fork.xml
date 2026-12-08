@@ -149,6 +149,9 @@
     <string name="fork_backup_password_field">Password</string>
     <string name="fork_backup_password_show">Mostra la password</string>
     <string name="fork_backup_password_hide">Nascondi la password</string>
+    <string name="fork_backup_password_confirm_field">Conferma la password</string>
+    <string name="fork_backup_password_too_short">Almeno 4 caratteri.</string>
+    <string name="fork_backup_password_mismatch">Le password non coincidono.</string>
     <string name="fork_action_cancel">Annulla</string>
     <string name="fork_action_save">Salva</string>
     <string name="fork_backup_restore_confirm_title">Ripristinare questo backup?</string>

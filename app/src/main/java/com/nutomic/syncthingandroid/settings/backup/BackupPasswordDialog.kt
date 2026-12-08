@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.backup.ui.PasswordDialogModel
+import com.nutomic.syncthingandroid.backup.ui.PasswordRules
 
 /** The backup password dialog (spec ui-design R33): explains, then asks. */
 @Composable
@@ -36,6 +37,10 @@ fun BackupPasswordDialog(
     onDismiss: () -> Unit,
 ) {
     var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    val problem = PasswordRules.problem(password, confirm)
+    // The mismatch shows once the second field has as many characters as the first.
+    val showMismatch = problem == PasswordRules.Problem.MISMATCH && confirm.length >= password.length
     var visible by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
@@ -56,6 +61,7 @@ fun BackupPasswordDialog(
                     visualTransformation =
                         if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    supportingText = { Text(stringResource(R.string.fork_backup_password_too_short)) },
                     trailingIcon = {
                         IconButton(onClick = { visible = !visible }) {
                             Icon(
@@ -67,6 +73,19 @@ fun BackupPasswordDialog(
                             )
                         }
                     },
+                )
+                OutlinedTextField(
+                    value = confirm,
+                    onValueChange = { confirm = it },
+                    label = { Text(stringResource(R.string.fork_backup_password_confirm_field)) },
+                    singleLine = true,
+                    visualTransformation =
+                        if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    isError = showMismatch,
+                    supportingText = if (showMismatch) {
+                        { Text(stringResource(R.string.fork_backup_password_mismatch)) }
+                    } else null,
                 )
                 if (model.showRemove) {
                     Text(
@@ -80,7 +99,7 @@ fun BackupPasswordDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(password) }) {
+            TextButton(onClick = { onSave(password) }, enabled = problem == null) {
                 Text(stringResource(R.string.fork_action_save))
             }
         },

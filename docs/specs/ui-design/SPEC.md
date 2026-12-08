@@ -857,7 +857,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 
 ### D-R33 · Backup password dialog
 
-**Rule:** The password dialog explains, then asks. The field is masked, with a show toggle inside the field.
+**Rule:** The password dialog explains, then asks. The password is typed twice, in two masked fields that one show toggle reveals together. "Save" stays off until the password has at least 4 characters, of any kind, and both fields match.
 
 **Values:**
 
@@ -866,14 +866,16 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 | title | "Backup password" |
 | explanation | "Encrypts the device key in every export and backup. You need it to restore. Older backups keep the password they were made with." |
 | buttons | "Cancel", "Save" |
+| fields | "Password", with "At least 4 characters." under it; "Confirm password" |
+| when the two differ | "The passwords don't match." under the second field, once it is as long as the first |
 | when a password is set | a "Remove password" text button, with "Automatic backup turns off without a password." above it |
 | when opened by the switch with no password set | title "Set a backup password", with "Automatic backup needs a password." before the explanation; "Save" turns the switch on |
 
-**Evidence:** Owner approval, 2026-11-25. Today the field is plain text (`SettingsImportExportScreen.kt:167-200`).
+**Evidence:** Owner approval, 2026-11-25. Minimum length and confirm field: owner, 2026-12-07 and 2026-12-08 (code review item 9: zip4j's key derivation is fixed at 1,000 iterations, and a mistyped password locks every backup made with it).
 
-**Acceptance:** The field masks its input until the toggle is selected; removing the password turns automatic backup off (backup R19).
+**Acceptance:** Both fields mask their input until the toggle is selected; a unit test finds "Save" refused for 3 characters and for two different entries, and allowed for 4 matching characters; removing the password turns automatic backup off (backup R19).
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-08 · owner · minimum length and confirm field
 
 ### D-R34 · Backup on Status and in the notification
 
@@ -1007,7 +1009,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 - R30 · Backup failure row: With each failure recorded, the row shows its title and action, and selecting it opens the listed target; selecting the switch row still toggles the switch.
 - R31 · Restore list and dialogs: On the device run, restoring the second-newest backup onto a cleared debug install shows the confirmation with the password field and ends with "Backup restored".
 - R32 · Manual export and import feedback: After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
-- R33 · Backup password dialog: The field masks its input until the toggle is selected; removing the password turns automatic backup off (backup R19).
+- R33 · Backup password dialog: Both fields mask their input until the toggle is selected; a unit test finds "Save" refused for 3 characters and for two different entries, and allowed for 4 matching characters; removing the password turns automatic backup off (backup R19).
 - R34 · Backup on Status and in the notification: With a failure recorded, Status shows the card; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
 - R36 · Floors and targets: Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme; a unit test finds onSurface, onSurfaceVariant, primary, error, secondary and tertiary at 7:1 on surface, every surface container step and surfaceVariant, every label at 7:1 on its fill (the snackbar action, inversePrimary on inverseSurface, included), and outline and the status icons at 3:1 on the same backgrounds, for the brand scheme and wallpaper schemes from six seeds (blue, red, grey, green, yellow, purple) at levels 0.5 and 1.0, light and dark.
 - R37 · TV parity: On a TV build, every row of the backup screen and every navigation rail item is reached by D-pad up and down alone.
