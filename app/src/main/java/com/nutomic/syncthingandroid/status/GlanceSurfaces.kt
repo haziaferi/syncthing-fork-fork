@@ -1,11 +1,14 @@
 package com.nutomic.syncthingandroid.status
 
+import android.app.UiModeManager
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentCallbacks
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -16,6 +19,8 @@ import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.theme.UiPrefs
+import com.nutomic.syncthingandroid.theme.WallpaperScheme
+import java.util.concurrent.Executor
 
 /**
  * Keeps the home-screen widget (SPEC:ui-design:R26) and the launcher shortcuts
@@ -34,6 +39,13 @@ object GlanceSurfaces {
     /** The night bits, locales and text size of the configuration the widget was last drawn for. */
     private var lastConfig: Triple<Int, String, Float>? = null
 
+    /** The wallpaper seed colour and contrast level the widget was last drawn with. */
+    private var lastColours: Pair<Int, Double>? = null
+
+    /** Replaces [coloursOf] in tests, which cannot change the system's wallpaper colours. */
+    @VisibleForTesting
+    internal var coloursForTest: ((Context) -> Pair<Int, Double>)? = null
+
     /**
      * Removes what [install] added; null until it ran. It also keeps the listeners alive, as
      * SharedPreferences holds its listeners only weakly.
@@ -51,6 +63,7 @@ object GlanceSurfaces {
         }
         val app = context.applicationContext
         lastConfig = shownOf(app.resources.configuration)
+        lastColours = coloursOf(app)
 
         // Redraws are posted: the run-state listener can be called while SyncthingService holds
         // its state lock, and drawing calls into the system and builds colour schemes.
@@ -88,8 +101,12 @@ object GlanceSurfaces {
                 val shown = shownOf(newConfig)
                 if (shown != lastConfig) {
                     lastConfig = shown
+                    lastColours = coloursOf(app)
                     mainHandler.post(redraw)
                     mainHandler.post(shortcuts)
+                } else {
+                    // A new wallpaper's colours reach the app as a configuration change too.
+                    coloursChanged(app)
                 }
             }
 
@@ -98,10 +115,16 @@ object GlanceSurfaces {
         }
         app.registerComponentCallbacks(config)
 
+        // A new wallpaper or system contrast changes the colours the widget draws with when it
+        // follows the wallpaper (SPEC:ui-design:R04, R26). These callbacks catch the changes that
+        // no configuration change reports.
+        val removeColourListeners = addColourListeners(app)
+
         uninstall = {
             LiveRunState.removeListener(runState)
             prefs.unregisterOnSharedPreferenceChangeListener(pref)
             app.unregisterComponentCallbacks(config)
+            removeColourListeners()
             mainHandler.removeCallbacks(redraw)
             mainHandler.removeCallbacks(shortcuts)
         }
@@ -109,6 +132,61 @@ object GlanceSurfaces {
         // A widget drawn by a process that has since died shows that process's last state.
         mainHandler.post(redraw)
         mainHandler.post(shortcuts)
+    }
+
+    /**
+     * Redraws when the wallpaper seed colour or the contrast level differs from the last drawing.
+     * Called on the main thread; returns whether it redrew.
+     */
+    @VisibleForTesting
+    internal fun coloursChanged(context: Context): Boolean {
+        val colours = coloursOf(context)
+        if (colours == lastColours) {
+            return false
+        }
+        lastColours = colours
+        mainHandler.post { redraw(context) }
+        return true
+    }
+
+    private fun coloursOf(context: Context): Pair<Int, Double> {
+        coloursForTest?.let { return it(context) }
+        // Wallpaper colours exist from Android 12; below that the widget draws the brand palette.
+        if (Build.VERSION.SDK_INT < 31) {
+            return 0 to 0.5
+        }
+        return try {
+            WallpaperScheme.seed(context) to WallpaperScheme.contrastLevel(context)
+        } catch (e: RuntimeException) {
+            0 to 0.5
+        }
+    }
+
+    /** Registers the wallpaper-colour (API 27+) and contrast (API 34+) callbacks; returns their removal. */
+    private fun addColourListeners(app: Context): () -> Unit {
+        val removals = mutableListOf<() -> Unit>()
+        val onMain = Executor { mainHandler.post(it) }
+        if (Build.VERSION.SDK_INT >= 27) {
+            val wallpaper = app.getSystemService(WallpaperManager::class.java)
+            if (wallpaper != null) {
+                val listener = WallpaperManager.OnColorsChangedListener { _, _ -> coloursChanged(app) }
+                try {
+                    wallpaper.addOnColorsChangedListener(listener, mainHandler)
+                    removals += { wallpaper.removeOnColorsChangedListener(listener) }
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "Could not listen for wallpaper colours", e)
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            val uiMode = app.getSystemService(UiModeManager::class.java)
+            if (uiMode != null) {
+                val listener = UiModeManager.ContrastChangeListener { coloursChanged(app) }
+                uiMode.addContrastChangeListener(onMain, listener)
+                removals += { uiMode.removeContrastChangeListener(listener) }
+            }
+        }
+        return { removals.forEach { it() } }
     }
 
     /** Publishes the launcher shortcuts for the stored force choice. */
@@ -150,6 +228,8 @@ object GlanceSurfaces {
         uninstall = null
         lastDrawn = null
         lastConfig = null
+        lastColours = null
+        coloursForTest = null
         drawsForTest = null
     }
 }

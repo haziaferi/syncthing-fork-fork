@@ -319,6 +319,44 @@ class RunStateWidgetTest {
         assertThat(draws).hasSize(1)
     }
 
+    // SPEC:ui-design:R04 — a new wallpaper reaches the app as a configuration change that keeps
+    // the night bits, locales and text size; the widget redraws only if its colours changed.
+    @Test
+    fun wallpaperColourChange_redrawsOnConfigurationChange() {
+        var colours = 0x112233 to 0.5
+        GlanceSurfaces.coloursForTest = { colours }
+        installWithOneWidget()
+        val app = context as Application
+        val same = Configuration(context.resources.configuration)
+
+        app.onConfigurationChanged(same)
+        idle()
+        assertThat(draws).isEmpty()
+        colours = 0x445566 to 0.5
+        app.onConfigurationChanged(Configuration(same))
+        idle()
+        assertThat(draws).hasSize(1)
+        app.onConfigurationChanged(Configuration(same))
+        idle()
+        assertThat(draws).hasSize(1)
+    }
+
+    // SPEC:ui-design:R04 — high contrast (level 1.0) is picked up from the contrast callback.
+    @Test
+    fun contrastChange_redrawsOnce() {
+        var colours = 0x112233 to 0.5
+        GlanceSurfaces.coloursForTest = { colours }
+        installWithOneWidget()
+
+        assertThat(GlanceSurfaces.coloursChanged(context)).isFalse()
+        colours = 0x112233 to 1.0
+        assertThat(GlanceSurfaces.coloursChanged(context)).isTrue()
+        // The wallpaper callback may report the same change again: no second drawing.
+        assertThat(GlanceSurfaces.coloursChanged(context)).isFalse()
+        idle()
+        assertThat(draws).hasSize(1)
+    }
+
     // SPEC:ui-design:R26 — the text size moves the 4 x 1 switch, so a text size change redraws.
     @Test
     fun fontScaleChange_redraws() {
