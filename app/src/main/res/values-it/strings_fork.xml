@@ -2,6 +2,8 @@
 <!-- Le parole del fork (specifica R41). Il file strings.xml originale non viene modificato. -->
 <resources>
     <string name="fork_broadcast_service_control_warning">Finché è attivo, qualsiasi app su questo telefono può avviare o fermare la sincronizzazione.</string>
+    <string name="fork_permission_sync_status_label">vedere quando le cartelle di Syncthing finiscono di sincronizzarsi</string>
+    <string name="fork_permission_sync_status_description">Consente all\'app di sapere quando una cartella di Syncthing ha finito di sincronizzarsi, con il nome e il percorso della cartella.</string>
     <string name="fork_ui_density_title">Densità</string>
     <string name="fork_ui_density_standard">Standard</string>
     <string name="fork_ui_density_compact">Compatta</string>
