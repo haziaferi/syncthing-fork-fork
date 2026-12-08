@@ -1,6 +1,7 @@
 package com.nutomic.syncthingandroid.service
 
 import android.app.Application
+import android.os.Looper
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -12,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -103,6 +105,41 @@ class ServiceStartOrderTest {
     @Test
     fun restoreWait_givesUpWhenTheStartNeverEnds() {
         assertThat(SyncthingService.waitUntil({ false }, 30, 5)).isFalse()
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun restoreHold_isSetOnTheMainThread() {
+        val service = Robolectric.buildService(SyncthingService::class.java).get()
+        var held: Boolean? = null
+        val restore = Thread { held = service.holdStartsOnMainThread(10_000) }
+        restore.start()
+
+        // Until the main thread runs the request, a start there still sees no hold.
+        restore.join(50)
+        assertThat(restore.isAlive).isTrue()
+        assertThat(get(service, "mImportInProgress")).isEqualTo(false)
+
+        // Run the main thread until the request has been posted and run.
+        val deadline = System.currentTimeMillis() + 10_000
+        while (restore.isAlive && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            restore.join(5)
+        }
+        assertThat(held).isTrue()
+        assertThat(get(service, "mImportInProgress")).isEqualTo(true)
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun restoreHold_givesUpWhenTheMainThreadIsBusy() {
+        val service = Robolectric.buildService(SyncthingService::class.java).get()
+        var held: Boolean? = null
+        // The main looper is paused, so the request never runs within the wait.
+        val restore = Thread { held = service.holdStartsOnMainThread(50) }
+        restore.start()
+        restore.join(10_000)
+        assertThat(held).isFalse()
     }
 
     /** Storage access taken away while the app runs. */
