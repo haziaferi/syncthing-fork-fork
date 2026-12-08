@@ -23,6 +23,7 @@ public class BackupFolderTest {
     private static final long SUMMER = 1751364000000L;
     private static final long MINUTE = 60 * 1000L;
     private static final long HOUR = 60 * MINUTE;
+    private static final String TAG = DeviceTagTest.FIXTURE_TAG;
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
@@ -55,9 +56,9 @@ public class BackupFolderTest {
     // SPEC:auto-config-backup:R12
     @Test
     public void nextFile_sameSecond_getsSuffixAndOrdersAfter() throws Exception {
-        File first = create(BackupFolder.nextFile(folder, SUMMER));
-        File second = BackupFolder.nextFile(folder, SUMMER);
-        assertThat(second.getName()).isEqualTo("config-auto-20250701T100000Z-2.zip");
+        File first = create(BackupFolder.nextFile(folder, TAG, SUMMER));
+        File second = BackupFolder.nextFile(folder, TAG, SUMMER);
+        assertThat(second.getName()).isEqualTo("config-auto-" + TAG + "-20250701T100000Z-2.zip");
         create(second);
 
         assertThat(BackupFolder.list(folder)).containsExactly(second, first).inOrder();
@@ -67,15 +68,15 @@ public class BackupFolderTest {
     @Test
     public void list_localClockBackAnHour_newestStillFirst() throws Exception {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"));
-        File older = create(BackupFolder.nextFile(folder, SUMMER));
+        File older = create(BackupFolder.nextFile(folder, TAG, SUMMER));
         TimeZone.setDefault(TimeZone.getTimeZone("Etc/GMT-1"));
-        File newer = create(BackupFolder.nextFile(folder, SUMMER + 30 * MINUTE));
+        File newer = create(BackupFolder.nextFile(folder, TAG, SUMMER + 30 * MINUTE));
 
         assertThat(BackupFolder.list(folder).get(0)).isEqualTo(newer);
         for (int i = 1; i <= 5; i++) {
-            create(new File(folder, "config-auto-2025010" + i + "T000000Z.zip"));
+            create(new File(folder, "config-auto-" + TAG + "-2025010" + i + "T000000Z.zip"));
         }
-        assertThat(BackupFolder.prune(folder, SUMMER + HOUR)).isTrue();
+        assertThat(BackupFolder.prune(folder, SUMMER + HOUR, TAG, null)).isTrue();
         assertThat(newer.exists()).isTrue();
         assertThat(older.exists()).isTrue();
         assertThat(BackupFolder.list(folder)).hasSize(BackupFolder.KEEP);
@@ -84,15 +85,15 @@ public class BackupFolderTest {
     // SPEC:auto-config-backup:R12
     @Test
     public void nameTime_clockBehindNewestBackup_usesNewestStamp() throws Exception {
-        assertThat(BackupFolder.nameTime(folder, SUMMER)).isEqualTo(SUMMER);
-        File existing = create(BackupFolder.nextFile(folder, SUMMER));
+        assertThat(BackupFolder.nameTime(folder, TAG, SUMMER)).isEqualTo(SUMMER);
+        File existing = create(BackupFolder.nextFile(folder, TAG, SUMMER));
 
-        long nameTime = BackupFolder.nameTime(folder, SUMMER - HOUR);
+        long nameTime = BackupFolder.nameTime(folder, TAG, SUMMER - HOUR);
         assertThat(nameTime).isEqualTo(SUMMER);
-        File next = create(BackupFolder.nextFile(folder, nameTime));
+        File next = create(BackupFolder.nextFile(folder, TAG, nameTime));
         assertThat(BackupFolder.list(folder)).containsExactly(next, existing).inOrder();
 
-        assertThat(BackupFolder.nameTime(folder, SUMMER + HOUR)).isEqualTo(SUMMER + HOUR);
+        assertThat(BackupFolder.nameTime(folder, TAG, SUMMER + HOUR)).isEqualTo(SUMMER + HOUR);
     }
 
     // SPEC:auto-config-backup:R11
@@ -101,7 +102,7 @@ public class BackupFolderTest {
         long now = SUMMER + 10 * HOUR;
         File[] backups = new File[6];
         for (int i = 0; i < 6; i++) {
-            backups[i] = create(BackupFolder.nextFile(folder, SUMMER + i * MINUTE));
+            backups[i] = create(BackupFolder.nextFile(folder, TAG, SUMMER + i * MINUTE));
         }
         File oldTmp = create(new File(folder, "config-auto-20250601T000000Z.zip.tmp"));
         assertThat(oldTmp.setLastModified(now - 25 * HOUR)).isTrue();
@@ -111,7 +112,7 @@ public class BackupFolderTest {
         File notes = create(new File(folder, "notes.txt"));
         File bad = create(new File(folder, "config-auto-bad.zip"));
 
-        assertThat(BackupFolder.prune(folder, now)).isTrue();
+        assertThat(BackupFolder.prune(folder, now, TAG, null)).isTrue();
 
         assertThat(backups[0].exists()).isFalse();
         for (int i = 1; i < 6; i++) {
@@ -125,6 +126,46 @@ public class BackupFolderTest {
         List<File> listed = BackupFolder.list(folder);
         assertThat(listed).containsExactly(backups[5], backups[4], backups[3], backups[2], backups[1])
                 .inOrder();
+    }
+
+    // SPEC:auto-config-backup:R12
+    @Test
+    public void names_tagged_untagged_andOtherDevices() throws Exception {
+        File own = create(BackupFolder.nextFile(folder, TAG, SUMMER));
+        assertThat(own.getName()).isEqualTo("config-auto-" + TAG + "-20250701T100000Z.zip");
+        File legacy = create(new File(folder, "config-auto-20250701T110000Z.zip"));
+        File other = create(new File(folder, "config-auto-ABCDEFG-20250701T120000Z-2.zip"));
+
+        assertThat(BackupFolder.tag(own)).isEqualTo(TAG);
+        assertThat(BackupFolder.tag(legacy)).isNull();
+        assertThat(BackupFolder.tag(other)).isEqualTo("ABCDEFG");
+        assertThat(BackupFolder.stampMillis(own)).isEqualTo(SUMMER);
+        assertThat(BackupFolder.stampMillis(other)).isEqualTo(SUMMER + 2 * HOUR);
+        // A lower-case or wrong-length tag is not a backup name.
+        assertThat(BackupFolder.stampMillis(new File("config-auto-abcdefg-20250701T120000Z.zip"))).isEqualTo(-1);
+        assertThat(BackupFolder.stampMillis(new File("config-auto-ABCDEF-20250701T120000Z.zip"))).isEqualTo(-1);
+
+        // The restore list holds every backup; a device's own list only its own.
+        assertThat(BackupFolder.list(folder)).containsExactly(other, legacy, own).inOrder();
+        assertThat(BackupFolder.list(folder, TAG)).containsExactly(own);
+        // Another phone's newer stamp does not move this phone's name time.
+        assertThat(BackupFolder.nameTime(folder, TAG, SUMMER)).isEqualTo(SUMMER);
+    }
+
+    // SPEC:auto-config-backup:R11
+    @Test
+    public void prune_neverDeletesUntaggedOrOtherDevices() throws Exception {
+        File[] untagged = new File[7];
+        File[] other = new File[7];
+        for (int i = 0; i < 7; i++) {
+            untagged[i] = create(BackupFolder.nextFile(folder, null, SUMMER + i * MINUTE));
+            other[i] = create(BackupFolder.nextFile(folder, "ABCDEFG", SUMMER + i * MINUTE));
+        }
+        assertThat(BackupFolder.prune(folder, SUMMER + HOUR, TAG, null)).isTrue();
+        for (int i = 0; i < 7; i++) {
+            assertThat(untagged[i].exists()).isTrue();
+            assertThat(other[i].exists()).isTrue();
+        }
     }
 
     @Test

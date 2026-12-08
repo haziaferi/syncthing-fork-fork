@@ -72,7 +72,7 @@ public class AutoBackupWriterTest {
         storage = tmp.newFolder("storage");
         defaultFolder = new File(storage, AutoBackupPrefs.DEFAULT_REL_FOLDER);
         write(new File(filesDir, Constants.CONFIG_FILE), ConfigImporterTest.VALID_CONFIG);
-        write(new File(filesDir, Constants.PUBLIC_KEY_FILE), "CERT");
+        write(new File(filesDir, Constants.PUBLIC_KEY_FILE), DeviceTagTest.fixtureCertPem());
         write(new File(filesDir, Constants.PRIVATE_KEY_FILE), "KEY");
         write(new File(filesDir, Constants.INDEX_DB_FOLDER + "/main.db"), "DB");
         prefs = PreferenceManager.getDefaultSharedPreferences(ApplicationProvider.getApplicationContext());
@@ -248,13 +248,26 @@ public class AutoBackupWriterTest {
     // SPEC:auto-config-backup:R11
     @Test
     public void run_withSixBackups_leavesFiveAndOwnFilesOnly() throws Exception {
+        String own = DeviceTagTest.FIXTURE_TAG;
         assertThat(defaultFolder.mkdirs()).isTrue();
+        File[] ownBackups = new File[6];
+        File[] untagged = new File[6];
+        File[] otherDevice = new File[6];
         for (int i = 1; i <= 6; i++) {
-            assertThat(new File(defaultFolder, "config-auto-2025010" + i + "T000000Z.zip").createNewFile()).isTrue();
+            ownBackups[i - 1] = new File(defaultFolder, "config-auto-" + own + "-2025010" + i + "T000000Z.zip");
+            untagged[i - 1] = new File(defaultFolder, "config-auto-2025010" + i + "T000000Z.zip");
+            otherDevice[i - 1] = new File(defaultFolder, "config-auto-ABCDEFG-2025010" + i + "T000000Z.zip");
+            assertThat(ownBackups[i - 1].createNewFile()).isTrue();
+            assertThat(untagged[i - 1].createNewFile()).isTrue();
+            assertThat(otherDevice[i - 1].createNewFile()).isTrue();
         }
-        File oldTmp = new File(defaultFolder, "config-auto-20250101T000000Z.zip.tmp");
-        assertThat(oldTmp.createNewFile()).isTrue();
-        assertThat(oldTmp.setLastModified(T0 - 25 * 60 * MINUTE)).isTrue();
+        File oldTmp = new File(defaultFolder, "config-auto-" + own + "-20250101T000000Z.zip.tmp");
+        File oldUntaggedTmp = new File(defaultFolder, "config-auto-20250101T000000Z.zip.tmp");
+        File otherDeviceTmp = new File(defaultFolder, "config-auto-ABCDEFG-20250101T000000Z.zip.tmp");
+        for (File f : new File[]{oldTmp, oldUntaggedTmp, otherDeviceTmp}) {
+            assertThat(f.createNewFile()).isTrue();
+            assertThat(f.setLastModified(T0 - 25 * 60 * MINUTE)).isTrue();
+        }
         File manual = new File(defaultFolder, "config.zip");
         write(manual, "manual");
 
@@ -263,11 +276,39 @@ public class AutoBackupWriterTest {
         assertSameContents(before, defaultFolder);
 
         assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
-        List<File> backups = BackupFolder.list(defaultFolder);
+        List<File> backups = BackupFolder.list(defaultFolder, own);
         assertThat(backups).hasSize(5);
-        assertThat(backups.get(0).getName()).isEqualTo(BackupFolder.PREFIX + BackupFolder.stamp(now[0]) + ".zip");
+        assertThat(backups.get(0).getName())
+                .isEqualTo(BackupFolder.PREFIX + own + "-" + BackupFolder.stamp(now[0]) + ".zip");
+        assertThat(ownBackups[0].exists()).isFalse();
+        assertThat(ownBackups[1].exists()).isFalse();
+        for (int i = 2; i < 6; i++) {
+            assertThat(ownBackups[i].exists()).isTrue();
+        }
+        // Untagged backups and another phone's are never deleted (R11).
+        for (int i = 0; i < 6; i++) {
+            assertThat(untagged[i].exists()).isTrue();
+            assertThat(otherDevice[i].exists()).isTrue();
+        }
         assertThat(oldTmp.exists()).isFalse();
+        assertThat(oldUntaggedTmp.exists()).isFalse();
+        assertThat(otherDeviceTmp.exists()).isTrue();
         assertThat(Files.readAllBytes(manual.toPath())).isEqualTo("manual".getBytes(StandardCharsets.UTF_8));
+        // The restore list still shows every backup, of any phone or none.
+        assertThat(BackupFolder.list(defaultFolder)).hasSize(5 + 6 + 6);
+    }
+
+    // SPEC:auto-config-backup:R13 (the skip needs a backup of this phone, not of another)
+    @Test
+    public void run_unchangedContent_onlyOtherDevicesBackups_writesOne() throws Exception {
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+        File mine = BackupFolder.list(defaultFolder).get(0);
+        File renamed = new File(defaultFolder, mine.getName().replace(DeviceTagTest.FIXTURE_TAG, "ABCDEFG"));
+        assertThat(mine.renameTo(renamed)).isTrue();
+
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+        assertThat(BackupFolder.list(defaultFolder, DeviceTagTest.FIXTURE_TAG)).hasSize(1);
+        assertThat(renamed.exists()).isTrue();
     }
 
     // SPEC:auto-config-backup:R12

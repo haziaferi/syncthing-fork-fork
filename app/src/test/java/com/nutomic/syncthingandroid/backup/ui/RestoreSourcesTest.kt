@@ -59,7 +59,7 @@ class RestoreSourcesTest {
         }.timeInMillis
 
     private fun backup(millis: Long, password: String = ""): File {
-        val target = BackupFolder.nextFile(folder, millis)
+        val target = BackupFolder.nextFile(folder, null, millis)
         ConfigArchive.writeZip(
             target,
             AutoBackupWriter.REQUIRED_ENTRIES.map { File(source, it) },
