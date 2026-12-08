@@ -33,7 +33,7 @@ data class BackupScreenState(
     val exportRelPath: String,
     val exportSuccess: Long,
     val exportFailure: ManualFailure?,
-    val serviceRunning: Boolean,
+    val serviceBound: Boolean,
 )
 
 /** The Backup and restore screen's rows and words (spec ui-design R28, R30, R32). */
@@ -87,24 +87,23 @@ object BackupScreenRows {
             false,
         )
 
-        val restoreEnabled = RestoreSources.rowsEnabled(state.serviceRunning)
+        // Restore works whether Syncthing runs or not (SPEC:auto-config-backup:R17).
+        val restoreEnabled = RestoreSources.rowsEnabled(state.serviceBound)
         val exportPath = RestoreSources.displayPath(res, state.exportRelPath)
         val restoreFailed = state.exportFailure?.op == ManualOp.RESTORE
         rows += BackupRow(
             RowKind.RESTORE,
             R.string.fork_backup_restore_title,
-            if (restoreEnabled) RestoreSources.restoreRowSummary(res, state.entries, locale, zone)
-            else RestoreSources.disabledSummary(res),
+            RestoreSources.restoreRowSummary(res, state.entries, locale, zone),
             restoreEnabled,
             false,
         )
         rows += BackupRow(
             RowKind.RESTORE_FROM_FILE,
             R.string.fork_backup_restore_from_file_title,
-            if (restoreEnabled) ConfigResults.restoreFromFileRowSummary(res, exportPath, state.exportFailure)
-            else RestoreSources.disabledSummary(res),
+            ConfigResults.restoreFromFileRowSummary(res, exportPath, state.exportFailure),
             restoreEnabled,
-            restoreEnabled && restoreFailed,
+            restoreFailed,
         )
 
         rows += BackupRow(RowKind.EXPORT_FILE, R.string.fork_backup_export_file_title, exportPath, true, false)

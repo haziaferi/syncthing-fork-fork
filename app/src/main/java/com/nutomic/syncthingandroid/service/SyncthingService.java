@@ -224,7 +224,8 @@ public class SyncthingService extends Service {
      * send an update if we should run the binary after it got instantiated in
      * {@link #onStartCommand}.
      */
-    private State mCurrentState = State.DISABLED;
+    // Volatile: a restore reads it off the main thread (waitUntil).
+    private volatile State mCurrentState = State.DISABLED;
     private ConfigRouter mConfigRouter;
     private ConfigXml mConfig;
     private Thread mSyncthingRunnableThread = null;
@@ -1121,6 +1122,35 @@ public class SyncthingService extends Service {
         }
     }
 
+    /** How long a restore waits for a Syncthing start to finish, and how often it looks. */
+    private static final long STARTING_WAIT_MS = 60_000;
+    private static final long STARTING_POLL_MS = 200;
+
+    /** A condition {@link #waitUntil} checks; java.util.function needs API 24. */
+    interface Condition {
+        boolean holds();
+    }
+
+    /**
+     * Waits until {@code done} holds, looking every {@code pollMs}. Returns false when it still
+     * does not hold after {@code timeoutMs}, or when the thread is interrupted.
+     */
+    static boolean waitUntil(Condition done, long timeoutMs, long pollMs) {
+        long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
+        while (!done.holds()) {
+            if (System.nanoTime() - deadline >= 0) {
+                return false;
+            }
+            try {
+                Thread.sleep(pollMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
+    }
+
     private ConfigResult importConfigGated(File zipFilePath, String zipEncryptionPassword,
                                            String keepPassword) {
         Log.d(TAG, "importConfig PRECHECK");
@@ -1157,6 +1187,14 @@ public class SyncthingService extends Service {
         mImportInProgress = true;
         boolean success = false;
         try {
+            // A restore may now run while Syncthing is stopped, so a run-condition change just
+            // before it can leave Syncthing starting. A shutdown then only schedules itself for
+            // later, and the files would be swapped under the starting binary: wait the start out
+            // (SPEC:auto-config-backup:R17). The callers run this off the main thread.
+            if (!waitUntil(() -> mCurrentState != State.STARTING, STARTING_WAIT_MS, STARTING_POLL_MS)) {
+                Log.e(TAG, "importConfig: Syncthing is still starting; nothing changed");
+                return new ConfigResult.Failed(null);
+            }
             if (mCurrentState != State.DISABLED) {
                 // Shutdown synchronously.
                 shutdown(State.DISABLED);

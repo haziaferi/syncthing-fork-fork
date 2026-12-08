@@ -88,6 +88,23 @@ class ServiceStartOrderTest {
         assertThat(result).isEqualTo(ConfigResult.Failed(FailureReason.NO_STORAGE_ACCESS))
     }
 
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun restoreWait_endsWhenTheStartEnds() {
+        assertThat(SyncthingService.waitUntil({ true }, 0, 1)).isTrue()
+
+        var looks = 0
+        // Syncthing leaves "starting" on the third look.
+        assertThat(SyncthingService.waitUntil({ ++looks >= 3 }, 10_000, 1)).isTrue()
+        assertThat(looks).isEqualTo(3)
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun restoreWait_givesUpWhenTheStartNeverEnds() {
+        assertThat(SyncthingService.waitUntil({ false }, 30, 5)).isFalse()
+    }
+
     /** Storage access taken away while the app runs. */
     class NoStorageAccess : SyncthingService() {
         override fun haveStorageAccess() = false

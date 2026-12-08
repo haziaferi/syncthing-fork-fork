@@ -179,9 +179,12 @@ object RestoreSources {
     fun displayPath(res: Resources, relPath: String): String =
         res.getString(R.string.fork_backup_internal_path, relPath)
 
+    /**
+     * Restoring needs only the service, not a running Syncthing: the restore stops Syncthing if it
+     * runs and starts it afterwards when the run conditions allow (SPEC:auto-config-backup:R17).
+     * The settings screens bind with BIND_AUTO_CREATE, so the service is missing only until the
+     * binding connects.
+     */
     @JvmStatic
-    fun rowsEnabled(serviceRunning: Boolean): Boolean = serviceRunning
-
-    @JvmStatic
-    fun disabledSummary(res: Resources): String = res.getString(R.string.fork_settings_needs_syncthing)
+    fun rowsEnabled(serviceBound: Boolean): Boolean = serviceBound
 }

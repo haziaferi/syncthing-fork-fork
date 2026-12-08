@@ -40,7 +40,6 @@ import com.nutomic.syncthingandroid.backup.ui.RestoreOutcome
 import com.nutomic.syncthingandroid.backup.ui.RestoreSources
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.SyncthingService
-import com.nutomic.syncthingandroid.settings.LocalServiceUpdateTick
 import com.nutomic.syncthingandroid.settings.LocalSyncthingService
 import com.nutomic.syncthingandroid.settings.SettingsRoute
 import com.nutomic.syncthingandroid.settings.SettingsScaffold
@@ -81,13 +80,10 @@ fun RestoreBackupScreen() {
     val scope = LocalActivityScope.current
     val uiScope = rememberCoroutineScope()
     val service = LocalSyncthingService.current
-    val tick = LocalServiceUpdateTick.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val root = remember { Environment.getExternalStorageDirectory() }
-    // Restoring is available while Syncthing runs (backup R17).
-    val rowsEnabled = remember(service, tick) {
-        RestoreSources.rowsEnabled(service != null && service.currentState == SyncthingService.State.ACTIVE)
-    }
+    // Restoring needs the service, not a running Syncthing (SPEC:auto-config-backup:R17).
+    val rowsEnabled = RestoreSources.rowsEnabled(service != null)
 
     val snackbar = remember { SnackbarHostState() }
     var reload by remember { mutableIntStateOf(0) }
@@ -199,10 +195,7 @@ fun RestoreBackupScreen() {
                     Preference(
                         title = { Text(BackupDates.dateTime(entry.timeMillis)) },
                         enabled = rowsEnabled,
-                        summary = when {
-                            !rowsEnabled -> { { Text(RestoreSources.disabledSummary(res)) } }
-                            else -> RestoreSources.rowSummary(res, entry)?.let { text -> { Text(text) } }
-                        },
+                        summary = RestoreSources.rowSummary(res, entry)?.let { text -> { Text(text) } },
                         onClick = { choose(entry.file, entry.timeMillis, false) },
                     )
                 }
@@ -212,9 +205,6 @@ fun RestoreBackupScreen() {
                     Preference(
                         title = { Text(stringResource(R.string.fork_backup_restore_from_file_title)) },
                         enabled = rowsEnabled,
-                        summary = if (!rowsEnabled) {
-                            { Text(RestoreSources.disabledSummary(res)) }
-                        } else null,
                         onClick = {
                             val zip = service?.backupZipFile ?: return@Preference
                             choose(zip, null, true)

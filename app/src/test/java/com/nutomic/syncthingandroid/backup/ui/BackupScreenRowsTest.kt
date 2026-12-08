@@ -50,7 +50,7 @@ class BackupScreenRowsTest {
         entries: List<RestoreEntry> = listOf(RestoreEntry(File("a"), at(20, 9, 14), true)),
         exportSuccess: Long = at(18, 20, 31),
         exportFailure: AutoBackupPrefs.ManualFailure? = null,
-        serviceRunning: Boolean = true,
+        serviceBound: Boolean = true,
     ) = BackupScreenState(
         enabled = true,
         lastSuccess = lastSuccess,
@@ -62,7 +62,7 @@ class BackupScreenRowsTest {
         exportRelPath = "backups/syncthing/config.zip",
         exportSuccess = exportSuccess,
         exportFailure = exportFailure,
-        serviceRunning = serviceRunning,
+        serviceBound = serviceBound,
     )
 
     private fun build(s: BackupScreenState) = BackupScreenRows.build(res, s, uk, utc)
@@ -142,20 +142,21 @@ class BackupScreenRowsTest {
         assertThat(row(rows, RowKind.SWITCH).summary).isEqualTo("Last backup 20 Nov 2026, 09:14")
     }
 
-    // SPEC:ui-design:R28
+    // SPEC:auto-config-backup:R17
     @Test
-    fun build_restoreRowsDisabledWithoutSyncthing() {
-        val rows = build(state(
-            serviceRunning = false,
-            exportFailure = manualFailure(ManualOp.RESTORE, FailureReason.CHECK_FAILED),
-        ))
+    fun build_restoreRowsNeedOnlyTheService() {
+        val failed = manualFailure(ManualOp.RESTORE, FailureReason.CHECK_FAILED)
+        val bound = build(state(exportFailure = failed))
+        val unbound = build(state(serviceBound = false, exportFailure = failed))
         for (kind in listOf(RowKind.RESTORE, RowKind.RESTORE_FROM_FILE)) {
-            val r = row(rows, kind)
-            assertThat(r.enabled).isFalse()
-            assertThat(r.error).isFalse()
-            assertThat(r.summary).isEqualTo("Available while Syncthing runs")
+            assertThat(row(bound, kind).enabled).isTrue()
+            // Until the binding connects the rows wait, keeping their own words.
+            assertThat(row(unbound, kind).enabled).isFalse()
+            assertThat(row(unbound, kind).summary).isEqualTo(row(bound, kind).summary)
+            assertThat(row(unbound, kind).error).isEqualTo(row(bound, kind).error)
         }
-        assertThat(rows.filter { it.kind != RowKind.RESTORE && it.kind != RowKind.RESTORE_FROM_FILE }
+        assertThat(row(bound, RowKind.RESTORE).summary).isNotEqualTo("Available while Syncthing runs")
+        assertThat(unbound.filter { it.kind != RowKind.RESTORE && it.kind != RowKind.RESTORE_FROM_FILE }
             .all { it.enabled }).isTrue()
     }
 
