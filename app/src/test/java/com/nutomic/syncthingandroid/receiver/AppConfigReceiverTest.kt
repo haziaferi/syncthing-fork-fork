@@ -1,6 +1,9 @@
 package com.nutomic.syncthingandroid.receiver
 
 import android.app.Application
+import android.app.ForegroundServiceStartNotAllowedException
+import android.content.ComponentName
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -28,6 +31,21 @@ class AppConfigReceiverTest {
         assertThat(AppConfigReceiver.actionSuffix("other.app.action.START", pkg)).isNull()
         // A regex would have matched the dots as any character.
         assertThat(AppConfigReceiver.actionSuffix("comXexampleXapp.action.START", pkg)).isNull()
+    }
+
+    @Test
+    fun startServiceFromBroadcast_refusedInBackground_doesNotCrash() {
+        val refusing = object : ContextWrapper(ApplicationProvider.getApplicationContext<Application>()) {
+            override fun startForegroundService(service: Intent): ComponentName? =
+                throw ForegroundServiceStartNotAllowedException("app is in the background")
+        }
+        assertThat(AppConfigReceiver.startServiceFromBroadcast(refusing)).isFalse()
+    }
+
+    @Test
+    fun startServiceFromBroadcast_allowed_starts() {
+        assertThat(AppConfigReceiver.startServiceFromBroadcast(ApplicationProvider.getApplicationContext<Application>()))
+            .isTrue()
     }
 
     @Test

@@ -58,7 +58,7 @@ public class AppConfigReceiver extends BroadcastReceiver {
                 case ACTION_START:
                 case ACTION_STOP:
                     Log.w(TAG, "Ignored intent action \"" + intentAction +
-                                "\". Enable Settings > Experimental > Service Control by Broadcast if you like to control syncthing remotely.");
+                                "\". Enable Settings > Behaviour > Service Control by Broadcast if you like to control syncthing remotely.");
                     break;
             }
             return;
@@ -68,12 +68,12 @@ public class AppConfigReceiver extends BroadcastReceiver {
             case ACTION_FOLLOW:
                 Log.d(TAG, "followRunConditions by intent");
                 setPrefBtnStateForceStartStopAndNotify(context, Constants.BTNSTATE_NO_FORCE_START_STOP);
-                BootReceiver.startServiceCompat(context);
+                startServiceFromBroadcast(context);
                 break;
             case ACTION_START:
                 Log.d(TAG, "forceStart by intent");
                 setPrefBtnStateForceStartStopAndNotify(context, Constants.BTNSTATE_FORCE_START);
-                BootReceiver.startServiceCompat(context);
+                startServiceFromBroadcast(context);
                 break;
             case ACTION_STOP:
                 Log.d(TAG, "forceStop by intent");
@@ -81,6 +81,22 @@ public class AppConfigReceiver extends BroadcastReceiver {
                 break;
             default:
                 Log.w(TAG, "invalid intent action: " + intentAction);
+        }
+    }
+
+    /**
+     * Starts the service, or logs why Android refused. From Android 12 an app in the background may
+     * start a foreground service only with an exemption, such as ignoring battery optimisation; without
+     * one the start throws, and the receiver would crash the app. The force choice is already saved,
+     * so the service applies it the next time it starts.
+     */
+    static boolean startServiceFromBroadcast(Context context) {
+        try {
+            BootReceiver.startServiceCompat(context);
+            return true;
+        } catch (IllegalStateException e) {
+            Log.w(TAG, "Android did not let the broadcast start the service", e);
+            return false;
         }
     }
 
