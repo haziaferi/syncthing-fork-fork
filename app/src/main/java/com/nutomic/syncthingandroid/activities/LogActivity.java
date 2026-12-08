@@ -1,5 +1,6 @@
 package com.nutomic.syncthingandroid.activities;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.AsyncTask;
@@ -118,16 +119,45 @@ public class LogActivity extends SyncthingActivity {
         return super.onOptionsItemSelected(item);
     }
 
+    /**
+     * Copies a log into cache/shared/, the only part of the app's own storage the FileProvider
+     * serves (res/xml/file_paths.xml), so the files folder with the config and keys stays private.
+     */
+    static File copyForSharing(Context context, File logFile) throws IOException {
+        File dir = new File(context.getCacheDir(), "shared");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            throw new IOException("Cannot create " + dir);
+        }
+        File copy = new File(dir, logFile.getName());
+        try (FileInputStream in = new FileInputStream(logFile);
+             FileOutputStream out = new FileOutputStream(copy)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+        }
+        return copy;
+    }
+
     private boolean shareLogFile(final File logFile) {
         if (!logFile.exists()) {
             Toast.makeText(this, getString(R.string.share_log_file_missing), Toast.LENGTH_SHORT).show();
             return false;
         }
 
+        File shared;
+        try {
+            shared = copyForSharing(this, logFile);
+        } catch (IOException e) {
+            Log.e(TAG, "shareLogFile: could not copy " + logFile, e);
+            Toast.makeText(this, getString(R.string.share_log_file_missing), Toast.LENGTH_SHORT).show();
+            return false;
+        }
         Uri contentUri = FileProvider.getUriForFile(
             this,
             getPackageName() + ".provider",
-            logFile
+            shared
         );
 
         Intent shareIntent = new Intent(Intent.ACTION_SEND);

@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Fork: only what the app hands to other apps. Synced files can sit anywhere in shared storage,
+    and camera photos go to Android/media. A log is copied into cache/shared/ before it is shared,
+    so the app's own files (config, keys, database) can never get a content URI.
+-->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-files-path name="my_images" />
     <external-media-path name="my_images" />
     <external-path name="external" path="." />
-    <files-path name="internal" path="." />
-    <cache-path name="cache" path="." />
+    <cache-path name="shared" path="shared/" />
 </paths>
