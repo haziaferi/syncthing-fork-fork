@@ -9,13 +9,15 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Names, order and retention of automatic backups in the backup folder
- * (spec R11, R12). Only files this feature names are ever listed or deleted.
+ * (spec auto-config-backup R11, R12). Only files this feature names are ever listed or deleted,
+ * and retention only ever deletes the backups of the device it runs on.
  */
 public final class BackupFolder {
 
@@ -26,8 +28,9 @@ public final class BackupFolder {
     public static final long TMP_MAX_AGE_MS = 24 * 60 * 60 * 1000L;
 
     private static final String STAMP_FORMAT = "yyyyMMdd'T'HHmmss'Z'";
-    private static final Pattern BACKUP_NAME =
-            Pattern.compile("config-auto-(\\d{8}T\\d{6}Z)(?:-([2-9]|[1-9]\\d+))?\\.zip");
+    /** Group 1: the device tag, absent in names written before tags; 2: the stamp; 3: the counter. */
+    private static final Pattern BACKUP_NAME = Pattern.compile(
+            "config-auto-(?:([A-Z2-7]{" + DeviceTag.LENGTH + "})-)?(\\d{8}T\\d{6}Z)(?:-([2-9]|[1-9]\\d+))?\\.zip");
 
     private BackupFolder() {
     }
@@ -45,11 +48,11 @@ public final class BackupFolder {
     }
 
     /**
-     * The first free name for a backup made at {@code utcMillis}: neither the
-     * zip nor its {@code .tmp} exists.
+     * The first free name for a backup of device {@code tag} made at {@code utcMillis}: neither
+     * the zip nor its {@code .tmp} exists. A null tag gives the untagged name older versions wrote.
      */
-    public static File nextFile(File folder, long utcMillis) {
-        String base = PREFIX + stamp(utcMillis);
+    public static File nextFile(File folder, String tag, long utcMillis) {
+        String base = PREFIX + (tag == null ? "" : tag + "-") + stamp(utcMillis);
         for (int counter = 1; ; counter++) {
             String name = counter == 1 ? base + SUFFIX : base + "-" + counter + SUFFIX;
             File file = new File(folder, name);
@@ -61,23 +64,25 @@ public final class BackupFolder {
 
     private static final class Entry {
         final File file;
+        final String tag;
         final long time;
         final long counter;
 
-        Entry(File file, long time, long counter) {
+        Entry(File file, String tag, long time, long counter) {
             this.file = file;
+            this.tag = tag;
             this.time = time;
             this.counter = counter;
         }
     }
 
     /**
-     * The time a new backup is named after: {@code nowMillis}, or the newest existing stamp if
-     * the wall clock reads earlier, so a new backup always orders newest even after the clock
-     * was set back ({@link #nextFile} then adds a counter).
+     * The time a new backup of device {@code tag} is named after: {@code nowMillis}, or that
+     * device's newest stamp if the wall clock reads earlier, so a new backup always orders newest
+     * among its own even after the clock was set back ({@link #nextFile} then adds a counter).
      */
-    public static long nameTime(File folder, long nowMillis) {
-        List<Entry> entries = entries(folder);
+    public static long nameTime(File folder, String tag, long nowMillis) {
+        List<Entry> entries = entries(folder, tag, true);
         return entries.isEmpty() ? nowMillis : Math.max(nowMillis, entries.get(0).time);
     }
 
@@ -91,15 +96,29 @@ public final class BackupFolder {
             return -1;
         }
         try {
-            return stampFormat().parse(m.group(1)).getTime();
+            return stampFormat().parse(m.group(2)).getTime();
         } catch (ParseException e) {
             return -1;
         }
     }
 
-    /** The automatic backups in {@code folder}, newest first. */
+    /** The device tag in an automatic backup's name, or null for an untagged name or other file. */
+    public static String tag(File file) {
+        Matcher m = BACKUP_NAME.matcher(file.getName());
+        return m.matches() ? m.group(1) : null;
+    }
+
+    /** Every automatic backup in {@code folder}, of any device or untagged, newest first. */
     public static List<File> list(File folder) {
-        List<Entry> entries = entries(folder);
+        return files(entries(folder, null, false));
+    }
+
+    /** The automatic backups of device {@code tag} in {@code folder}, newest first. */
+    public static List<File> list(File folder, String tag) {
+        return files(entries(folder, tag, true));
+    }
+
+    private static List<File> files(List<Entry> entries) {
         List<File> result = new ArrayList<>(entries.size());
         for (Entry e : entries) {
             result.add(e.file);
@@ -107,7 +126,8 @@ public final class BackupFolder {
         return result;
     }
 
-    private static List<Entry> entries(File folder) {
+    /** The backups in {@code folder}, newest first; with {@code onlyTag}, only those named {@code tag}. */
+    private static List<Entry> entries(File folder, String tag, boolean onlyTag) {
         File[] files = folder.listFiles();
         if (files == null) {
             return Collections.emptyList();
@@ -119,18 +139,18 @@ public final class BackupFolder {
                 continue;
             }
             Matcher m = BACKUP_NAME.matcher(file.getName());
-            if (!m.matches()) {
+            if (!m.matches() || (onlyTag && !Objects.equals(tag, m.group(1)))) {
                 continue;
             }
             long time;
             long counter;
             try {
-                time = format.parse(m.group(1)).getTime();
-                counter = m.group(2) == null ? 1 : Long.parseLong(m.group(2));
+                time = format.parse(m.group(2)).getTime();
+                counter = m.group(3) == null ? 1 : Long.parseLong(m.group(3));
             } catch (ParseException | NumberFormatException e) {
                 continue;
             }
-            entries.add(new Entry(file, time, counter));
+            entries.add(new Entry(file, m.group(1), time, counter));
         }
         Collections.sort(entries, new Comparator<Entry>() {
             @Override
@@ -145,19 +165,15 @@ public final class BackupFolder {
     }
 
     /**
-     * Deletes backups beyond the newest {@link #KEEP}, and this feature's
-     * {@code .tmp} files older than {@link #TMP_MAX_AGE_MS}.
+     * Deletes device {@code tag}'s backups beyond its newest {@link #KEEP}, never {@code keep}
+     * (the backup just written), and {@code .tmp} files older than {@link #TMP_MAX_AGE_MS} that
+     * are this device's or untagged. Other devices' backups and untagged backups are never deleted.
      *
      * @return false if any deletion failed.
      */
-    public static boolean prune(File folder, long nowMillis) {
-        return prune(folder, nowMillis, null);
-    }
-
-    /** As {@link #prune(File, long)}, but never deletes {@code keep}, the backup just written. */
-    public static boolean prune(File folder, long nowMillis, File keep) {
+    public static boolean prune(File folder, long nowMillis, String tag, File keep) {
         boolean ok = true;
-        List<File> backups = list(folder);
+        List<File> backups = list(folder, tag);
         for (int i = KEEP; i < backups.size(); i++) {
             if (backups.get(i).equals(keep)) {
                 continue;
@@ -170,7 +186,11 @@ public final class BackupFolder {
         if (files != null) {
             for (File file : files) {
                 String name = file.getName();
-                if (file.isFile() && name.startsWith(PREFIX) && name.endsWith(SUFFIX + TMP_SUFFIX)
+                if (!file.isFile() || !name.endsWith(SUFFIX + TMP_SUFFIX)) {
+                    continue;
+                }
+                Matcher m = BACKUP_NAME.matcher(name.substring(0, name.length() - TMP_SUFFIX.length()));
+                if (m.matches() && (m.group(1) == null || m.group(1).equals(tag))
                         && nowMillis - file.lastModified() > TMP_MAX_AGE_MS) {
                     if (!file.delete()) {
                         ok = false;

@@ -137,6 +137,8 @@
     <string name="fork_backup_restore_none">No automatic backups yet</string>
     <string name="fork_backup_restore_from_file_title">Restore from export file</string>
     <string name="fork_backup_restore_newest">Newest</string>
+    <string name="fork_backup_restore_other_device">From another device (%1$s)</string>
+    <string name="fork_backup_restore_untagged">No device tag</string>
     <string name="fork_backup_restore_empty">No backups in %1$s. Copy your backup files there, or restore from an export file.</string>
     <string name="fork_backup_password_title">Backup password</string>
     <string name="fork_backup_password_set">Set · protects the device key in every backup</string>

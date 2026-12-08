@@ -52,7 +52,7 @@ public class AutoBackupJobTest {
 
         File filesDir = context.getFilesDir();
         write(new File(filesDir, Constants.CONFIG_FILE), ConfigImporterTest.VALID_CONFIG);
-        write(new File(filesDir, Constants.PUBLIC_KEY_FILE), "CERT");
+        write(new File(filesDir, Constants.PUBLIC_KEY_FILE), DeviceTagTest.fixtureCertPem());
         write(new File(filesDir, Constants.PRIVATE_KEY_FILE), "KEY");
         prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "pw").commit();
         assertThat(AutoBackupPrefs.setEnabled(prefs, true)).isTrue();

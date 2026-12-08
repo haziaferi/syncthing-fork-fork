@@ -139,7 +139,7 @@ private fun readState(context: Context, prefs: SharedPreferences, root: File): B
         relFolder = (prefs.getString(AutoBackupPrefs.KEY_REL_FOLDER, null) ?: "")
             .ifBlank { AutoBackupPrefs.DEFAULT_REL_FOLDER },
         passwordSet = !prefs.getString(Constants.PREF_BACKUP_PASSWORD, "").isNullOrEmpty(),
-        entries = RestoreSources.list(prefs, root),
+        entries = RestoreSources.list(prefs, root, RestoreSources.ownTag(context.filesDir)),
         exportRelPath = (prefs.getString(Constants.PREF_BACKUP_REL_PATH_TO_ZIP, null) ?: "")
             .ifBlank { DEFAULT_EXPORT_REL_PATH },
         exportSuccess = prefs.getLong(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 0L),

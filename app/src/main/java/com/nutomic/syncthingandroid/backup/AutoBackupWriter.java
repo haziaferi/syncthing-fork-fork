@@ -129,15 +129,17 @@ public final class AutoBackupWriter {
                 throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE,
                         "cannot write the settings copy: " + e.getMessage());
             }
-            // 5. Skip when nothing changed and a backup still exists (R13).
+            // 5. Skip when nothing changed and a backup of this device still exists (R12, R13).
             String hash;
+            String tag;
             try {
                 hash = ContentHash.of(files, allPrefs);
+                tag = DeviceTag.of(new File(filesDir, Constants.PUBLIC_KEY_FILE));
             } catch (IOException e) {
                 throw new StepFailed(FailureReason.CHECK_FAILED, "cannot read the included files: " + e.getMessage());
             }
             if (hash.equals(prefs.getString(AutoBackupPrefs.KEY_LAST_HASH, null))
-                    && !BackupFolder.list(folder).isEmpty()) {
+                    && !BackupFolder.list(folder, tag).isEmpty()) {
                 Log.d(TAG, "Content unchanged, skipping the backup");
                 return Outcome.SKIPPED_UNCHANGED;
             }
@@ -148,7 +150,7 @@ public final class AutoBackupWriter {
             // 7. Write the archive to a .tmp file (R10 step 1).
             // Named no earlier than the newest backup, so it orders newest even if the wall
             // clock was set back (R12).
-            File target = BackupFolder.nextFile(folder, BackupFolder.nameTime(folder, now));
+            File target = BackupFolder.nextFile(folder, tag, BackupFolder.nameTime(folder, tag, now));
             tmp = new File(folder, target.getName() + BackupFolder.TMP_SUFFIX);
             List<File> archived = new ArrayList<>(files);
             archived.add(prefsCopy);
@@ -176,8 +178,8 @@ public final class AutoBackupWriter {
             }
             tmp = null;
             Log.i(TAG, "Wrote automatic backup " + target);
-            // 10. Retention (R10 step 4, R11); never deletes the backup just written.
-            boolean pruned = BackupFolder.prune(folder, now, target);
+            // 10. Retention (R10 step 4, R11): this device's backups only, never the one just written.
+            boolean pruned = BackupFolder.prune(folder, now, tag, target);
             // 11. Record it, once it is certain the backup is still there.
             if (!target.isFile()) {
                 throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE, target + " vanished after retention");

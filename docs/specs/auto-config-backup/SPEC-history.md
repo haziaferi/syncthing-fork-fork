@@ -51,3 +51,7 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-02 · R17 · changed · the waiting change must be older than the job's longest wait (60 minutes) · runner
 - 2026-12-06 · R17 · changed · an unencrypted export file is refused while a backup password is set, as upstream did · owner
 - 2026-12-07 · R17 · changed · encrypted means every file in the archive; a partly encrypted archive is refused, and the restore reads a private copy · owner
+- 2026-12-08 · R12 · changed · backup names carry a device tag, the first 7 characters of the device ID; untagged names are still backups · owner
+- 2026-12-08 · R11 · changed · each phone keeps its own newest 5; untagged and other phones' backups are deleted only by hand · owner
+- 2026-12-08 · R13 · changed · the unchanged-content skip needs a backup of this phone · owner
+- 2026-12-08 · R10 · changed · the steps name the archive with the device tag · owner

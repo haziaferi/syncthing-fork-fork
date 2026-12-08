@@ -184,44 +184,44 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 | Step | Action | On failure |
 |---|---|---|
-| 1 | write the archive to `config-auto-<stamp>.zip.tmp` in the backup folder | delete the `.tmp` file, record a failure (R13) |
+| 1 | write the archive to `config-auto-<tag>-<stamp>.zip.tmp` in the backup folder | delete the `.tmp` file, record a failure (R13) |
 | 2 | run `ConfigArchive.check` on it with the backup password, and parse its `config.xml` | delete the `.tmp` file, record a failure (R13) |
-| 3 | rename the `.tmp` file to `config-auto-<stamp>.zip` | delete the `.tmp` file, record a failure (R13) |
+| 3 | rename the `.tmp` file to `config-auto-<tag>-<stamp>.zip` | delete the `.tmp` file, record a failure (R13) |
 | 4 | apply retention (R11) | keep the new backup, record a failure (R13) |
 
 **Acceptance:** Unit tests make step 2 fail (a truncated archive, a malformed `config.xml`). Each time, no new `.zip` appears and the existing backups are unchanged.
 
-**Since:** 2026-11-23 · builder · own words
+**Since:** 2026-12-08 · owner · device tag in the name
 
 ### D-R11 · Retention
 
-**Rule:** The newest 5 automatic backups are kept. Pruning runs only after a new backup passes R10, deletes the oldest `config-auto-*.zip` files beyond 5 and `config-auto-*.zip.tmp` files older than one day, and never touches any other file.
+**Rule:** Each phone keeps its own newest 5 automatic backups, those named with its device tag (R12). Pruning runs only after a new backup passes R10, deletes that phone's oldest backups beyond 5 and its own or untagged `.zip.tmp` files older than one day, and never touches any other file: another phone's backups, untagged backups and other files are deleted only by hand.
 
-**Why:** Too few backups lose the chance to go back before a bad change that was itself backed up. Too many fill a folder that Syncthing may also be syncing. Five backups take a few hundred KB.
+**Why:** Too few backups lose the chance to go back before a bad change that was itself backed up. Too many fill a folder that Syncthing may also be syncing. Five backups take a few hundred KB. When several phones sync one backup folder, a shared count would let one phone's backups push out another's.
 
-**Acceptance:** A unit test with 6 backups, a day-old `.tmp` file and a manual `config.zip` in the folder writes a new backup. 5 backups remain, the oldest two and the `.tmp` file are gone, and `config.zip` is untouched. A failed backup deletes nothing.
+**Acceptance:** A unit test with 6 backups of this phone, 6 untagged backups, 6 of another phone, day-old `.tmp` files of all three kinds and a manual `config.zip` in the folder writes a new backup. 5 of this phone's backups remain, its oldest two are gone, every untagged and other-phone backup is kept, this phone's and the untagged `.tmp` files are gone, the other phone's `.tmp` file and `config.zip` are untouched. A failed backup deletes nothing.
 
-**Not:** A user setting for the count: no request asked for one.
+**Not:** A user setting for the count: no request asked for one. Deleting untagged backups, which earlier versions wrote: they may be another phone's.
 
-**Since:** 2026-11-23 · owner · agreed rewording
+**Since:** 2026-12-08 · owner · each phone keeps its own 5; untagged backups are kept and deleted by hand
 
 ### D-R12 · File names
 
-**Rule:** An automatic backup is named `config-auto-<stamp>.zip`, where `<stamp>` is the UTC time the backup started, as `yyyyMMdd'T'HHmmss'Z'`, or the newest existing backup's stamp if the clock reads earlier; if that name exists, `-2`, `-3` and so on are added before `.zip`. Retention and the restore list order backups by the parsed stamp, then by that number, never by the raw file name.
+**Rule:** An automatic backup is named `config-auto-<tag>-<stamp>.zip`: `<tag>` is the device tag, the first 7 characters of the phone's Syncthing device ID read from `cert.pem`, and `<stamp>` is the UTC time the backup started, as `yyyyMMdd'T'HHmmss'Z'`, or the phone's own newest backup's stamp if the clock reads earlier; if that name exists, `-2`, `-3` and so on are added before `.zip`. Untagged names, `config-auto-<stamp>.zip` from earlier versions, are still backups: listed and restored like any other. Retention and the restore list order backups by the parsed stamp, then by that number, never by the raw file name.
 
-**Why:** Local time repeats an hour when daylight saving ends, and the wall clock itself can be set back by hand or by a time correction: a backup named by either could then sort as older than the one before it, and retention would delete the newest backup. UTC removes the first case, and never naming a backup earlier than the newest removes the second. The raw name sorts `-2` before the unsuffixed name (`-` sorts before `.`), so it is not the order. The `config-auto-` prefix keeps automatic backups apart from manual exports.
+**Why:** Local time repeats an hour when daylight saving ends, and the wall clock itself can be set back by hand or by a time correction: a backup named by either could then sort as older than the one before it, and retention would delete the newest backup. UTC removes the first case, and never naming a backup earlier than the newest removes the second. The raw name sorts `-2` before the unsuffixed name (`-` sorts before `.`), so it is not the order. The `config-auto-` prefix keeps automatic backups apart from manual exports. The tag lets each phone tell its own backups apart in a folder several phones sync (R11). It is the short ID Syncthing's web GUI shows, so the user can tell whose a backup is, and a phone restored from a backup takes the old phone's ID and so its tag. The tag never limits where a backup can be restored.
 
-**Acceptance:** Unit tests: the name for a fixed clock; a second backup in the same second gets `-2` and orders after the first; with the clock set back an hour, the new backup still orders newest and survives retention.
+**Acceptance:** Unit tests: the tag of a fixed certificate equals its device ID's first 7 characters, worked out apart from the app; the name for a fixed clock; a second backup in the same second gets `-2` and orders after the first; with the clock set back an hour, the new backup still orders newest and survives retention; untagged and other phones' names are listed and parsed.
 
-**Not:** Local time in the name: see Why. The restore list shows the stamp in local time.
+**Not:** Local time in the name: see Why. The restore list shows the stamp in local time. The phone's model name as the tag: two phones of one model would share it.
 
-**Since:** 2026-11-24 · builder · own words
+**Since:** 2026-12-08 · owner · device tag in the name
 
 ## 4. When a backup runs
 
 ### D-R13 · Trigger
 
-**Rule:** A backup runs 10 minutes after the last change, but no later than 60 minutes after the first change it has not yet covered, through a one-off `JobScheduler` job that each change schedules again within that limit. It is skipped when the content hash equals `auto_backup_last_hash` and the backup folder still holds at least one automatic backup. A failure records its time and reason (R16) and leaves the existing backups untouched.
+**Rule:** A backup runs 10 minutes after the last change, but no later than 60 minutes after the first change it has not yet covered, through a one-off `JobScheduler` job that each change schedules again within that limit. It is skipped when the content hash equals `auto_backup_last_hash` and the backup folder still holds at least one automatic backup of this phone (R12). A failure records its time and reason (R16) and leaves the existing backups untouched.
 
 **Why:** A change trigger keeps the newest backup current without writing identical copies every day, and needs no interval setting. The 10-minute wait turns a burst of edits into one backup. The 60-minute limit stops a steady stream of changes from pushing the backup back forever. The app already schedules work with `JobScheduler` (`JobUtils.java`).
 
@@ -243,11 +243,11 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | R10's check fails | backup failed its check |
 | old backups cannot be deleted (R10 step 4) | old backups could not be removed |
 
-**Acceptance:** Unit tests: three changes within 10 minutes schedule one job; a change every 5 minutes still runs the job within 60 minutes of the first; a run with an unchanged hash writes nothing; each failure row records its reason and leaves the existing backups as they were; with a "no storage access" failure recorded and access granted, returning to the screen schedules the job with no delay.
+**Acceptance:** Unit tests: three changes within 10 minutes schedule one job; a change every 5 minutes still runs the job within 60 minutes of the first; a run with an unchanged hash writes nothing, unless the folder holds only other phones' backups; each failure row records its reason and leaves the existing backups as they were; with a "no storage access" failure recorded and access granted, returning to the screen schedules the job with no delay.
 
 **Not:** A daily, weekly or monthly interval, as researchxxl/syncthing-android#240 and #413 asked: it leaves up to a full period of changes unprotected and writes identical copies. Backing up inside `ConfigXml.saveChanges()` itself: it runs on the caller's thread, often the UI.
 
-**Since:** 2026-12-01 · owner · backup screen controls
+**Since:** 2026-12-08 · owner · the skip needs a backup of this phone
 
 ### D-R22 · Runtime preference keys
 
@@ -383,9 +383,9 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 - R07 · Backing up while Syncthing runs: A device test changes a folder setting with Syncthing running. The automatic backup that follows leaves the service state `ACTIVE` throughout, as the service's state log shows.
 - R09 · Backup folder: A unit test with the default setting writes the backup under `backups/syncthing/auto/`, and with a changed setting under the new folder.
 - R10 · Writing and checking a backup: Unit tests make step 2 fail (a truncated archive, a malformed `config.xml`). Each time, no new `.zip` appears and the existing backups are unchanged.
-- R11 · Retention: A unit test with 6 backups, a day-old `.tmp` file and a manual `config.zip` in the folder writes a new backup. 5 backups remain, the oldest two and the `.tmp` file are gone, and `config.zip` is untouched. A failed backup deletes nothing.
-- R12 · File names: Unit tests: the name for a fixed clock; a second backup in the same second gets `-2` and orders after the first; with the clock set back an hour, the new backup still orders newest and survives retention.
-- R13 · Trigger: Unit tests: three changes within 10 minutes schedule one job; a change every 5 minutes still runs the job within 60 minutes of the first; a run with an unchanged hash writes nothing; each failure row records its reason and leaves the existing backups as they were; with a "no storage access" failure recorded and access granted, returning to the screen schedules the job with no delay.
+- R11 · Retention: A unit test with 6 backups of this phone, 6 untagged backups, 6 of another phone, day-old `.tmp` files of all three kinds and a manual `config.zip` in the folder writes a new backup. 5 of this phone's backups remain, its oldest two are gone, every untagged and other-phone backup is kept, this phone's and the untagged `.tmp` files are gone, the other phone's `.tmp` file and `config.zip` are untouched. A failed backup deletes nothing.
+- R12 · File names: Unit tests: the tag of a fixed certificate equals its device ID's first 7 characters, worked out apart from the app; the name for a fixed clock; a second backup in the same second gets `-2` and orders after the first; with the clock set back an hour, the new backup still orders newest and survives retention; untagged and other phones' names are listed and parsed.
+- R13 · Trigger: Unit tests: three changes within 10 minutes schedule one job; a change every 5 minutes still runs the job within 60 minutes of the first; a run with an unchanged hash writes nothing, unless the folder holds only other phones' backups; each failure row records its reason and leaves the existing backups as they were; with a "no storage access" failure recorded and access granted, returning to the screen schedules the job with no delay.
 - R22 · Runtime preference keys: A unit test writes each key in the table and finds no job scheduled and the content hash unchanged; writing a user setting such as `PREF_RUN_ON_WIFI` schedules the job.
 - R14 · No backup during import or export: A unit test with a pending rollback marker runs the backup job. It writes no file and schedules itself again.
 - R15 · Off by default: A unit test reads `auto_backup_enabled` on fresh preferences and gets false; no job is scheduled until it is turned on.

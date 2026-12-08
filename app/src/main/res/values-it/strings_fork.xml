@@ -137,6 +137,8 @@
     <string name="fork_backup_restore_none">Ancora nessun backup automatico</string>
     <string name="fork_backup_restore_from_file_title">Ripristina dal file di esportazione</string>
     <string name="fork_backup_restore_newest">Più recente</string>
+    <string name="fork_backup_restore_other_device">Da un altro dispositivo (%1$s)</string>
+    <string name="fork_backup_restore_untagged">Senza etichetta del dispositivo</string>
     <string name="fork_backup_restore_empty">Nessun backup in %1$s. Copia lì i file di backup, oppure ripristina da un file di esportazione.</string>
     <string name="fork_backup_password_title">Password dei backup</string>
     <string name="fork_backup_password_set">Impostata · protegge la chiave del dispositivo in ogni backup</string>
