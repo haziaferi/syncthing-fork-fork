@@ -99,6 +99,29 @@ class PasswordDialogModelTest {
         assertThat(AutoBackupPrefs.isEnabled(prefs)).isFalse()
     }
 
+    // SPEC:ui-design:R33 — at least 4 characters of any kind, typed the same twice.
+    @Test
+    fun rules_lengthThenMatch() {
+        assertThat(PasswordRules.problem("", "")).isEqualTo(PasswordRules.Problem.TOO_SHORT)
+        assertThat(PasswordRules.problem("ab1", "ab1")).isEqualTo(PasswordRules.Problem.TOO_SHORT)
+        assertThat(PasswordRules.problem("ab12", "ab13")).isEqualTo(PasswordRules.Problem.MISMATCH)
+        assertThat(PasswordRules.problem("ab12", "")).isEqualTo(PasswordRules.Problem.MISMATCH)
+        assertThat(PasswordRules.problem("ab12", "ab12")).isNull()
+        assertThat(PasswordRules.problem("1234", "1234")).isNull()
+        assertThat(PasswordRules.problem("abcd", "abcd")).isNull()
+    }
+
+    // SPEC:ui-design:R33
+    @Test
+    fun save_tooShortDoesNothing() {
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "old").commit()
+
+        PasswordDialogActions.save(context, prefs, "abc", OpenedFrom.SWITCH, clock)
+
+        assertThat(stored()).isEqualTo("old")
+        assertThat(AutoBackupPrefs.isEnabled(prefs)).isFalse()
+    }
+
     // SPEC:ui-design:R33
     @Test
     fun save_emptyDoesNothing() {
