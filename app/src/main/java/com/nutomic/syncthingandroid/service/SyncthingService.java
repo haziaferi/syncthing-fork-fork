@@ -44,6 +44,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import javax.inject.Inject;
 
@@ -224,7 +226,8 @@ public class SyncthingService extends Service {
      * send an update if we should run the binary after it got instantiated in
      * {@link #onStartCommand}.
      */
-    private State mCurrentState = State.DISABLED;
+    // Volatile: a restore reads it off the main thread (waitUntil).
+    private volatile State mCurrentState = State.DISABLED;
     private ConfigRouter mConfigRouter;
     private ConfigXml mConfig;
     private Thread mSyncthingRunnableThread = null;
@@ -1121,6 +1124,62 @@ public class SyncthingService extends Service {
         }
     }
 
+    /** How long a restore waits for a Syncthing start to finish, and how often it looks. */
+    private static final long STARTING_WAIT_MS = 60_000;
+    private static final long STARTING_POLL_MS = 200;
+
+    /** How long a restore waits for the main thread to set its hold. */
+    private static final long HOLD_WAIT_MS = 10_000;
+
+    /**
+     * Sets the restore hold ({@code mImportInProgress}) on the main thread, where every start
+     * checks it, and waits until it is set. Returns false when the main thread does not run the
+     * request within {@code timeoutMs}; the hold may still be set later, and the restore's
+     * release, posted after it, ends it.
+     */
+    boolean holdStartsOnMainThread(long timeoutMs) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            mImportInProgress = true;
+            return true;
+        }
+        CountDownLatch held = new CountDownLatch(1);
+        new Handler(Looper.getMainLooper()).post(() -> {
+            mImportInProgress = true;
+            held.countDown();
+        });
+        try {
+            return held.await(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /** A condition {@link #waitUntil} checks; java.util.function needs API 24. */
+    interface Condition {
+        boolean holds();
+    }
+
+    /**
+     * Waits until {@code done} holds, looking every {@code pollMs}. Returns false when it still
+     * does not hold after {@code timeoutMs}, or when the thread is interrupted.
+     */
+    static boolean waitUntil(Condition done, long timeoutMs, long pollMs) {
+        long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
+        while (!done.holds()) {
+            if (System.nanoTime() - deadline >= 0) {
+                return false;
+            }
+            try {
+                Thread.sleep(pollMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
+    }
+
     private ConfigResult importConfigGated(File zipFilePath, String zipEncryptionPassword,
                                            String keepPassword) {
         Log.d(TAG, "importConfig PRECHECK");
@@ -1154,9 +1213,23 @@ public class SyncthingService extends Service {
         // Shutdown SyncthingNative. From here until the end, decisions (the restored prefs bring
         // one per changed key) wait, so nothing starts while files are swapped and cleaned up.
         Log.d(TAG, "importConfig BEGIN");
-        mImportInProgress = true;
         boolean success = false;
         try {
+            // Every start runs on the main thread, from its hold check up to State.STARTING, so
+            // the hold is set there: a start already under way reaches STARTING first, any later
+            // one sees the hold (SPEC:auto-config-backup:R17).
+            if (!holdStartsOnMainThread(HOLD_WAIT_MS)) {
+                Log.e(TAG, "importConfig: the main thread did not answer; nothing changed");
+                return new ConfigResult.Failed(null);
+            }
+            // A restore may run while Syncthing is stopped, so a run-condition change just
+            // before it can leave Syncthing starting. A shutdown then only schedules itself for
+            // later, and the files would be swapped under the starting binary: wait the start out
+            // (SPEC:auto-config-backup:R17). The callers run this off the main thread.
+            if (!waitUntil(() -> mCurrentState != State.STARTING, STARTING_WAIT_MS, STARTING_POLL_MS)) {
+                Log.e(TAG, "importConfig: Syncthing is still starting; nothing changed");
+                return new ConfigResult.Failed(null);
+            }
             if (mCurrentState != State.DISABLED) {
                 // Shutdown synchronously.
                 shutdown(State.DISABLED);

@@ -179,13 +179,11 @@ class RestoreSourcesTest {
             .isEqualTo("Internal storage/backups/syncthing/auto")
     }
 
-    // SPEC:ui-design:R28
+    // SPEC:auto-config-backup:R17
     @Test
-    fun rowsEnabled_onlyWhileServiceRuns() {
+    fun rowsEnabled_wheneverTheServiceIsBound() {
         assertThat(RestoreSources.rowsEnabled(true)).isTrue()
         assertThat(RestoreSources.rowsEnabled(false)).isFalse()
-        assertThat(RestoreSources.disabledSummary(context.resources))
-            .isEqualTo("Available while Syncthing runs")
     }
 
     // SPEC:ui-design:R31

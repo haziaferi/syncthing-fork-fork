@@ -71,7 +71,6 @@ import com.nutomic.syncthingandroid.backup.ui.RestoreSources
 import com.nutomic.syncthingandroid.backup.ui.RowKind
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.SyncthingService
-import com.nutomic.syncthingandroid.settings.LocalServiceUpdateTick
 import com.nutomic.syncthingandroid.settings.LocalSettingsNavigator
 import com.nutomic.syncthingandroid.settings.LocalSyncthingService
 import com.nutomic.syncthingandroid.settings.SettingsRoute
@@ -129,7 +128,7 @@ internal fun openFixScreen(context: Context, activity: Activity?, action: FixAct
     }
 }
 
-/** Reads what the rows show; [BackupScreenState.serviceRunning] is set by the caller. */
+/** Reads what the rows show; [BackupScreenState.serviceBound] is set by the caller. */
 private fun readState(context: Context, prefs: SharedPreferences, root: File): BackupScreenState =
     BackupScreenState(
         enabled = AutoBackupPrefs.isEnabled(prefs),
@@ -144,7 +143,7 @@ private fun readState(context: Context, prefs: SharedPreferences, root: File): B
             .ifBlank { DEFAULT_EXPORT_REL_PATH },
         exportSuccess = prefs.getLong(AutoBackupPrefs.KEY_EXPORT_LAST_SUCCESS, 0L),
         exportFailure = AutoBackupPrefs.lastManualFailure(prefs),
-        serviceRunning = false,
+        serviceBound = false,
     )
 
 /** "Backup and restore" (spec ui-design R28, R30, R32). */
@@ -158,12 +157,8 @@ fun SettingsBackupScreen() {
     val navigator = LocalSettingsNavigator.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val service = LocalSyncthingService.current
-    val tick = LocalServiceUpdateTick.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val root = remember { Environment.getExternalStorageDirectory() }
-    val serviceRunning = remember(service, tick) {
-        service != null && service.currentState == SyncthingService.State.ACTIVE
-    }
 
     val snackbar = remember { SnackbarHostState() }
     var reload by remember { mutableIntStateOf(0) }
@@ -372,7 +367,7 @@ fun SettingsBackupScreen() {
         }
     }
 
-    val state = loaded?.copy(serviceRunning = serviceRunning)
+    val state = loaded?.copy(serviceBound = service != null)
 
     Box {
         SettingsScaffold(title = stringResource(R.string.fork_settings_backup_title)) {

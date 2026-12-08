@@ -55,3 +55,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-08 · R11 · changed · each phone keeps its own newest 5; untagged and other phones' backups are deleted only by hand · owner
 - 2026-12-08 · R13 · changed · the unchanged-content skip needs a backup of this phone · owner
 - 2026-12-08 · R10 · changed · the steps name the archive with the device tag · owner
+- 2026-12-08 · R17 · changed · restore is available while Syncthing is stopped; a starting Syncthing is waited for · owner
