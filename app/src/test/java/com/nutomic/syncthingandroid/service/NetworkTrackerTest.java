@@ -8,6 +8,7 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
+import android.net.wifi.WifiInfo;
 import android.os.Looper;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -23,6 +24,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowNetwork;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.shadows.ShadowNetworkInfo;
+import org.robolectric.shadows.ShadowWifiInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -237,5 +239,60 @@ public class NetworkTrackerTest {
         shadowOf(cm).setNetworkCapabilities(wifi,
                 caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
         assertThat(tracker.snapshot().get(0).metered).isTrue();
+    }
+
+    private static NetworkCapabilities namedWifi(String ssid) {
+        NetworkCapabilities caps = caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        WifiInfo info = ShadowWifiInfo.newInstance();
+        shadowOf(info).setSSID(ssid);
+        shadowOf(caps).setTransportInfo(info);
+        return caps;
+    }
+
+    // SPEC:run-conditions:R08 — a network's first callback can land before Android lists it;
+    // a snapshot taken then must not drop the Wi-Fi name the callback carried.
+    @Test
+    public void callbackBeforeAndroidListsTheNetwork_keepsItsWifiName() {
+        tracker.start();
+        Network wifi = ShadowNetwork.newInstance(6);
+        callback().onCapabilitiesChanged(wifi, namedWifi("Home"));
+        assertThat(tracker.snapshot()).isEmpty();
+
+        // From API 31 Android's own capabilities carry no Wi-Fi name.
+        connected(wifi, ConnectivityManager.TYPE_WIFI,
+                caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        List<NetworkState> snapshot = tracker.snapshot();
+        assertThat(snapshot).hasSize(1);
+        assertThat(snapshot.get(0).wifiSsid).isEqualTo("\"Home\"");
+    }
+
+    // SPEC:run-conditions:R04 — the name cache still forgets a network whose onLost was missed.
+    @Test
+    public void networkMissingFromTwoSnapshots_isForgotten() {
+        tracker.start();
+        Network wifi = ShadowNetwork.newInstance(7);
+        callback().onCapabilitiesChanged(wifi, namedWifi("Home"));
+        tracker.snapshot();
+        tracker.snapshot();
+
+        connected(wifi, ConnectivityManager.TYPE_WIFI,
+                caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        assertThat(tracker.snapshot().get(0).wifiSsid).isNull();
+    }
+
+    // SPEC:run-conditions:R03 — a network that stopped matching and matches again counts again,
+    // even when no onCapabilitiesChanged follows (before API 26).
+    @Test
+    public void availableAgainAfterLost_isCountedAgain() {
+        tracker.start();
+        Network wifi = ShadowNetwork.newInstance(8);
+        NetworkCapabilities wifiCaps = caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        connected(wifi, ConnectivityManager.TYPE_WIFI, wifiCaps);
+        callback().onCapabilitiesChanged(wifi, wifiCaps);
+        callback().onLost(wifi);
+        assertThat(tracker.snapshot()).isEmpty();
+
+        callback().onAvailable(wifi);
+        assertThat(tracker.snapshot()).hasSize(1);
     }
 }

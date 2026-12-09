@@ -23,8 +23,10 @@ import androidx.annotation.VisibleForTesting;
 import com.nutomic.syncthingandroid.service.DeviceConditions.Transport;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -60,6 +62,8 @@ final class NetworkTracker {
      * Android no longer lists the network.
      */
     private final Set<Network> mLost = new HashSet<>();
+    /** Entries of {@link #mNetworks} the last snapshot did not find. Guarded by {@link #mNetworks}. */
+    private final Set<Network> mMissedOnce = new HashSet<>();
     @Nullable private ConnectivityManager.NetworkCallback mCallback;
     /**
      * Told when Android moves the traffic to another network, or a VPN to another physical one.
@@ -112,6 +116,7 @@ final class NetworkTracker {
         synchronized (mNetworks) {
             mNetworks.clear();
             mLost.clear();
+            mMissedOnce.clear();
         }
         mMainHandler.removeCallbacksAndMessages(null);
     }
@@ -134,23 +139,30 @@ final class NetworkTracker {
         Map<Network, NetworkCapabilities> fromCallback;
         Set<Network> lost;
         synchronized (mNetworks) {
-            // Forget networks Android no longer has, so neither cache can grow or go stale.
-            Map<Network, NetworkCapabilities> kept = new HashMap<>();
+            // A network whose first callback lands between getAllNetworks() and this lock is
+            // not in all yet, so an entry goes only when two snapshots in a row miss it: one
+            // miss would drop that network's Wi-Fi name until its next callback.
+            Set<Network> listed = new HashSet<>(Arrays.asList(all));
+            Iterator<Map.Entry<Network, NetworkCapabilities>> it = mNetworks.entrySet().iterator();
+            while (it.hasNext()) {
+                Network network = it.next().getKey();
+                if (listed.contains(network)) {
+                    mMissedOnce.remove(network);
+                } else if (!mMissedOnce.add(network)) {
+                    mMissedOnce.remove(network);
+                    it.remove();
+                }
+            }
+            mMissedOnce.retainAll(mNetworks.keySet());
             Set<Network> stillLost = new HashSet<>();
             for (Network network : all) {
-                NetworkCapabilities caps = mNetworks.get(network);
-                if (caps != null) {
-                    kept.put(network, caps);
-                }
                 if (mLost.contains(network)) {
                     stillLost.add(network);
                 }
             }
-            mNetworks.clear();
-            mNetworks.putAll(kept);
             mLost.clear();
             mLost.addAll(stillLost);
-            fromCallback = kept;
+            fromCallback = new HashMap<>(mNetworks);
             lost = stillLost;
         }
         Network active = mConnectivityManager.getActiveNetwork();
@@ -290,7 +302,11 @@ final class NetworkTracker {
 
         @Override
         public void onAvailable(@NonNull Network network) {
-            // Before API 26, onCapabilitiesChanged is not guaranteed to follow.
+            // Before API 26, onCapabilitiesChanged is not guaranteed to follow, so a network
+            // that stopped matching and matches again must not stay marked lost.
+            synchronized (mNetworks) {
+                mLost.remove(network);
+            }
             changed();
         }
 

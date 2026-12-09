@@ -48,6 +48,10 @@ public class RunConditionMonitor {
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final StopDelay mStopDelay = new StopDelay();
+    /** The conditions read for the evaluation now running, or null between evaluations. */
+    @Nullable private volatile DeviceConditions mEvaluating;
+    /** The Run anyway / Pause / Follow rules choice the last evaluation saw. */
+    private int mLastForceState = Integer.MIN_VALUE;
     private final Runnable mReevaluate = this::updateShouldRunDecision;
     private final Runnable mHoldEnd = this::updateShouldRunDecision;
     private NetworkTracker mNetworkTracker;
@@ -437,12 +441,32 @@ public class RunConditionMonitor {
         if (mShutdown) {
             return;
         }
+        // Read once: every folder and device checked during this evaluation uses the same
+        // conditions, and the networks and battery are not read again per object.
+        DeviceConditions device = readDeviceConditions();
+        mEvaluating = device;
+        try {
+            updateShouldRunDecision(device);
+        } finally {
+            mEvaluating = null;
+        }
+    }
+
+    private void updateShouldRunDecision(DeviceConditions device) {
+        int forceState = mPreferences.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP,
+                Constants.BTNSTATE_NO_FORCE_START_STOP);
+        if (forceState != mLastForceState) {
+            // A choice the user just made (Run anyway, Pause, Follow rules) acts at once: the
+            // 10-second hold is for brief network drops (spec R09).
+            mStopDelay.forget(APP_KEY);
+            mLastForceState = forceState;
+        }
         if (!Constants.isRunningOnEmulator()) {
             triggeredSyncDurationS = RunConditionEvaluator.syncDurationMinutes(mPreferences) * 60;
             triggeredSyncSleepIntervalS = RunConditionEvaluator.sleepIntervalMinutes(mPreferences) * 60;
         }
 
-        boolean rawShouldRun = decideShouldRun();
+        boolean rawShouldRun = decideShouldRun(device);
         boolean newShouldRun;
         if (mLastDecisionStopsAtOnce) {
             // Force-stop and a time-window end never wait, and nothing they stopped is held (spec R09).
@@ -521,6 +545,15 @@ public class RunConditionMonitor {
         }
     }
 
+    /**
+     * Forgets every folder's and device's hold. SyncthingService calls it when Syncthing stops for
+     * any reason (a crash, Exit, a restore), not only a decision: a "met" from before the stop
+     * must not keep an object unpaused for 10 s after the next start (spec R09).
+     */
+    public void clearObjectHolds() {
+        mStopDelay.clearExcept(APP_KEY);
+    }
+
     public String getRunDecisionExplanation() {
         return mRunDecisionExplanation;
     }
@@ -529,8 +562,7 @@ public class RunConditionMonitor {
      * Determines if Syncthing should currently run.
      * Updates mRunDecisionExplanation and mTimeConditionMatch.
      */
-    private boolean decideShouldRun() {
-        DeviceConditions device = readDeviceConditions();
+    private boolean decideShouldRun(DeviceConditions device) {
         RunConditionEvaluator.Decision decision = RunConditionEvaluator.decide(
                 mPreferences, device, SystemClock.elapsedRealtime(), mTimeConditionMatch);
         mTimeConditionMatch = decision.timeConditionMatch;
@@ -566,8 +598,9 @@ public class RunConditionMonitor {
      * Precondition: Object must own pref "...CustomSyncConditionsEnabled == true".
      */
     public Boolean checkObjectSyncConditions(String objectPrefixAndId) {
-        boolean raw = RunConditionEvaluator.checkObjectConditions(
-                mPreferences, readDeviceConditions(), objectPrefixAndId);
+        DeviceConditions evaluating = mEvaluating;
+        boolean raw = RunConditionEvaluator.checkObjectConditions(mPreferences,
+                evaluating != null ? evaluating : readDeviceConditions(), objectPrefixAndId);
         // A folder or device pauses only after its conditions stay unmet for 10 seconds (spec R09).
         boolean met = mStopDelay.effective(objectPrefixAndId, raw, SystemClock.elapsedRealtime());
         if (met != raw) {

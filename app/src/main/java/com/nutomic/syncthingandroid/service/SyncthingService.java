@@ -887,6 +887,11 @@ public class SyncthingService extends Service {
         if (!mDestroyed) {
             LiveRunState.onServiceState(newState);
         }
+        RunConditionMonitor monitor = mRunConditionMonitor;
+        if (monitor != null && (newState == State.DISABLED || newState == State.ERROR)) {
+            // Folders and devices are not checked while Syncthing is stopped (spec R09).
+            monitor.clearObjectHolds();
+        }
         mHandler.post(() -> {
             mNotificationHandler.updatePersistentNotification(this);
             Iterator<OnServiceStateChangeListener> it = mOnServiceStateChangeListeners.iterator();
