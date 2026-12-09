@@ -34,6 +34,15 @@ object LiveRunState {
 
     val snapshot: StateFlow<RunSnapshot> = _snapshot.asStateFlow()
 
+    private val _evaluations = MutableStateFlow(0)
+
+    /**
+     * Counts the monitor's evaluations, including those whose outcome [snapshot] keeps as the same.
+     * A folder's or device's own conditions can change with them (its Wi-Fi list, charging), so
+     * R43's object card reads them again on each.
+     */
+    val evaluations: StateFlow<Int> = _evaluations.asStateFlow()
+
     /** The service's state, or null while no SyncthingService exists. */
     private var serviceState: SyncthingService.State? = null
     private var force = Constants.BTNSTATE_NO_FORCE_START_STOP
@@ -105,6 +114,7 @@ object LiveRunState {
 
     @JvmStatic
     fun onDecision(decision: Decision) = update {
+        _evaluations.value += 1
         val old = this.decision
         if (old == null || !sameOutcome(old, decision)) {
             this.decision = decision

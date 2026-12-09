@@ -34,10 +34,12 @@ class ObjectRunStateCard(view: ComposeView, prefs: SharedPreferences, objectPref
                 val snapshot by LiveRunState.snapshot.collectAsState()
                 val res = LocalResources.current
                 val context = LocalContext.current
+                val evaluations by LiveRunState.evaluations.collectAsState()
                 val change = changes.intValue
-                // Keyed on what the card shows, not the whole snapshot: a sync-percentage step must
-                // not read the device conditions again, which costs binder calls on this thread.
-                val model = remember(snapshot.serviceRunning, snapshot.state, snapshot.decision, change, res) {
+                // Keyed on what the card shows and on each evaluation, which may change this object's
+                // own conditions, but not on the whole snapshot: a sync-percentage step must not read
+                // the device conditions again, which costs binder calls on this thread.
+                val model = remember(snapshot.serviceRunning, snapshot.state, snapshot.decision, evaluations, change, res) {
                     RunStateCards.forObject(res, snapshot) {
                         RunConditionEvaluator.decideObject(prefs, RunConditionMonitor.read(context), objectPrefixAndId)
                     }
