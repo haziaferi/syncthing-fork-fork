@@ -230,4 +230,20 @@
     <string name="fork_status_announce">Server di annuncio</string>
     <string name="fork_status_announce_value">Connessi: %1$d di %2$d</string>
     <string name="fork_run_conditions_for">Condizioni di funzionamento: %1$s</string>
+    <!-- Asking again for a permission (spec ui-design R44) -->
+    <string name="fork_perm_camera_title">Consentire l\'accesso alla fotocamera?</string>
+    <string name="fork_perm_location_title">Consentire l\'accesso alla posizione?</string>
+    <string name="fork_perm_storage_title">Consentire l\'accesso alla memoria?</string>
+    <string name="fork_perm_camera_qr_body">Syncthing-Fork usa la fotocamera solo per leggere un ID dispositivo da un codice QR.</string>
+    <string name="fork_perm_camera_photo_body">Syncthing-Fork scatta foto con la fotocamera in una cartella sincronizzata.</string>
+    <string name="fork_perm_location_body">Android mostra il nome della rete Wi-Fi solo alle app con accesso alla posizione. Syncthing-Fork lo usa solo per decidere se funzionare sulle reti che hai scelto.</string>
+    <string name="fork_perm_storage_body">Syncthing-Fork ha bisogno dell\'accesso alla memoria per leggere e scrivere le cartelle che sincronizza.</string>
+    <string name="fork_perm_camera_off_title">L\'accesso alla fotocamera è disattivato</string>
+    <string name="fork_perm_location_off_title">L\'accesso alla posizione è disattivato</string>
+    <string name="fork_perm_storage_off_title">L\'accesso alla memoria è disattivato</string>
+    <string name="fork_perm_camera_off_body">Attiva l\'accesso alla fotocamera per Syncthing-Fork nelle impostazioni di Android.</string>
+    <string name="fork_perm_location_off_body">Attiva l\'accesso alla posizione per Syncthing-Fork nelle impostazioni di Android.</string>
+    <string name="fork_perm_storage_off_body">Attiva l\'accesso alla memoria per Syncthing-Fork nelle impostazioni di Android.</string>
+    <string name="fork_perm_not_now">Non ora</string>
+    <string name="fork_perm_open_settings">Apri impostazioni</string>
 </resources>

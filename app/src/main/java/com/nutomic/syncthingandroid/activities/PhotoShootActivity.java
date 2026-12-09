@@ -25,6 +25,7 @@ import androidx.core.content.FileProvider;
 
 import com.nutomic.syncthingandroid.R;
 import com.nutomic.syncthingandroid.SyncthingApp;
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt;
 import com.nutomic.syncthingandroid.service.Constants;
 import com.nutomic.syncthingandroid.util.FileUtils;
 import com.nutomic.syncthingandroid.util.FileUtils.ExternalStorageDirType;
@@ -89,9 +90,7 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
             mBtnGrantStoragePerm.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (!PermissionUtil.haveStoragePermission(PhotoShootActivity.this)) {
-                        PermissionUtil.requestStoragePermission(PhotoShootActivity.this, REQUEST_WRITE_STORAGE);
-                    }
+                    askStoragePermission();
                 }
             });
         }
@@ -101,9 +100,7 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
             mBtnGrantCameraPerm.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (!haveCameraPermission()) {
-                        requestCameraPermission();
-                    }
+                    askCameraPermission();
                 }
             });
         }
@@ -246,6 +243,40 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
         return permissionState == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Asks for the camera, explaining first after a denial (SPEC:ui-design:R44).
+     */
+    private void askCameraPermission() {
+        PermissionPrompt.Step step = PermissionPrompt.step(this, Manifest.permission.CAMERA);
+        if (step == PermissionPrompt.Step.EXPLAIN) {
+            PermissionPrompt.explain(this, PermissionPrompt.Use.CAMERA_PHOTO,
+                    this::requestCameraPermission, null);
+        } else if (step == PermissionPrompt.Step.ASK) {
+            requestCameraPermission();
+        }
+    }
+
+    /**
+     * Asks for storage. Up to Android 10 that is a runtime permission, explained first after a
+     * denial (SPEC:ui-design:R44); from Android 11 it opens the all-files access screen.
+     */
+    private void askStoragePermission() {
+        if (PermissionUtil.haveStoragePermission(this)) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            PermissionUtil.requestStoragePermission(this, REQUEST_WRITE_STORAGE);
+            return;
+        }
+        PermissionPrompt.Step step = PermissionPrompt.step(this, Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        if (step == PermissionPrompt.Step.EXPLAIN) {
+            PermissionPrompt.explain(this, PermissionPrompt.Use.STORAGE,
+                    () -> PermissionUtil.requestStoragePermission(this, REQUEST_WRITE_STORAGE), null);
+        } else if (step == PermissionPrompt.Step.ASK) {
+            PermissionUtil.requestStoragePermission(this, REQUEST_WRITE_STORAGE);
+        }
+    }
+
     private void requestCameraPermission() {
         ActivityCompat.requestPermissions(this,
                 new String[]{Manifest.permission.CAMERA},
@@ -260,6 +291,11 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
                 if (grantResults.length == 0 ||
                         grantResults[0] != PackageManager.PERMISSION_GRANTED) {
                     Log.i(TAG, "User denied CAMERA permission.");
+                    // Android will not prompt again: offer the app's settings (SPEC:ui-design:R44).
+                    if (grantResults.length > 0 &&
+                            PermissionPrompt.blockedAfterDenial(this, Manifest.permission.CAMERA)) {
+                        PermissionPrompt.blockedDialog(this, PermissionPrompt.Use.CAMERA_PHOTO, null);
+                    }
                 } else {
                     Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show();
                     Log.i(TAG, "User granted CAMERA permission.");
@@ -270,6 +306,10 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
                 if (grantResults.length == 0 ||
                         grantResults[0] != PackageManager.PERMISSION_GRANTED) {
                     Log.i(TAG, "User denied WRITE_EXTERNAL_STORAGE permission.");
+                    if (grantResults.length > 0 &&
+                            PermissionPrompt.blockedAfterDenial(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+                        PermissionPrompt.blockedDialog(this, PermissionPrompt.Use.STORAGE, null);
+                    }
                 } else {
                     Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show();
                     Log.i(TAG, "User granted WRITE_EXTERNAL_STORAGE permission.");

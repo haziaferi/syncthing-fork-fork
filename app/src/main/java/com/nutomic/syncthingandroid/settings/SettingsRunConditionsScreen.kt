@@ -7,6 +7,8 @@ import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +51,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.rememberPermissionState
+import com.google.accompanist.permissions.shouldShowRationale
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.service.Constants
@@ -342,8 +345,16 @@ private fun WifiSsidPreference(
         Manifest.permission.ACCESS_COARSE_LOCATION
     }
 
+    val activity = LocalActivity.current
+    // Asking again after a denial (SPEC:ui-design:R44).
+    var showExplain by rememberSaveable { mutableStateOf(false) }
+    var showBlocked by rememberSaveable { mutableStateOf(false) }
+
     val permissionState = rememberPermissionState(permission) { isGranted ->
-        if (!isGranted) {
+        if (!isGranted && activity != null && PermissionPrompt.blockedAfterDenial(activity, permission)) {
+            // Android will not prompt again: offer the app's settings.
+            showBlocked = true
+        } else if (!isGranted) {
             Toast.makeText(
                 context,
                 R.string.sync_only_wifi_ssids_location_permission_rejected_dialog_content,
@@ -389,7 +400,12 @@ private fun WifiSsidPreference(
             if (isPermissionGranted && isLocationEnabled) {
                 showSelectionAlert = true
             } else if (!isPermissionGranted) {
-                permissionState.launchPermissionRequest()
+                val step = PermissionPrompt.step(false, permissionState.status.shouldShowRationale)
+                if (step == PermissionPrompt.Step.EXPLAIN) {
+                    showExplain = true
+                } else {
+                    permissionState.launchPermissionRequest()
+                }
             } else if (knownSsids.isEmpty()) {
                 Toast.makeText(
                     context,
@@ -405,6 +421,43 @@ private fun WifiSsidPreference(
             }
         }
     )
+    val use = PermissionPrompt.Use.LOCATION_WIFI
+    if (showExplain) {
+        AlertDialog(
+            onDismissRequest = { showExplain = false },
+            title = { Text(stringResource(use.explainTitle)) },
+            text = { Text(stringResource(use.explainBody)) },
+            dismissButton = {
+                TextButton(onClick = { showExplain = false }) {
+                    Text(stringResource(R.string.fork_perm_not_now))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExplain = false
+                    permissionState.launchPermissionRequest()
+                }) { Text(stringResource(R.string.cont)) }
+            },
+        )
+    }
+    if (showBlocked) {
+        AlertDialog(
+            onDismissRequest = { showBlocked = false },
+            title = { Text(stringResource(use.blockedTitle)) },
+            text = { Text(stringResource(use.blockedBody)) },
+            dismissButton = {
+                TextButton(onClick = { showBlocked = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showBlocked = false
+                    context.startActivity(PermissionPrompt.appSettingsIntent(context))
+                }) { Text(stringResource(R.string.fork_perm_open_settings)) }
+            },
+        )
+    }
     if (showSelectionAlert) {
         var dialogValue by rememberSaveable { mutableStateOf(specifiedSsids) }
         val onOk = {
