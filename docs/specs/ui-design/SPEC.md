@@ -421,6 +421,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | explain buttons | "Not now", "Continue" (Continue shows Android's prompt) |
 | blocked title | "Camera access is off", "Location access is off", "Storage access is off" |
 | blocked body | "Turn on camera access for Syncthing-Fork in Android settings." (location and storage alike) |
+| blocked, Wi-Fi row with approximate location only | "Precise location is off"; "Syncthing-Fork has approximate location only, which doesn't show the Wi-Fi network's name. Turn on precise location for Syncthing-Fork in Android settings." |
 | blocked buttons | "Cancel", "Open settings" (opens the app's info page) |
 
 **Evidence:** Owner, 2026-12-09: chose these words and both dialogs over the explain-only and settings-only options. The app is named as R18 names it.

@@ -37,6 +37,11 @@ object PermissionPrompt {
             R.string.fork_perm_location_title, R.string.fork_perm_location_body,
             R.string.fork_perm_location_off_title, R.string.fork_perm_location_off_body,
         ),
+        /** The Wi-Fi row when only approximate location is allowed. */
+        PRECISE_LOCATION_WIFI(
+            R.string.fork_perm_location_title, R.string.fork_perm_location_body,
+            R.string.fork_perm_precise_off_title, R.string.fork_perm_precise_off_body,
+        ),
         STORAGE(
             R.string.fork_perm_storage_title, R.string.fork_perm_storage_body,
             R.string.fork_perm_storage_off_title, R.string.fork_perm_storage_off_body,

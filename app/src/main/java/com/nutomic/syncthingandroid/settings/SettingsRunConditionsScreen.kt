@@ -426,7 +426,12 @@ private fun WifiSsidPreference(
             }
         }
     )
-    val use = PermissionPrompt.Use.LOCATION_WIFI
+    // Precise location refused while approximate is allowed: say which one is off.
+    val approximateOnly = permission == Manifest.permission.ACCESS_FINE_LOCATION &&
+        permissionsState.permissions.any {
+            it.permission == Manifest.permission.ACCESS_COARSE_LOCATION && it.status == PermissionStatus.Granted
+        }
+    val use = if (approximateOnly) PermissionPrompt.Use.PRECISE_LOCATION_WIFI else PermissionPrompt.Use.LOCATION_WIFI
     if (showExplain) {
         AlertDialog(
             onDismissRequest = { showExplain = false },

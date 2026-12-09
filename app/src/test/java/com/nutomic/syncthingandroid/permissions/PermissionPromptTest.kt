@@ -73,6 +73,11 @@ class PermissionPromptTest {
         assertThat(s(Use.LOCATION_WIFI.blockedTitle)).isEqualTo("Location access is off")
         assertThat(s(Use.LOCATION_WIFI.blockedBody))
             .isEqualTo("Turn on location access for Syncthing-Fork in Android settings.")
+        assertThat(s(Use.PRECISE_LOCATION_WIFI.blockedTitle)).isEqualTo("Precise location is off")
+        assertThat(s(Use.PRECISE_LOCATION_WIFI.blockedBody)).isEqualTo(
+            "Syncthing-Fork has approximate location only, which doesn't show the Wi-Fi network's name. " +
+                "Turn on precise location for Syncthing-Fork in Android settings."
+        )
         assertThat(s(Use.STORAGE.blockedTitle)).isEqualTo("Storage access is off")
         assertThat(s(Use.STORAGE.blockedBody))
             .isEqualTo("Turn on storage access for Syncthing-Fork in Android settings.")
