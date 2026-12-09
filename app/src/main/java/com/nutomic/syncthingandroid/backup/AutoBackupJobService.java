@@ -6,13 +6,20 @@ import android.util.Log;
 
 import com.nutomic.syncthingandroid.util.ConfigArchive;
 
-/** Runs {@link AutoBackupJob} on a background thread when the scheduler fires. */
+/**
+ * Runs {@link AutoBackupJob} on a background thread when the scheduler fires, or only the
+ * 7-day check when {@link BackupOverdue} scheduled it for the day a backup becomes overdue.
+ */
 public class AutoBackupJobService extends JobService {
 
     private static final String TAG = "AutoBackupJobService";
 
     @Override
     public boolean onStartJob(final JobParameters params) {
+        if (params.getExtras().getBoolean(BackupOverdue.EXTRA_OVERDUE_CHECK, false)) {
+            BackupOverdue.check(getApplicationContext(), Clock.SYSTEM);
+            return false;
+        }
         new Thread(() -> {
             try {
                 AutoBackupJob.Result result =

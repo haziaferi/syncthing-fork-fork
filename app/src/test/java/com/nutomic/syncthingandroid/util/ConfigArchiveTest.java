@@ -350,6 +350,78 @@ public class ConfigArchiveTest {
         }
     }
 
+    /** The classic HashSet hash-cost bomb: reading it unguarded takes about 2^depth hashCode calls. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static Set nestedSetBomb(int depth) {
+        Set root = new HashSet();
+        Set s1 = root;
+        Set s2 = new HashSet();
+        for (int i = 0; i < depth; i++) {
+            Set t1 = new HashSet();
+            Set t2 = new HashSet();
+            t1.add("x");
+            s1.add(t1);
+            s1.add(t2);
+            s2.add(t1);
+            s2.add(t2);
+            s1 = t1;
+            s2 = t2;
+        }
+        return root;
+    }
+
+    @Test(timeout = 10_000)
+    public void readPrefs_refusesNestedSetsBeforeTheyHang() throws Exception {
+        Map<String, Object> raw = new HashMap<>();
+        raw.put("bomb", nestedSetBomb(100));
+        try {
+            ConfigArchive.readPrefs(serialise(raw));
+            throw new AssertionError("Nested sets were accepted");
+        } catch (java.io.InvalidObjectException expected) {
+            assertThat(expected.getMessage()).contains("set");
+        }
+    }
+
+    @Test
+    public void readPrefs_refusesMapInsideMap() throws Exception {
+        Map<String, Object> inner = new HashMap<>();
+        inner.put("a", "b");
+        Map<String, Object> raw = new HashMap<>();
+        raw.put("inner", inner);
+        try {
+            ConfigArchive.readPrefs(serialise(raw));
+            throw new AssertionError("Map inside a map was accepted");
+        } catch (java.io.InvalidObjectException expected) {
+            assertThat(expected.getMessage()).contains("map");
+        }
+    }
+
+    @Test
+    public void readPrefs_refusesOversizedFile() throws Exception {
+        File file = tmp.newFile();
+        Files.write(file.toPath(), new byte[(int) ConfigArchive.MAX_PREFS_BYTES + 1]);
+        try {
+            ConfigArchive.readPrefs(file);
+            throw new AssertionError("Oversized prefs file was read");
+        } catch (java.io.IOException expected) {
+            assertThat(expected.getMessage()).contains("too large");
+        }
+    }
+
+    @Test
+    public void extractAll_refusesAnArchiveLargerThanTheFreeSpace() throws Exception {
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, includes(), "pw");
+        File dest = tmp.newFolder("restore-full");
+        try {
+            ConfigArchive.extractAll(zip, "pw", dest, 10);
+            throw new AssertionError("Archive larger than the free space was extracted");
+        } catch (java.io.IOException expected) {
+            assertThat(expected.getMessage()).contains("free");
+        }
+        assertThat(dest.list()).isEmpty();
+    }
+
     @Test
     public void readPrefs_dropsNonStringKeys() throws Exception {
         Map<Object, Object> raw = new HashMap<>();

@@ -2,6 +2,7 @@ package com.nutomic.syncthingandroid.backup
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.job.JobScheduler
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Resources
@@ -114,6 +115,75 @@ class BackupOverdueTest {
     }
 
     private fun manager() = shadowOf(context.getSystemService(NotificationManager::class.java))
+
+    private fun checkJob() = context.getSystemService(JobScheduler::class.java).allPendingJobs
+        .firstOrNull { it.id == BackupOverdue.CHECK_JOB_ID }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun dueAt_isTheFirstMomentDueHolds() {
+        val cases = listOf(
+            Triple(now - 8 * day, now - 2 * day, now),
+            Triple(now - 30 * day, now - 60_000L, now),
+            Triple(0L, now - 3 * day, now),
+        )
+        for ((lastSuccess, pending, _) in cases) {
+            val at = BackupOverdue.dueAt(true, lastSuccess, pending)!!
+            assertThat(BackupOverdue.due(true, lastSuccess, pending, at)).isTrue()
+            assertThat(BackupOverdue.due(true, lastSuccess, pending, at - 1)).isFalse()
+        }
+        assertThat(BackupOverdue.dueAt(false, now - 8 * day, now - day)).isNull()
+        assertThat(BackupOverdue.dueAt(true, now - 8 * day, 0L)).isNull()
+    }
+
+    // SPEC:auto-config-backup:R17: day 7 passing with no other event still raises it.
+    @Test
+    fun check_notYetDue_schedulesACheckForWhenItWillBe() {
+        prefs.edit()
+            .putBoolean(AutoBackupPrefs.KEY_ENABLED, true)
+            .putLong(AutoBackupPrefs.KEY_LAST_SUCCESS, now - 5 * day)
+            .commit()
+        context.getSharedPreferences(AutoBackupScheduler.STATE_PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(AutoBackupScheduler.KEY_FIRST_CHANGE, now - 4 * day).commit()
+
+        BackupOverdue.check(context, clock)
+
+        val job = checkJob()
+        assertThat(job).isNotNull()
+        assertThat(job!!.minLatencyMillis).isEqualTo(2 * day)
+        assertThat(job.extras.getBoolean(BackupOverdue.EXTRA_OVERDUE_CHECK)).isTrue()
+        assertThat(job.isPersisted).isTrue()
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun check_dueOrNothingWaiting_cancelsTheCheck() {
+        val notYetDue = {
+            prefs.edit()
+                .putBoolean(AutoBackupPrefs.KEY_ENABLED, true)
+                .putLong(AutoBackupPrefs.KEY_LAST_SUCCESS, now - day)
+                .commit()
+            context.getSharedPreferences(AutoBackupScheduler.STATE_PREFS, Context.MODE_PRIVATE)
+                .edit().putLong(AutoBackupScheduler.KEY_FIRST_CHANGE, now - day).commit()
+            BackupOverdue.check(context, clock)
+            assertThat(checkJob()).isNotNull()
+        }
+
+        notYetDue()
+        makeDue()
+        BackupOverdue.check(context, clock)
+        assertThat(checkJob()).isNull()
+
+        notYetDue()
+        AutoBackupScheduler.clearPendingChange(context)
+        BackupOverdue.check(context, clock)
+        assertThat(checkJob()).isNull()
+
+        notYetDue()
+        prefs.edit().putBoolean(AutoBackupPrefs.KEY_ENABLED, false).commit()
+        BackupOverdue.check(context, clock)
+        assertThat(checkJob()).isNull()
+    }
 
     // SPEC:auto-config-backup:R17
     @Test
