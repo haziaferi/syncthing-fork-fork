@@ -50,7 +50,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.EntryProviderScope
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
+import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import com.google.accompanist.permissions.shouldShowRationale
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.runstate.LiveRunState
@@ -339,18 +339,22 @@ private fun WifiSsidPreference(
 
     var showSelectionAlert by rememberSaveable { mutableStateOf(false) }
 
+    // Reading the network name needs precise location from Android 10. Android 12 ignores a
+    // request for precise location made without approximate, so both are asked for together.
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         Manifest.permission.ACCESS_FINE_LOCATION
     } else {
         Manifest.permission.ACCESS_COARSE_LOCATION
     }
+    val requested = listOf(permission, Manifest.permission.ACCESS_COARSE_LOCATION).distinct()
 
     val activity = LocalActivity.current
     // Asking again after a denial (SPEC:ui-design:R44).
     var showExplain by rememberSaveable { mutableStateOf(false) }
     var showBlocked by rememberSaveable { mutableStateOf(false) }
 
-    val permissionState = rememberPermissionState(permission) { isGranted ->
+    val permissionsState = rememberMultiplePermissionsState(requested) { results ->
+        val isGranted = results[permission] == true
         if (!isGranted && activity != null && PermissionPrompt.blockedAfterDenial(activity, permission)) {
             // Android will not prompt again: offer the app's settings.
             showBlocked = true
@@ -367,6 +371,7 @@ private fun WifiSsidPreference(
         }
     }
 
+    val permissionState = permissionsState.permissions.first { it.permission == permission }
     val isPermissionGranted = permissionState.status == PermissionStatus.Granted
     val isLocationEnabled = LocationManagerCompat.isLocationEnabled(locationManager)
 
@@ -404,7 +409,7 @@ private fun WifiSsidPreference(
                 if (step == PermissionPrompt.Step.EXPLAIN) {
                     showExplain = true
                 } else {
-                    permissionState.launchPermissionRequest()
+                    permissionsState.launchMultiplePermissionRequest()
                 }
             } else if (knownSsids.isEmpty()) {
                 Toast.makeText(
@@ -435,7 +440,7 @@ private fun WifiSsidPreference(
             confirmButton = {
                 TextButton(onClick = {
                     showExplain = false
-                    permissionState.launchPermissionRequest()
+                    permissionsState.launchMultiplePermissionRequest()
                 }) { Text(stringResource(R.string.cont)) }
             },
         )
