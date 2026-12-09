@@ -61,6 +61,7 @@ object RunStateCards {
 
     /** The card for the app's run state. */
     fun of(res: Resources, s: RunSnapshot): RunStateCardModel {
+        if (!s.serviceRunning) return notRunning(res)
         val decision = s.decision
         if (decision == null) {
             // No decision while Syncthing is active: the run-condition monitor didn't load (R21's fault).
@@ -80,11 +81,25 @@ object RunStateCards {
     }
 
     /**
-     * A fault gives Status a reason and a way out (SPEC:ui-design:R23); the one-line card stays the word.
-     * With no service yet (a cold start) there was no fault, so nothing is added.
+     * No service yet (a cold start, or the app exited): no fault, so "Not running" in the muted
+     * role with no reason or button, as the widget and tile show it (SPEC:ui-design:R03, R20).
      */
+    private fun notRunning(res: Resources): RunStateCardModel {
+        val word = res.getString(R.string.fork_tile_not_running)
+        return RunStateCardModel(
+            icon = Icons.Outlined.PauseCircle,
+            colourRole = StateColour.MUTED,
+            word = word,
+            reasons = emptyList(),
+            oneLine = word,
+            action = null,
+            reasonAction = null,
+        )
+    }
+
+    /** A fault gives Status a reason and a way out (SPEC:ui-design:R23); the one-line card stays the word. */
     private fun RunStateCardModel.withStoppedHelp(res: Resources, s: RunSnapshot): RunStateCardModel =
-        if (s.state != RunState.STOPPED || !s.serviceRunning) this else copy(
+        if (s.state != RunState.STOPPED) this else copy(
             reasons = listOf(res.getString(R.string.fork_reason_stopped_long)),
             reasonAction = R.string.fork_action_restart_app,
         )
@@ -93,13 +108,22 @@ object RunStateCards {
      * The card on a folder's or device's Run conditions screen (SPEC:ui-design:R43): while the app
      * runs, the object's own decision; otherwise the app's state.
      */
-    fun forObject(res: Resources, s: RunSnapshot, objectDecision: Decision): RunStateCardModel {
-        if (s.state != RunState.RUNNING && s.state != RunState.SYNCING) return of(res, s)
+    fun forObject(res: Resources, s: RunSnapshot, objectDecision: Decision): RunStateCardModel =
+        forObject(res, s) { objectDecision }
+
+    /** As above, reading the object's decision only when the card shows it. */
+    fun forObject(res: Resources, s: RunSnapshot, readDecision: () -> Decision): RunStateCardModel {
+        if (!showsObjectDecision(s)) return of(res, s)
+        val objectDecision = readDecision()
         val state = if (objectDecision.shouldRun) s.state else RunState.PAUSED_BY_RULES
         return build(res, state, RunReasons.shown(objectDecision, state)) {
             RunReasons.longText(res, it, objectDecision)
         }
     }
+
+    /** While the app runs, the object card shows the object's own decision, else the app's state. */
+    private fun showsObjectDecision(s: RunSnapshot) =
+        s.serviceRunning && (s.state == RunState.RUNNING || s.state == RunState.SYNCING)
 
     private fun build(
         res: Resources,
@@ -153,8 +177,7 @@ internal fun StatusColors.colourFor(role: StateColour): Color = when (role) {
 /**
  * The run-state card. [full] is Status's card (SPEC:ui-design:R23): icon, word, each reason as a
  * paragraph, and the buttons. Otherwise it is R43's one-line card: icon and [RunStateCardModel.oneLine].
- * The icon carries the state's colour and has the word as its content description (R06); the text
- * stays in the body colour.
+ * The icon carries the state's colour, and the text, in the body colour, starts with the word (R06).
  */
 @Composable
 fun RunStateCard(
@@ -173,7 +196,9 @@ fun RunStateCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(model.icon, contentDescription = model.word, tint = tint)
+                // The text beside it starts with the word, which TalkBack reads (R06): describing
+                // the icon too would read the word twice.
+                Icon(model.icon, contentDescription = null, tint = tint)
                 Text(
                     if (full) model.word else model.oneLine,
                     style = if (full) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
