@@ -7,6 +7,8 @@ import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,7 +50,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.EntryProviderScope
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
+import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import com.google.accompanist.permissions.shouldShowRationale
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.service.Constants
@@ -336,14 +339,26 @@ private fun WifiSsidPreference(
 
     var showSelectionAlert by rememberSaveable { mutableStateOf(false) }
 
+    // Reading the network name needs precise location from Android 10. Android 12 ignores a
+    // request for precise location made without approximate, so both are asked for together.
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         Manifest.permission.ACCESS_FINE_LOCATION
     } else {
         Manifest.permission.ACCESS_COARSE_LOCATION
     }
+    val requested = listOf(permission, Manifest.permission.ACCESS_COARSE_LOCATION).distinct()
 
-    val permissionState = rememberPermissionState(permission) { isGranted ->
-        if (!isGranted) {
+    val activity = LocalActivity.current
+    // Asking again after a denial (SPEC:ui-design:R44).
+    var showExplain by rememberSaveable { mutableStateOf(false) }
+    var showBlocked by rememberSaveable { mutableStateOf(false) }
+
+    val permissionsState = rememberMultiplePermissionsState(requested) { results ->
+        val isGranted = results[permission] == true
+        if (!isGranted && activity != null && PermissionPrompt.blockedAfterDenial(activity, permission)) {
+            // Android will not prompt again: offer the app's settings.
+            showBlocked = true
+        } else if (!isGranted) {
             Toast.makeText(
                 context,
                 R.string.sync_only_wifi_ssids_location_permission_rejected_dialog_content,
@@ -356,6 +371,7 @@ private fun WifiSsidPreference(
         }
     }
 
+    val permissionState = permissionsState.permissions.first { it.permission == permission }
     val isPermissionGranted = permissionState.status == PermissionStatus.Granted
     val isLocationEnabled = LocationManagerCompat.isLocationEnabled(locationManager)
 
@@ -389,7 +405,12 @@ private fun WifiSsidPreference(
             if (isPermissionGranted && isLocationEnabled) {
                 showSelectionAlert = true
             } else if (!isPermissionGranted) {
-                permissionState.launchPermissionRequest()
+                val step = PermissionPrompt.step(false, permissionState.status.shouldShowRationale)
+                if (step == PermissionPrompt.Step.EXPLAIN) {
+                    showExplain = true
+                } else {
+                    permissionsState.launchMultiplePermissionRequest()
+                }
             } else if (knownSsids.isEmpty()) {
                 Toast.makeText(
                     context,
@@ -405,6 +426,48 @@ private fun WifiSsidPreference(
             }
         }
     )
+    // Precise location refused while approximate is allowed: say which one is off.
+    val approximateOnly = permission == Manifest.permission.ACCESS_FINE_LOCATION &&
+        permissionsState.permissions.any {
+            it.permission == Manifest.permission.ACCESS_COARSE_LOCATION && it.status == PermissionStatus.Granted
+        }
+    val use = if (approximateOnly) PermissionPrompt.Use.PRECISE_LOCATION_WIFI else PermissionPrompt.Use.LOCATION_WIFI
+    if (showExplain) {
+        AlertDialog(
+            onDismissRequest = { showExplain = false },
+            title = { Text(stringResource(use.explainTitle)) },
+            text = { Text(stringResource(use.explainBody)) },
+            dismissButton = {
+                TextButton(onClick = { showExplain = false }) {
+                    Text(stringResource(R.string.fork_perm_not_now))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExplain = false
+                    permissionsState.launchMultiplePermissionRequest()
+                }) { Text(stringResource(R.string.cont)) }
+            },
+        )
+    }
+    if (showBlocked) {
+        AlertDialog(
+            onDismissRequest = { showBlocked = false },
+            title = { Text(stringResource(use.blockedTitle)) },
+            text = { Text(stringResource(use.blockedBody)) },
+            dismissButton = {
+                TextButton(onClick = { showBlocked = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showBlocked = false
+                    context.startActivity(PermissionPrompt.appSettingsIntent(context))
+                }) { Text(stringResource(R.string.fork_perm_open_settings)) }
+            },
+        )
+    }
     if (showSelectionAlert) {
         var dialogValue by rememberSaveable { mutableStateOf(specifiedSsids) }
         val onOk = {

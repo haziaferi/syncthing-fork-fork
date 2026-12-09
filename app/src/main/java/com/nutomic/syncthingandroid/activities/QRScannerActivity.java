@@ -18,6 +18,7 @@ import com.journeyapps.barcodescanner.BarcodeCallback;
 import com.journeyapps.barcodescanner.BarcodeResult;
 import com.journeyapps.barcodescanner.DecoratedBarcodeView;
 import com.nutomic.syncthingandroid.R;
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt;
 
 import java.util.List;
 
@@ -32,6 +33,8 @@ public class QRScannerActivity extends ThemedAppCompatActivity implements Barcod
 
     private DecoratedBarcodeView barcodeView;
     private TextView cancleButton;
+    /** A permission dialog or Android's prompt is open; every way out finishes or grants. */
+    private boolean mPrompting = false;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -45,7 +48,7 @@ public class QRScannerActivity extends ThemedAppCompatActivity implements Barcod
             finish();
         });
 
-        checkPermissionAndStartScanner();
+        // onResume, which always follows, checks the permission; asking here too asked twice.
     }
 
     @Override
@@ -64,7 +67,12 @@ public class QRScannerActivity extends ThemedAppCompatActivity implements Barcod
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         if (requestCode == RC_HANDLE_CAMERA_PERM) {
             if (grantResults.length !=0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                mPrompting = false;
                 startScanner();
+            } else if (grantResults.length != 0
+                    && PermissionPrompt.blockedAfterDenial(this, Manifest.permission.CAMERA)) {
+                // Android will not prompt again: offer the app's settings (SPEC:ui-design:R44).
+                PermissionPrompt.blockedDialog(this, PermissionPrompt.Use.CAMERA_QR, this::finish);
             } else {
                 finish();
             }
@@ -87,12 +95,28 @@ public class QRScannerActivity extends ThemedAppCompatActivity implements Barcod
     }
 
     private void checkPermissionAndStartScanner() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            String[] permissions = {Manifest.permission.CAMERA};
-            ActivityCompat.requestPermissions(this, permissions, RC_HANDLE_CAMERA_PERM);
-        } else {
+        PermissionPrompt.Step step = PermissionPrompt.step(this, Manifest.permission.CAMERA);
+        if (step == PermissionPrompt.Step.GO) {
             startScanner();
+            return;
         }
+        // Resuming after Android's prompt or a dialog must not ask a second time.
+        if (mPrompting) {
+            return;
+        }
+        mPrompting = true;
+        if (step == PermissionPrompt.Step.EXPLAIN) {
+            // Denied once: say why before asking again (SPEC:ui-design:R44).
+            PermissionPrompt.explain(this, PermissionPrompt.Use.CAMERA_QR,
+                    this::requestCamera, this::finish);
+        } else {
+            requestCamera();
+        }
+    }
+
+    private void requestCamera() {
+        ActivityCompat.requestPermissions(this,
+                new String[]{Manifest.permission.CAMERA}, RC_HANDLE_CAMERA_PERM);
     }
 
     private void startScanner() {

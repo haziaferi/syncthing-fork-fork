@@ -230,4 +230,24 @@
     <string name="fork_status_announce">Announce servers</string>
     <string name="fork_status_announce_value">%1$d of %2$d connected</string>
     <string name="fork_run_conditions_for">Run conditions: %1$s</string>
+    <!-- Asking again for a permission (spec ui-design R44) -->
+    <string name="fork_perm_camera_title">Allow camera access?</string>
+    <string name="fork_perm_location_title">Allow location access?</string>
+    <string name="fork_perm_storage_title">Allow storage access?</string>
+    <string name="fork_perm_camera_qr_body">Syncthing-Fork uses the camera only to read a device ID from a QR code.</string>
+    <string name="fork_perm_camera_photo_body">Syncthing-Fork takes pictures with the camera into a synced folder.</string>
+    <string name="fork_perm_location_body">Android shows the Wi-Fi network\'s name only to apps with location access. Syncthing-Fork uses it only to decide whether to run on the networks you chose.</string>
+    <string name="fork_perm_storage_body">Syncthing-Fork needs storage access to read and write the folders it syncs.</string>
+    <string name="fork_perm_camera_off_title">Camera access is off</string>
+    <string name="fork_perm_location_off_title">Location access is off</string>
+    <string name="fork_perm_storage_off_title">Storage access is off</string>
+    <string name="fork_perm_camera_off_body">Turn on camera access for Syncthing-Fork in Android settings.</string>
+    <string name="fork_perm_location_off_body">Turn on location access for Syncthing-Fork in Android settings.</string>
+    <string name="fork_perm_precise_title">Allow precise location?</string>
+    <string name="fork_perm_precise_body">Android shows the Wi-Fi network\'s name only to apps with precise location. Syncthing-Fork uses it only to decide whether to run on the networks you chose.</string>
+    <string name="fork_perm_precise_off_title">Precise location is off</string>
+    <string name="fork_perm_precise_off_body">Syncthing-Fork has approximate location only, which doesn\'t show the Wi-Fi network\'s name. Turn on precise location for Syncthing-Fork in Android settings.</string>
+    <string name="fork_perm_storage_off_body">Turn on storage access for Syncthing-Fork in Android settings.</string>
+    <string name="fork_perm_not_now">Not now</string>
+    <string name="fork_perm_open_settings">Open settings</string>
 </resources>
