@@ -96,6 +96,16 @@ public class BackupFolderTest {
         assertThat(BackupFolder.nameTime(folder, TAG, SUMMER + HOUR)).isEqualTo(SUMMER + HOUR);
     }
 
+    // SPEC:auto-config-backup:R12: a planted far-future name must not pin every later backup.
+    @Test
+    public void nameTime_ignoresStampsMoreThanADayAhead() throws Exception {
+        create(BackupFolder.nextFile(folder, TAG, SUMMER + 400 * 24 * HOUR));
+        assertThat(BackupFolder.nameTime(folder, TAG, SUMMER)).isEqualTo(SUMMER);
+
+        create(BackupFolder.nextFile(folder, TAG, SUMMER + HOUR));
+        assertThat(BackupFolder.nameTime(folder, TAG, SUMMER)).isEqualTo(SUMMER + HOUR);
+    }
+
     // SPEC:auto-config-backup:R11
     @Test
     public void prune_keepsNewestFive_andOnlyItsOwnFiles() throws Exception {

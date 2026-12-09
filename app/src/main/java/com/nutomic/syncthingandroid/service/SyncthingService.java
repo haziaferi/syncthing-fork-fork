@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import com.google.common.io.Files;
 import com.nutomic.syncthingandroid.backup.AutoBackupGate;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs;
+import com.nutomic.syncthingandroid.backup.AutoBackupScheduler;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason;
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.ManualOp;
 import com.nutomic.syncthingandroid.backup.BackupOverdue;
@@ -46,6 +47,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.inject.Inject;
 
@@ -1207,7 +1209,7 @@ public class SyncthingService extends Service {
             for (String problem : e.problems) {
                 Log.e(TAG, "importConfig: " + problem);
             }
-            return new ConfigResult.Failed(null);
+            return new ConfigResult.Failed(e.reason);
         }
 
         // Shutdown SyncthingNative. From here until the end, decisions (the restored prefs bring
@@ -1305,13 +1307,31 @@ public class SyncthingService extends Service {
         mHandler.post(() -> doResetHttpsCertificate(listener));
     }
 
+    /**
+     * Holds automatic backups off from now until {@code listener} gets the result, so none
+     * captures a half-written or mismatched HTTPS pair (Syncthing may also rewrite the pair as it
+     * restarts), then records the change so the next backup holds the new pair.
+     */
+    private OnHttpsCertReplaceResultListener holdBackupsUntilDone(OnHttpsCertReplaceResultListener listener) {
+        AutoBackupGate.beginManualOperation();
+        final AtomicBoolean released = new AtomicBoolean();
+        return (result, detail) -> {
+            if (released.compareAndSet(false, true)) {
+                AutoBackupGate.endManualOperation();
+                AutoBackupScheduler.noteChange(this, Clock.SYSTEM);
+            }
+            listener.onResult(result, detail);
+        };
+    }
+
     private void doReplaceHttpsCertificate(byte[] certPem, byte[] keyPem,
-                                           OnHttpsCertReplaceResultListener listener) {
+                                           OnHttpsCertReplaceResultListener caller) {
         // shutdown() defers while STARTING; wait it out so our file writes don't race the binary.
         if (mCurrentState == State.STARTING) {
-            mHandler.postDelayed(() -> doReplaceHttpsCertificate(certPem, keyPem, listener), 1000);
+            mHandler.postDelayed(() -> doReplaceHttpsCertificate(certPem, keyPem, caller), 1000);
             return;
         }
+        final OnHttpsCertReplaceResultListener listener = holdBackupsUntilDone(caller);
 
         final File certFile = Constants.getHttpsCertFile(this);
         final File keyFile = Constants.getHttpsKeyFile(this);
@@ -1345,11 +1365,12 @@ public class SyncthingService extends Service {
         applyCertChangeWithVerify(certFile, keyFile, certBak, keyBak, expectedFingerprint, listener);
     }
 
-    private void doResetHttpsCertificate(OnHttpsCertReplaceResultListener listener) {
+    private void doResetHttpsCertificate(OnHttpsCertReplaceResultListener caller) {
         if (mCurrentState == State.STARTING) {
-            mHandler.postDelayed(() -> doResetHttpsCertificate(listener), 1000);
+            mHandler.postDelayed(() -> doResetHttpsCertificate(caller), 1000);
             return;
         }
+        final OnHttpsCertReplaceResultListener listener = holdBackupsUntilDone(caller);
 
         final File certFile = Constants.getHttpsCertFile(this);
         final File keyFile = Constants.getHttpsKeyFile(this);

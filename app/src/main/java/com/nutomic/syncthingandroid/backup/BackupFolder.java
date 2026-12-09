@@ -80,11 +80,19 @@ public final class BackupFolder {
      * The time a new backup of device {@code tag} is named after: {@code nowMillis}, or that
      * device's newest stamp if the wall clock reads earlier, so a new backup always orders newest
      * among its own even after the clock was set back ({@link #nextFile} then adds a counter).
+     * Stamps more than {@link #MAX_AHEAD_MS} ahead of the clock are ignored: one synced or
+     * planted far-future name would otherwise give every later backup its date.
      */
     public static long nameTime(File folder, String tag, long nowMillis) {
-        List<Entry> entries = entries(folder, tag, true);
-        return entries.isEmpty() ? nowMillis : Math.max(nowMillis, entries.get(0).time);
+        for (Entry entry : entries(folder, tag, true)) {
+            if (entry.time <= nowMillis + MAX_AHEAD_MS) {
+                return Math.max(nowMillis, entry.time);
+            }
+        }
+        return nowMillis;
     }
+
+    static final long MAX_AHEAD_MS = 24 * 60 * 60 * 1000L;
 
     /**
      * The UTC time in the name of an automatic backup, or -1 if the name is not one

@@ -63,15 +63,33 @@ public final class ConfigImporter {
     /** An import that was refused or undone; {@link #problems} lists every reason. */
     public static final class ImportException extends Exception {
         public final List<String> problems;
+        /** A reason the restore screen can name (spec ui-design R32), or null. */
+        @Nullable
+        public final AutoBackupPrefs.FailureReason reason;
 
         ImportException(List<String> problems) {
             super(String.join("; ", problems));
             this.problems = Collections.unmodifiableList(new ArrayList<>(problems));
+            this.reason = null;
         }
 
         ImportException(String problem) {
-            this(Collections.singletonList(problem));
+            this(problem, null);
         }
+
+        ImportException(String problem, @Nullable AutoBackupPrefs.FailureReason reason) {
+            super(problem);
+            this.problems = Collections.singletonList(problem);
+            this.reason = reason;
+        }
+    }
+
+    /** OUT_OF_SPACE for an archive that does not fit or a full disk while extracting, else null. */
+    @Nullable
+    static AutoBackupPrefs.FailureReason extractFailureReason(IOException e) {
+        boolean full = e instanceof ConfigArchive.NotEnoughSpaceException
+                || (e.getMessage() != null && e.getMessage().contains("ENOSPC"));
+        return full ? AutoBackupPrefs.FailureReason.OUT_OF_SPACE : null;
     }
 
     private ConfigImporter() {
@@ -92,7 +110,7 @@ public final class ConfigImporter {
             ConfigArchive.extractAll(zip, password, stagingDir);
         } catch (IOException e) {
             deleteQuietly(stagingDir);
-            throw new ImportException("Cannot extract the archive: " + e.getMessage());
+            throw new ImportException("Cannot extract the archive: " + e.getMessage(), extractFailureReason(e));
         }
 
         List<String> problems = new ArrayList<>();

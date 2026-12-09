@@ -25,6 +25,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InvalidClassException;
+import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.ObjectStreamClass;
@@ -222,8 +223,43 @@ public final class ConfigArchive {
      * can't plant a link pointing outside {@code destDir}.
      */
     public static void extractAll(File zip, String password, File destDir) throws IOException {
-        open(zip, password).extractAll(destDir.getAbsolutePath(), unzipParameters());
+        extractAll(zip, password, destDir, destDir.getUsableSpace() - FREE_SPACE_MARGIN_BYTES);
     }
+
+    /**
+     * Refuses, before writing anything, an archive whose entries declare more bytes than
+     * {@code availableBytes}, so a crafted archive cannot fill the internal storage. No fixed
+     * cap: a manual export may carry an index database of several GB.
+     */
+    static void extractAll(File zip, String password, File destDir, long availableBytes) throws IOException {
+        ZipFile zipFile = open(zip, password);
+        long declared = 0;
+        for (FileHeader header : zipFile.getFileHeaders()) {
+            long size = header.getUncompressedSize();
+            if (size < 0) {
+                throw new IOException("entry " + header.getFileName() + " declares a negative size");
+            }
+            declared += size;
+        }
+        if (declared > availableBytes) {
+            throw new NotEnoughSpaceException("the archive needs " + declared + " bytes, only "
+                    + Math.max(0, availableBytes) + " free");
+        }
+        zipFile.extractAll(destDir.getAbsolutePath(), unzipParameters());
+    }
+
+    /** The archive would not fit in the free internal storage. */
+    public static final class NotEnoughSpaceException extends IOException {
+        NotEnoughSpaceException(String message) {
+            super(message);
+        }
+    }
+
+    /** Kept free on internal storage after a restore's extraction. */
+    static final long FREE_SPACE_MARGIN_BYTES = 50L * 1024 * 1024;
+
+    /** A prefs backup holds a few KB; anything far larger is not one. */
+    static final long MAX_PREFS_BYTES = 1024 * 1024;
 
     /**
      * Settings for every extraction from a backup: symbolic link entries are skipped. zip4j
@@ -265,6 +301,31 @@ public final class ConfigArchive {
     private static final class AllowListObjectInputStream extends ObjectInputStream {
         AllowListObjectInputStream(InputStream in) throws IOException {
             super(in);
+            enableResolveObject(true);
+        }
+
+        /**
+         * Called as each object finishes reading, innermost first. Prefs hold only a map of
+         * plain values and string sets, so a set inside a set or a map inside a map is refused
+         * here, before a deeper level can be built: nested sets make each level re-hash the
+         * one below, and a few KB of them would hang the restore.
+         */
+        @Override
+        protected Object resolveObject(Object obj) throws IOException {
+            if (obj instanceof Set) {
+                for (Object element : (Set<?>) obj) {
+                    if (element != null && !(element instanceof String)) {
+                        throw new InvalidObjectException("a prefs set may hold only strings");
+                    }
+                }
+            } else if (obj instanceof Map) {
+                for (Map.Entry<?, ?> e : ((Map<?, ?>) obj).entrySet()) {
+                    if (e.getKey() instanceof Map || e.getKey() instanceof Set || e.getValue() instanceof Map) {
+                        throw new InvalidObjectException("a prefs map may not hold a map or use a set as key");
+                    }
+                }
+            }
+            return obj;
         }
 
         @Override
@@ -287,6 +348,18 @@ public final class ConfigArchive {
      * anything else throws {@link InvalidClassException} before any pref is changed.
      */
     public static Map<String, Object> readPrefs(File file) throws IOException, ClassNotFoundException {
+        if (file.length() > MAX_PREFS_BYTES) {
+            throw new IOException("prefs file too large: " + file.length() + " bytes");
+        }
+        try {
+            return readPrefsUnchecked(file);
+        } catch (OutOfMemoryError | StackOverflowError e) {
+            // A crafted size field or deep nesting; the restore must fail, not the app.
+            throw new IOException("prefs file cannot be read: " + e);
+        }
+    }
+
+    private static Map<String, Object> readPrefsUnchecked(File file) throws IOException, ClassNotFoundException {
         try (FileInputStream fileInputStream = new FileInputStream(file);
              ObjectInputStream objectInputStream = new AllowListObjectInputStream(fileInputStream)) {
             Object object = objectInputStream.readObject();
