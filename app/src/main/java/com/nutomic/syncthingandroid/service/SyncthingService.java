@@ -877,6 +877,14 @@ public class SyncthingService extends Service {
     /**
      * Called to notify listeners of an API change.
      */
+    /**
+     * Syncthing is not running in {@code state}: DISABLED and ERROR, and INIT, which a restart
+     * and the HTTPS certificate rollback stop to.
+     */
+    static boolean isStopped(State state) {
+        return state != State.STARTING && state != State.ACTIVE;
+    }
+
     private void onServiceStateChange(State newState) {
         if (newState == mCurrentState) {
             Log.d(TAG, "onServiceStateChange: Called with unchanged state " + newState);
@@ -886,6 +894,11 @@ public class SyncthingService extends Service {
         mCurrentState = newState;
         if (!mDestroyed) {
             LiveRunState.onServiceState(newState);
+        }
+        RunConditionMonitor monitor = mRunConditionMonitor;
+        if (monitor != null && isStopped(newState)) {
+            // Folders and devices are not checked while Syncthing is stopped (spec R09).
+            monitor.clearObjectHolds();
         }
         mHandler.post(() -> {
             mNotificationHandler.updatePersistentNotification(this);

@@ -271,4 +271,48 @@ public class RunConditionMonitorTest {
         idleFor(11_000);
         assertThat(decisions).containsExactly(true, false).inOrder();
     }
+
+    // SPEC:run-conditions:R09 — Follow rules after Run anyway, with the rules unmet, stops at
+    // once: the 10-second hold is for brief network drops, not for the user's own choice.
+    @Test
+    public void followRulesAfterRunAnyway_actsAtOnce() {
+        prefs.edit().putInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_FORCE_START).commit();
+        monitor.updateShouldRunDecision();
+        assertThat(decisions).containsExactly(true);
+
+        prefs.edit().putInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_NO_FORCE_START_STOP).commit();
+        monitor.updateShouldRunDecision();
+        assertThat(decisions).containsExactly(true, false).inOrder();
+    }
+
+    // SPEC:run-conditions:R09 — after a crash, Exit or restore stops Syncthing, a folder's hold
+    // from before does not keep it unpaused after the next start.
+    @Test
+    public void clearObjectHolds_endsAHoldAtOnce() {
+        String folder = Constants.PREF_OBJECT_PREFIX_FOLDER + "abc";
+        wifiUp();
+        assertThat(monitor.checkObjectSyncConditions(folder)).isTrue();
+        monitor.clearObjectHolds();
+        wifiLost();
+        assertThat(monitor.checkObjectSyncConditions(folder)).isFalse();
+    }
+
+    // Every folder and device checked in one evaluation sees the conditions read at its start,
+    // so two objects cannot see two different networks during a transition.
+    @Test
+    public void objectChecksDuringAnEvaluation_useItsConditions() {
+        monitor.shutdown();
+        String folder = Constants.PREF_OBJECT_PREFIX_FOLDER + "abc";
+        List<Boolean> objectResults = new ArrayList<>();
+        monitor = new RunConditionMonitor(context, prefs, decisions::add, m -> {
+            // The Wi-Fi goes while the evaluation runs; this folder was never checked before.
+            shadowOf(cm).removeNetwork(WIFI);
+            objectResults.add(m.checkObjectSyncConditions(folder));
+        });
+        idle();
+        wifiUp();
+
+        assertThat(objectResults).contains(true);
+        assertThat(monitor.checkObjectSyncConditions(folder + "-other")).isFalse();
+    }
 }

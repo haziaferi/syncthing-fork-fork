@@ -77,6 +77,12 @@ final class StopDelay {
         }
     }
 
+    /** Forgets {@code key}, so its next unmet result acts at once. */
+    synchronized void forget(String key) {
+        lastResult.remove(key);
+        unmetSince.remove(key);
+    }
+
     /** Forgets every key, so the next unmet result acts at once. */
     synchronized void clear() {
         lastResult.clear();

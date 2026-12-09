@@ -152,6 +152,14 @@ class ServiceStartOrderTest {
 
     private fun set(service: SyncthingService, name: String, value: Any?) = field(name).set(service, value)
 
+    // SPEC:run-conditions:R09: a restart and the certificate rollback stop to INIT, and they
+    // end the folders' holds like any other stop.
+    @Test
+    fun isStopped_everyStateButStartingAndActive() {
+        assertThat(State.values().filter { SyncthingService.isStopped(it) })
+            .containsExactly(State.INIT, State.DISABLED, State.ERROR)
+    }
+
     private fun get(service: SyncthingService, name: String): Any? = field(name).get(service)
 
     private fun call(service: SyncthingService, name: String, type: Class<*>, arg: Any?) {
