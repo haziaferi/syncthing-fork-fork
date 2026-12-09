@@ -22,10 +22,14 @@ Exactly two, applied by script to every file:
    on the line above its declaration, because the sources use `java.util.Optional`, `java.util.function`
    and streams (API 24) and are meant to run on Android 12+ only (the app's minSdk is 23).
 
+Each file's licence header also says it was modified and points here, as Apache-2.0 section 4(b)
+asks of changed files: a three-line note after "limitations under the License.", starting
+` * Modified for Syncthing-Fork:`.
+
 The errorprone annotations (`CanIgnoreReturnValue`, `Var`) stay; `error_prone_annotations` is already
 on the compile classpath.
 
 ## Updating
 
-Re-copy from a newer upstream commit, re-apply the two changes above, and change the commit here.
+Re-copy from a newer upstream commit, re-apply the two changes and the header note above, and change the commit here.
 Do not edit these files by hand.

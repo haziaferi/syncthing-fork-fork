@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for Syncthing-Fork: package renamed and @RequiresApi(31) added
+ * (see README.md in theme/mcu).
  */
 
 package com.nutomic.syncthingandroid.theme.mcu.hct;
