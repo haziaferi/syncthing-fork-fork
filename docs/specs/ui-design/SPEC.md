@@ -405,9 +405,9 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R44 · Asking again for a permission
 
-**Rule:** For the runtime permissions the app requests on a user's tap (the QR scanner's camera, the camera screen's camera and, up to Android 10, its storage, and location for "Run on selected Wi-Fi networks"), a refused permission is handled in two ways. While Android marks the permission as needing a reason, a dialog gives the reason before Android's prompt. Once Android stops prompting, a dialog offers the app's page in Android settings.
+**Rule:** For the runtime permissions the app requests on a user's tap (the QR scanner's camera, the camera screen's camera and, up to Android 10, its storage, and location for "Run on selected Wi-Fi networks"), a refused permission is handled in two ways. While Android marks the permission as needing a reason, a dialog gives the reason before Android's prompt. Once Android stops prompting (a denial with no reason, after an earlier recorded denial of that permission), a dialog offers the app's page in Android settings.
 
-**Why:** Asking again showed no reason, and once Android blocked the prompt the button did nothing. Review of 2026-12-07, audit item PERM-022.
+**Why:** Asking again showed no reason, and once Android blocked the prompt the button did nothing. Review of 2026-12-07, audit item PERM-022. A first denial needs no settings dialog: Android also shows no reason when its first prompt is closed without an answer, and it will still ask again.
 
 **Values:**
 
@@ -425,7 +425,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Evidence:** Owner, 2026-12-09: chose these words and both dialogs over the explain-only and settings-only options. The app is named as R18 names it.
 
-**Acceptance:** A unit test maps granted, rationale shown and neither to "go", "explain" and "ask", and a denial without a rationale to "blocked". On a phone, denying the QR scanner's camera twice and opening the scanner again shows "Camera access is off", and "Open settings" opens the app's info page.
+**Acceptance:** A unit test maps granted, rationale shown and neither to "go", "explain" and "ask", and a denial without a rationale after an earlier denial to "blocked"; a first denial is never "blocked". On a phone, closing the scanner's first camera prompt with Back shows no settings dialog, and denying the QR scanner's camera twice and opening the scanner again shows "Camera access is off", and "Open settings" opens the app's info page.
 
 **Not:** The onboarding pages: each already explains its permission on the page. The QR scanner and the camera screen keep their own layout (R42).
 
@@ -1021,7 +1021,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 - R15 · Settings root order: The root shows the eight entries in this order, each with a summary.
 - R16 · Per-folder and per-device run conditions: Opening it from a folder named "Photos" shows "Run conditions: Photos", with items in the app-wide order.
 - R42 · Screen-by-screen allocation: Each implementation plan cites the rules written for its screens, and no row above is still open when its screen is built.
-- R44 · Asking again for a permission: A unit test maps granted, rationale shown and neither to "go", "explain" and "ask", and a denial without a rationale to "blocked". On a phone, denying the QR scanner's camera twice and opening the scanner again shows "Camera access is off", and "Open settings" opens the app's info page.
+- R44 · Asking again for a permission: A unit test maps granted, rationale shown and neither to "go", "explain" and "ask", and a denial without a rationale after an earlier denial to "blocked"; a first denial is never "blocked". On a phone, closing the scanner's first camera prompt with Back shows no settings dialog, and denying the QR scanner's camera twice and opening the scanner again shows "Camera access is off", and "Open settings" opens the app's info page.
 - R41 · Fork-owned strings and themes: The implementation plans' diffs leave `res/values*/strings.xml` and the upstream themes files unchanged, except for removals upstream also made.
 - R17 · Wording style: A CI check flags, in the fork-owned string files (R41), strings in ALL CAPS, strings with emoji, and strings containing "Click", "Tap" or "Go to Settings".
 - R18 · Terms: A CI check finds none of the Not column in the fork-owned string files (R41).

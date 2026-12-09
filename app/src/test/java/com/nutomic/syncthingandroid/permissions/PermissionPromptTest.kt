@@ -1,5 +1,7 @@
 package com.nutomic.syncthingandroid.permissions
 
+import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
@@ -8,6 +10,7 @@ import com.nutomic.syncthingandroid.permissions.PermissionPrompt.Step
 import com.nutomic.syncthingandroid.permissions.PermissionPrompt.Use
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -28,10 +31,23 @@ class PermissionPromptTest {
 
     // SPEC:ui-design:R44
     @Test
-    fun blocked_onlyWhenDeniedWithoutRationale() {
-        assertThat(PermissionPrompt.blocked(granted = false, showRationale = false)).isTrue()
-        assertThat(PermissionPrompt.blocked(granted = false, showRationale = true)).isFalse()
-        assertThat(PermissionPrompt.blocked(granted = true, showRationale = false)).isFalse()
+    fun blocked_onlyWhenDeniedAgainWithoutRationale() {
+        assertThat(PermissionPrompt.blocked(granted = false, showRationale = false, deniedBefore = true)).isTrue()
+        assertThat(PermissionPrompt.blocked(granted = false, showRationale = true, deniedBefore = true)).isFalse()
+        assertThat(PermissionPrompt.blocked(granted = true, showRationale = false, deniedBefore = true)).isFalse()
+        // The first prompt closed without an answer also leaves no rationale: not blocked.
+        assertThat(PermissionPrompt.blocked(granted = false, showRationale = false, deniedBefore = false)).isFalse()
+    }
+
+    // SPEC:ui-design:R44
+    @Test
+    fun blockedAfterDenial_notOnTheFirstDenial() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val camera = Manifest.permission.CAMERA
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, camera)).isFalse()
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, camera)).isTrue()
+        // Each permission keeps its own record.
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, Manifest.permission.ACCESS_FINE_LOCATION)).isFalse()
     }
 
     // SPEC:ui-design:R44

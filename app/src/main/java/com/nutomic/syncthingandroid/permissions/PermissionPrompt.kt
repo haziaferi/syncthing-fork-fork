@@ -55,21 +55,36 @@ object PermissionPrompt {
     }
 
     /**
-     * After a denied request: Android shows no rationale only when it will not prompt again
-     * ("Don't ask again", or a second denial since Android 11), so the settings are the way left.
+     * After a denied request: Android shows no rationale once it will not prompt again
+     * ("Don't ask again", or a second denial since Android 11). It shows none either when the
+     * first prompt was closed without an answer, so a denial counts as blocked only after an
+     * earlier one ([deniedBefore]).
      */
     @JvmStatic
-    fun blocked(granted: Boolean, showRationale: Boolean): Boolean = !granted && !showRationale
+    fun blocked(granted: Boolean, showRationale: Boolean, deniedBefore: Boolean): Boolean =
+        !granted && !showRationale && deniedBefore
 
     @JvmStatic
     fun step(activity: Activity, permission: String): Step =
         step(isGranted(activity, permission),
             ActivityCompat.shouldShowRequestPermissionRationale(activity, permission))
 
+    /**
+     * Call once per denied request (a non-empty result): records the denial and says whether
+     * Android has stopped prompting.
+     */
     @JvmStatic
-    fun blockedAfterDenial(activity: Activity, permission: String): Boolean =
-        blocked(isGranted(activity, permission),
-            ActivityCompat.shouldShowRequestPermissionRationale(activity, permission))
+    fun blockedAfterDenial(activity: Activity, permission: String): Boolean {
+        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = DENIED_KEY_PREFIX + permission
+        val deniedBefore = prefs.getBoolean(key, false)
+        prefs.edit().putBoolean(key, true).apply()
+        return blocked(isGranted(activity, permission),
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, permission), deniedBefore)
+    }
+
+    private const val PREFS = "permission_prompt"
+    private const val DENIED_KEY_PREFIX = "denied_"
 
     private fun isGranted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
