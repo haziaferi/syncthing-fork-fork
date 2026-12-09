@@ -87,6 +87,8 @@ class RunShortcutsTest {
         assertThat(shortcuts.map { it.id })
             .containsExactly("state_PAUSE", "state_FOLLOW_RULES", "device_id", "add_device").inOrder()
         assertThat(shortcuts.map { it.shortLabel.toString() })
+            .containsExactly("Pause", "Follow rules", "Device ID", "Add device").inOrder()
+        assertThat(shortcuts.map { it.longLabel.toString() })
             .containsExactly("Pause", "Follow rules", "Show device ID", "Add device").inOrder()
         assertThat(shortcuts.map { it.rank }).containsExactly(0, 1, 2, 3).inOrder()
         for (shortcut in shortcuts) {
@@ -140,8 +142,13 @@ class RunShortcutsTest {
         idle()
 
         assertThat(published().map { it.shortLabel.toString() })
+            .containsExactly("Forza avvio", "Pausa", "Il mio ID", "Aggiungi")
+            .inOrder()
+        assertThat(published().map { it.longLabel.toString() })
             .containsExactly("Esegui comunque", "Metti in pausa", "Mostra ID dispositivo", "Aggiungi dispositivo")
             .inOrder()
+        // Launchers cut a short label past about 10 characters; "Forza avvio" is the agreed one over.
+        assertThat(published().map { it.shortLabel.toString().length }.max()).isAtMost(11)
     }
 
     // SPEC:ui-design:R27
@@ -174,6 +181,6 @@ class RunShortcutsTest {
         res.updateConfiguration(italian, res.displayMetrics)
         RunShortcuts.update(context)
         assertThat(publishes).isEqualTo(3)
-        assertThat(published().map { it.shortLabel.toString() }.first()).isEqualTo("Esegui comunque")
+        assertThat(published().map { it.shortLabel.toString() }.first()).isEqualTo("Forza avvio")
     }
 }

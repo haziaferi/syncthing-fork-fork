@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
@@ -139,6 +140,31 @@ class RunStateCardTest {
         val m = RunStateCards.of(res, RunSnapshot(false, RunState.STOPPED, null, -1, 0))
         assertThat(m.reasons).isEmpty()
         assertThat(m.reasonAction).isNull()
+    }
+
+    // SPEC:ui-design:R43: the object's conditions are read only when its card shows them.
+    @Test
+    fun forObject_readsTheObjectDecisionOnlyWhileTheAppRuns() {
+        var reads = 0
+        val read = { reads++; onWifi }
+        RunStateCards.forObject(res, snapshot(RunState.PAUSED_BY_RULES, onMobileDataNotAllowed), read)
+        RunStateCards.forObject(res, RunSnapshot(false, RunState.STOPPED, null, -1, 0), read)
+        assertThat(reads).isEqualTo(0)
+        RunStateCards.forObject(res, snapshot(RunState.SYNCING, onWifi), read)
+        assertThat(reads).isEqualTo(1)
+    }
+
+    // SPEC:ui-design:R03, SPEC:ui-design:R20: Stopped is kept for faults.
+    @Test
+    fun notRunning_mutedNotRunning_onStatusAndObjectCards() {
+        val s = RunSnapshot(false, RunState.STOPPED, null, -1, 0)
+        for (m in listOf(RunStateCards.of(res, s), RunStateCards.forObject(res, s, onWifi))) {
+            assertThat(m.word).isEqualTo("Not running")
+            assertThat(m.oneLine).isEqualTo("Not running")
+            assertThat(m.icon).isEqualTo(Icons.Outlined.PauseCircle)
+            assertThat(m.colourRole).isEqualTo(StateColour.MUTED)
+            assertThat(m.action).isNull()
+        }
     }
 
     // SPEC:ui-design:R43

@@ -218,7 +218,7 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
                         action = SyncthingService.ACTION_RESTART
                     })
                     onDone()
-                }) { Text(stringResource(android.R.string.ok)) }
+                }) { Text(stringResource(R.string.restart)) }
             },
             dismissButton = {
                 TextButton(onClick = onDone) {

@@ -54,19 +54,25 @@ object RunShortcuts {
         }
         val force = PreferenceManager.getDefaultSharedPreferences(app)
             .getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_NO_FORCE_START_STOP)
-        val entries = forForce(force).map { Triple(stateId(it), it.label, iconOf(it)) } + listOf(
-            Triple(ID_DEVICE_ID, R.string.fork_shortcut_show_device_id, R.drawable.fork_ic_shortcut_device_id_icon),
-            Triple(ID_ADD_DEVICE, R.string.fork_shortcut_add_device, R.drawable.fork_ic_shortcut_add_device_icon),
+        val entries = forForce(force).map { Entry(stateId(it), shortOf(it), it.label, iconOf(it)) } + listOf(
+            Entry(
+                ID_DEVICE_ID, R.string.fork_shortcut_short_device_id,
+                R.string.fork_shortcut_show_device_id, R.drawable.fork_ic_shortcut_device_id_icon,
+            ),
+            Entry(
+                ID_ADD_DEVICE, R.string.fork_shortcut_short_add_device,
+                R.string.fork_shortcut_add_device, R.drawable.fork_ic_shortcut_add_device_icon,
+            ),
         )
         // Republishing uses up the background rate limit: only when ids or labels change.
-        val shown = entries.map { (id, label, _) -> id to app.getString(label) }
+        val shown = entries.map { Triple(it.id, app.getString(it.short), app.getString(it.long)) }
         val current = ShortcutManagerCompat.getDynamicShortcuts(app).sortedBy { it.rank }
-            .map { it.id to it.shortLabel.toString() }
+            .map { Triple(it.id, it.shortLabel.toString(), it.longLabel?.toString()) }
         if (current == shown) {
             return
         }
         publishesForTest?.invoke()
-        val shortcuts = entries.mapIndexed { rank, (id, label, icon) -> shortcut(app, id, label, icon, rank) }
+        val shortcuts = entries.mapIndexed { rank, entry -> shortcut(app, entry, rank) }
         if (!ShortcutManagerCompat.setDynamicShortcuts(app, shortcuts)) {
             // Rate limited; the next force change, language change or process start tries again.
             Log.w(TAG, "The launcher shortcuts were not updated (rate limited)")
@@ -93,19 +99,31 @@ object RunShortcuts {
         StateAction.OPEN_STATUS -> error("forForce never gives OPEN_STATUS")
     }
 
-    private fun shortcut(
-        context: Context,
-        id: String,
-        @StringRes label: Int,
-        @DrawableRes icon: Int,
-        rank: Int,
-    ): ShortcutInfoCompat {
+    /** The launcher's short label; [StateAction.label] is the long one. */
+    @StringRes
+    private fun shortOf(action: StateAction): Int = when (action) {
+        StateAction.PAUSE -> R.string.fork_shortcut_short_pause
+        StateAction.FOLLOW_RULES -> R.string.fork_shortcut_short_follow_rules
+        StateAction.RUN_ANYWAY -> R.string.fork_shortcut_short_run_anyway
+        StateAction.OPEN_STATUS -> error("forForce never gives OPEN_STATUS")
+    }
+
+    /** One shortcut: launchers cut [short] past about 10 characters and show [long] where it fits. */
+    private data class Entry(
+        val id: String,
+        @StringRes val short: Int,
+        @StringRes val long: Int,
+        @DrawableRes val icon: Int,
+    )
+
+    private fun shortcut(context: Context, entry: Entry, rank: Int): ShortcutInfoCompat {
         val intent = Intent(context, ShortcutActivity::class.java)
             .setAction(context.packageName + ".SHORTCUT")
-            .putExtra(EXTRA_SHORTCUT, id)
-        return ShortcutInfoCompat.Builder(context, id)
-            .setShortLabel(context.getString(label))
-            .setIcon(IconCompat.createWithResource(context, icon))
+            .putExtra(EXTRA_SHORTCUT, entry.id)
+        return ShortcutInfoCompat.Builder(context, entry.id)
+            .setShortLabel(context.getString(entry.short))
+            .setLongLabel(context.getString(entry.long))
+            .setIcon(IconCompat.createWithResource(context, entry.icon))
             .setIntent(intent)
             .setRank(rank)
             .build()

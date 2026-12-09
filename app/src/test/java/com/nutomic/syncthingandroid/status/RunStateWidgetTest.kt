@@ -137,12 +137,17 @@ class RunStateWidgetTest {
 
     // SPEC:ui-design:R06
     @Test
-    fun iconContentDescription_isWord() {
+    fun talkBack_readsTheWordOnce() {
         for (state in RunState.entries) {
             val m = model(snapshot(state, completion = 42))
             for (wide in listOf(true, false)) {
-                val icon = inflate(m, wide).findViewById<ImageView>(R.id.fork_widget_icon)
-                assertWithMessage("$state wide=$wide").that(icon.contentDescription.toString()).isEqualTo(m.word)
+                val view = inflate(m, wide)
+                val icon = view.findViewById<ImageView>(R.id.fork_widget_icon)
+                val word = view.findViewById<TextView>(R.id.fork_widget_word)
+                assertWithMessage("$state wide=$wide").that(word.text.toString()).isEqualTo(m.word)
+                assertWithMessage("$state wide=$wide").that(icon.contentDescription).isNull()
+                assertWithMessage("$state wide=$wide").that(icon.importantForAccessibility)
+                    .isEqualTo(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
                 assertWithMessage("$state wide=$wide").that(icon.drawable).isNotNull()
             }
         }

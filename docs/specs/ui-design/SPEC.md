@@ -721,6 +721,8 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 | "Show device ID" | `qr_code` | always |
 | "Add device" | `qr_code_scanner` | always; opens the new-device form with its QR scanner started |
 
+The words above are each shortcut's long label. Its short label, which launchers cut past about 10 characters, is the same except "Device ID" for Show device ID; in Italian "Forza avvio", "Pausa", "Segui regole", "Il mio ID" and "Aggiungi".
+
 | Force choice | Run-state shortcuts |
 |---|---|
 | follow rules | "Run anyway", "Pause" |
@@ -737,7 +739,7 @@ The word is the R20 glance word ("Paused", not "Paused by your rules"). The line
 
 **Acceptance:** On the owner's phone the long press shows four shortcuts, and each does its action without opening another screen first, except Show device ID and Add device.
 
-**Since:** 2026-12-03 · owner · follow rules label, stored force choice, exited app, onboarding, TV
+**Since:** 2026-12-09 · owner · short labels for launchers
 
 ### D-R43 · Live state on the Run conditions screen
 
@@ -966,13 +968,13 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 | icons and control boundaries | 3:1 |
 | hit area | at least 24 dp; touch controls 48 dp (Compose's minimum interactive size), compact rows 36 dp |
 | text size | content fits at 320 dp wide and 200% text |
-| content descriptions | every icon-only control and every state icon |
+| content descriptions | every icon-only control, and every state icon whose word is not drawn beside it (where it is, the icon has none, so TalkBack reads the word once) |
 
 **Evidence:** Design requirements floors; the 7:1 text floor is visual-craft's and the owner's (ruling 6).
 
 **Acceptance:** Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme; a unit test finds onSurface, onSurfaceVariant, primary, error, secondary and tertiary at 7:1 on surface, every surface container step and surfaceVariant, every label at 7:1 on its fill (the snackbar action, inversePrimary on inverseSurface, included), and outline and the status icons at 3:1 on the same backgrounds, for the brand scheme and wallpaper schemes from six seeds (blue, red, grey, green, yellow, purple) at levels 0.5 and 1.0, light and dark.
 
-**Since:** 2026-12-02 · owner · floors hold on every container, not only on surface
+**Since:** 2026-12-09 · owner · no content description on a state icon drawn beside its word
 
 ### D-R37 · TV parity
 

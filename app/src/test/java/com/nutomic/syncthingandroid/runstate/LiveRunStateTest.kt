@@ -257,6 +257,17 @@ class LiveRunStateTest {
         assertThat(seen.single().state).isEqualTo(RunState.SYNCING)
     }
 
+    // SPEC:ui-design:R43: an evaluation the snapshot keeps as the same still tells the object card.
+    @Test
+    fun evaluations_countEveryDecision_evenWithTheSameOutcome() {
+        val before = LiveRunState.evaluations.value
+        val first = decision(true, RunConditionEvaluator.Reason.ON_WIFI)
+        LiveRunState.onDecision(first)
+        LiveRunState.onDecision(decision(true, RunConditionEvaluator.Reason.ON_WIFI))
+        assertThat(LiveRunState.current().decision).isSameInstanceAs(first)
+        assertThat(LiveRunState.evaluations.value).isEqualTo(before + 2)
+    }
+
     private fun decision(shouldRun: Boolean, vararg reasons: RunConditionEvaluator.Reason) =
         RunConditionEvaluator.Decision(shouldRun, reasons.toList(), false, 0)
 }

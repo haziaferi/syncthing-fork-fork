@@ -82,8 +82,8 @@ class RunStateWidget : AppWidgetProvider() {
             // copy whose fill the night-qualified colour resources swap on their own.
             val belowS = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
             views.setImageViewResource(R.id.fork_widget_icon, if (belowS) coloured(model) else model.icon)
-            // TalkBack reads the word (SPEC:ui-design:R06).
-            views.setContentDescription(R.id.fork_widget_icon, model.word)
+            // TalkBack reads the word from the text beside the icon (SPEC:ui-design:R06); the
+            // layouts keep the icon out of accessibility so the word isn't read twice.
 
             val button = if (wide) R.id.fork_widget_button else R.id.fork_widget_button_icon
             val action = model.action

@@ -100,3 +100,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-08 · R33 · changed · the password is typed twice and needs at least 4 characters of any kind before Save · owner
 - 2026-12-08 · R31 · changed · restore rows say whose backup they are; "Newest" marks this phone's own newest · owner
 - 2026-12-09 · R44 · added · explain before asking again after a denial; offer the app's settings once Android blocks the prompt · owner
+- 2026-12-09 · R27 · changed · each shortcut has a short label for launchers that cut past about 10 characters; the words stay as long labels · owner
+- 2026-12-09 · R36 · changed · a state icon drawn beside its word has no content description, so TalkBack reads the word once · owner
