@@ -663,4 +663,19 @@ public class ConfigImporterTest {
 
         assertThat(new File(staged.dir, "stale.txt").exists()).isFalse();
     }
+
+    // SPEC:ui-design:R32: a restore that does not fit names the reason, not "Restore failed".
+    @Test
+    public void extractFailureReason_fullStorageIsOutOfSpace() throws Exception {
+        File zip = tmp.newFile("big.zip");
+        ConfigArchive.writeZip(zip, Arrays.asList(tmp.newFile("a.txt")), "");
+        java.io.IOException tooBig = assertThrows(ConfigArchive.NotEnoughSpaceException.class,
+                () -> ConfigArchive.extractAll(zip, "", tmp.newFolder("dest"), -1));
+
+        assertThat(ConfigImporter.extractFailureReason(tooBig))
+                .isEqualTo(AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+        assertThat(ConfigImporter.extractFailureReason(new java.io.IOException("write failed: ENOSPC")))
+                .isEqualTo(AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+        assertThat(ConfigImporter.extractFailureReason(new java.io.IOException("Wrong password"))).isNull();
+    }
 }

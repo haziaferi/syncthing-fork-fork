@@ -416,7 +416,7 @@ public class ConfigArchiveTest {
         try {
             ConfigArchive.extractAll(zip, "pw", dest, 10);
             throw new AssertionError("Archive larger than the free space was extracted");
-        } catch (java.io.IOException expected) {
+        } catch (ConfigArchive.NotEnoughSpaceException expected) {
             assertThat(expected.getMessage()).contains("free");
         }
         assertThat(dest.list()).isEmpty();

@@ -85,7 +85,7 @@ object BackupOverdue {
         if (!due(enabled, lastSuccess, pendingChangeAt, now)) {
             manager.cancel(NOTIFICATION_ID)
             val at = dueAt(enabled, lastSuccess, pendingChangeAt)
-            if (at == null) jobs.cancel(CHECK_JOB_ID) else scheduleCheck(context, jobs, at - now)
+            if (at == null) jobs.cancel(CHECK_JOB_ID) else scheduleCheck(context, jobs, at, now)
             return
         }
         jobs.cancel(CHECK_JOB_ID)
@@ -109,11 +109,25 @@ object BackupOverdue {
 
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
-    private fun scheduleCheck(context: Context, jobs: JobScheduler, delayMs: Long) {
-        val extras = PersistableBundle().apply { putBoolean(EXTRA_OVERDUE_CHECK, true) }
+    private const val EXTRA_DUE_AT = "due_at"
+
+    /**
+     * Schedules the check for [at], unless it already is: every settings change runs [check],
+     * a restore commits many at once, and Android 12+ limits how often an app may call schedule().
+     */
+    private fun scheduleCheck(context: Context, jobs: JobScheduler, at: Long, now: Long) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            jobs.getPendingJob(CHECK_JOB_ID)?.extras?.getLong(EXTRA_DUE_AT, -1L) == at
+        ) {
+            return
+        }
+        val extras = PersistableBundle().apply {
+            putBoolean(EXTRA_OVERDUE_CHECK, true)
+            putLong(EXTRA_DUE_AT, at)
+        }
         jobs.schedule(
             JobInfo.Builder(CHECK_JOB_ID, ComponentName(context, AutoBackupJobService::class.java))
-                .setMinimumLatency(maxOf(0L, delayMs))
+                .setMinimumLatency(maxOf(0L, at - now))
                 .setPersisted(true)
                 .setExtras(extras)
                 .build(),

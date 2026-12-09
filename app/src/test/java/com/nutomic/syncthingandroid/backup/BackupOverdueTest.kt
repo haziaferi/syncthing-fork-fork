@@ -155,6 +155,23 @@ class BackupOverdueTest {
         assertThat(job.isPersisted).isTrue()
     }
 
+    // A restore commits many settings at once, each running check(): the same moment is not
+    // scheduled again (Android 12+ limits how often an app may call schedule()).
+    @Test
+    fun check_sameDueMoment_keepsThePendingCheck() {
+        prefs.edit()
+            .putBoolean(AutoBackupPrefs.KEY_ENABLED, true)
+            .putLong(AutoBackupPrefs.KEY_LAST_SUCCESS, now - 5 * day)
+            .commit()
+        context.getSharedPreferences(AutoBackupScheduler.STATE_PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(AutoBackupScheduler.KEY_FIRST_CHANGE, now - 4 * day).commit()
+        BackupOverdue.check(context, clock)
+
+        BackupOverdue.check(context, Clock { now + 60 * 60 * 1000L })
+
+        assertThat(checkJob()!!.minLatencyMillis).isEqualTo(2 * day)
+    }
+
     // SPEC:auto-config-backup:R17
     @Test
     fun check_dueOrNothingWaiting_cancelsTheCheck() {

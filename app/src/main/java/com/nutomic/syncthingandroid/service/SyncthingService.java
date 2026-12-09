@@ -1209,7 +1209,7 @@ public class SyncthingService extends Service {
             for (String problem : e.problems) {
                 Log.e(TAG, "importConfig: " + problem);
             }
-            return new ConfigResult.Failed(null);
+            return new ConfigResult.Failed(e.reason);
         }
 
         // Shutdown SyncthingNative. From here until the end, decisions (the restored prefs bring

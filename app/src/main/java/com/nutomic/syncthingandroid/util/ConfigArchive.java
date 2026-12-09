@@ -242,10 +242,17 @@ public final class ConfigArchive {
             declared += size;
         }
         if (declared > availableBytes) {
-            throw new IOException("the archive needs " + declared + " bytes, only "
+            throw new NotEnoughSpaceException("the archive needs " + declared + " bytes, only "
                     + Math.max(0, availableBytes) + " free");
         }
         zipFile.extractAll(destDir.getAbsolutePath(), unzipParameters());
+    }
+
+    /** The archive would not fit in the free internal storage. */
+    public static final class NotEnoughSpaceException extends IOException {
+        NotEnoughSpaceException(String message) {
+            super(message);
+        }
     }
 
     /** Kept free on internal storage after a restore's extraction. */
