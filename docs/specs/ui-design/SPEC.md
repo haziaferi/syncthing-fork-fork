@@ -421,6 +421,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | explain buttons | "Not now", "Continue" (Continue shows Android's prompt) |
 | blocked title | "Camera access is off", "Location access is off", "Storage access is off" |
 | blocked body | "Turn on camera access for Syncthing-Fork in Android settings." (location and storage alike) |
+| explain, Wi-Fi row with approximate location only | "Allow precise location?"; "Android shows the Wi-Fi network's name only to apps with precise location. Syncthing-Fork uses it only to decide whether to run on the networks you chose." |
 | blocked, Wi-Fi row with approximate location only | "Precise location is off"; "Syncthing-Fork has approximate location only, which doesn't show the Wi-Fi network's name. Turn on precise location for Syncthing-Fork in Android settings." |
 | blocked buttons | "Cancel", "Open settings" (opens the app's info page) |
 
