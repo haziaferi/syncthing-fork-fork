@@ -23,7 +23,7 @@ public final class AutoBackupPrefs {
     public static final String KEY_REL_FOLDER = "auto_backup_rel_folder";
     /** Long, epoch ms of the last good backup. */
     public static final String KEY_LAST_SUCCESS = "auto_backup_last_success";
-    /** String {@code <epoch ms>;<reason name>}. */
+    /** String {@code <epoch ms>;<reason name>;<last success it follows>}; earlier versions left the last part out. */
     public static final String KEY_LAST_FAILURE = "auto_backup_last_failure";
     public static final String KEY_LAST_HASH = "auto_backup_last_hash";
     /** Long, epoch ms of the last good manual export. */
@@ -62,10 +62,14 @@ public final class AutoBackupPrefs {
     public static final class Failure {
         public final long timeMillis;
         public final FailureReason reason;
+        /** The last success as it was when this failed (0 for none); null when an earlier version stored it. */
+        @Nullable
+        public final Long afterSuccess;
 
-        Failure(long timeMillis, FailureReason reason) {
+        Failure(long timeMillis, FailureReason reason, @Nullable Long afterSuccess) {
             this.timeMillis = timeMillis;
             this.reason = reason;
+            this.afterSuccess = afterSuccess;
         }
     }
 
@@ -134,15 +138,29 @@ public final class AutoBackupPrefs {
         return new File(sharedStorageRoot, rel);
     }
 
+    /** Also clears the last failure. */
     public static void recordSuccess(SharedPreferences prefs, long timeMillis, String hash) {
         prefs.edit()
                 .putLong(KEY_LAST_SUCCESS, timeMillis)
                 .putString(KEY_LAST_HASH, hash)
+                .remove(KEY_LAST_FAILURE)
                 .commit();
     }
 
     public static void recordFailure(SharedPreferences prefs, long timeMillis, FailureReason reason) {
-        prefs.edit().putString(KEY_LAST_FAILURE, timeMillis + ";" + reason.name()).commit();
+        prefs.edit().putString(KEY_LAST_FAILURE,
+                timeMillis + ";" + reason.name() + ";" + prefs.getLong(KEY_LAST_SUCCESS, 0L)).commit();
+    }
+
+    /**
+     * Clears the last failure after a run that found this content already backed up. Old backups
+     * that could not be removed are still there after such a run, so RETENTION_FAILED stays.
+     */
+    public static void clearFixedFailure(SharedPreferences prefs) {
+        Failure failure = lastFailure(prefs);
+        if (failure != null && failure.reason != FailureReason.RETENTION_FAILED) {
+            prefs.edit().remove(KEY_LAST_FAILURE).commit();
+        }
     }
 
     @Nullable
@@ -151,14 +169,14 @@ public final class AutoBackupPrefs {
         if (value == null) {
             return null;
         }
-        int sep = value.indexOf(';');
-        if (sep < 0) {
+        String[] parts = value.split(";", -1);
+        if (parts.length < 2) {
             return null;
         }
         try {
-            long time = Long.parseLong(value.substring(0, sep));
-            FailureReason reason = FailureReason.valueOf(value.substring(sep + 1));
-            return new Failure(time, reason);
+            long time = Long.parseLong(parts[0]);
+            FailureReason reason = FailureReason.valueOf(parts[1]);
+            return new Failure(time, reason, parts.length > 2 ? Long.valueOf(parts[2]) : null);
         } catch (IllegalArgumentException e) {
             return null;
         }

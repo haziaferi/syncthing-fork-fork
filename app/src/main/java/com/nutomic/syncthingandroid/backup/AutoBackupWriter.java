@@ -144,6 +144,7 @@ public final class AutoBackupWriter {
             if (hash.equals(prefs.getString(AutoBackupPrefs.KEY_LAST_HASH, null))
                     && !BackupFolder.list(folder, tag).isEmpty()) {
                 Log.d(TAG, "Content unchanged, skipping the backup");
+                AutoBackupPrefs.clearFixedFailure(prefs);
                 return Outcome.SKIPPED_UNCHANGED;
             }
             // 6. Free space.

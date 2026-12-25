@@ -215,6 +215,17 @@ public class AutoBackupSchedulerTest {
         assertThat(pendingBackup(jobs)).isNull();
     }
 
+    /** The clock was a month ahead when the last backup succeeded, and is right again. */
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void backupAfterFix_lastSuccessInTheFuture_schedulesAtOnce() {
+        AutoBackupPrefs.recordSuccess(prefs, T0 + 30 * 24 * 60 * MINUTE, "hash");
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+
+        assertThat(AutoBackupScheduler.backupAfterFix(context, clock, true)).isTrue();
+        assertThat(pendingBackup(jobs)).isNotNull();
+    }
+
     // SPEC:auto-config-backup:R13 ("returning from a fix" row: only while the failure is current)
     @Test
     public void backupAfterFix_failureOlderThanSuccess_doesNothing() {

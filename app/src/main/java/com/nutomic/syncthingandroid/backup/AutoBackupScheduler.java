@@ -10,6 +10,7 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.preference.PreferenceManager;
 
+import com.nutomic.syncthingandroid.backup.ui.AutoBackupStatus;
 import com.nutomic.syncthingandroid.service.Constants;
 
 /**
@@ -116,11 +117,20 @@ public final class AutoBackupScheduler {
         }
     }
 
+    /** The last failure, or null when a backup succeeded since. */
+    @Nullable
+    private static AutoBackupPrefs.Failure currentFailure(SharedPreferences prefs) {
+        AutoBackupPrefs.Failure failure = AutoBackupPrefs.lastFailure(prefs);
+        return failure != null
+                && AutoBackupStatus.isCurrent(prefs.getLong(AutoBackupPrefs.KEY_LAST_SUCCESS, 0L), failure)
+                ? failure : null;
+    }
+
     /**
      * Backs up at once after the user fixed what made the last backup fail (spec R13). Storage
      * access must now be granted for NO_STORAGE_ACCESS; for FOLDER_NOT_WRITABLE and
      * PASSWORD_REMOVED the caller calls this only after the folder or password changed. Does
-     * nothing when the last failure is no later than the last success.
+     * nothing when a backup succeeded since the last failure.
      * Returns true when the job was scheduled with no delay.
      */
     public static boolean backupAfterFix(Context context, Clock clock, boolean storageAccess) {
@@ -128,10 +138,8 @@ public final class AutoBackupScheduler {
         if (!AutoBackupPrefs.isEnabled(prefs)) {
             return false;
         }
-        AutoBackupPrefs.Failure failure = AutoBackupPrefs.lastFailure(prefs);
-        // A success clears no failure; one no later than the last success is already fixed.
-        if (failure == null
-                || failure.timeMillis <= prefs.getLong(AutoBackupPrefs.KEY_LAST_SUCCESS, 0L)) {
+        AutoBackupPrefs.Failure failure = currentFailure(prefs);
+        if (failure == null) {
             return false;
         }
         switch (failure.reason) {

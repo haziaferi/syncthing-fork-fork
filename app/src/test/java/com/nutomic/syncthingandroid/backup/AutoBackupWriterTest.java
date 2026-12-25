@@ -370,6 +370,30 @@ public class AutoBackupWriterTest {
         assertThat(BackupFolder.list(defaultFolder)).hasSize(1);
     }
 
+    // SPEC:ui-design:R30 (the row shows while the last backup failed, not after a run that found it done)
+    @Test
+    public void run_unchangedContentAfterAFixedFailure_clearsTheFailure() {
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+        now[0] += MINUTE;
+        assertThat(writer(false, REAL).run()).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.SKIPPED_UNCHANGED);
+
+        assertThat(AutoBackupPrefs.lastFailure(prefs)).isNull();
+    }
+
+    // SPEC:ui-design:R30 (a skipped run removes no old backup)
+    @Test
+    public void run_unchangedContent_keepsARetentionFailure() {
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+        AutoBackupPrefs.recordFailure(prefs, now[0], AutoBackupPrefs.FailureReason.RETENTION_FAILED);
+
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.SKIPPED_UNCHANGED);
+
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.RETENTION_FAILED);
+    }
+
     // SPEC:auto-config-backup:R13 (out of space while writing)
     @Test
     public void run_fullPhoneAtTheSettingsCopy_isOutOfSpace() throws Exception {
