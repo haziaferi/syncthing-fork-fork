@@ -90,6 +90,33 @@ public class AutoBackupSchedulerTest {
         }
     }
 
+    /** A restore reports each of its settings as a change, and Android limits calls to schedule(). */
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void changesInOneBurst_scheduleTheJobOnce() {
+        changeAt(0);
+        JobInfo first = pendingBackup(jobs);
+        now[0] += 500;
+        AutoBackupScheduler.onPreferenceChanged(context, prefs, Constants.PREF_RUN_ON_WIFI, clock);
+        assertThat(pendingBackup(jobs)).isSameInstanceAs(first);
+
+        // A change after the burst still moves the job on.
+        now[0] += 1000;
+        AutoBackupScheduler.onPreferenceChanged(context, prefs, Constants.PREF_RUN_ON_WIFI, clock);
+        assertThat(pendingBackup(jobs)).isNotSameInstanceAs(first);
+        assertThat(pendingBackup(jobs).getMinLatencyMillis()).isEqualTo(AutoBackupScheduler.DEBOUNCE_MS);
+    }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void changeWithNoJobLeft_schedulesIt() {
+        changeAt(0);
+        jobs.cancelAll();
+        now[0] += 500;
+        AutoBackupScheduler.onPreferenceChanged(context, prefs, Constants.PREF_RUN_ON_WIFI, clock);
+        assertThat(pendingBackup(jobs)).isNotNull();
+    }
+
     /** Force-stopping the app cancels its jobs; the waiting change stays recorded. */
     // SPEC:auto-config-backup:R13
     @Test
