@@ -5,16 +5,18 @@ Rules: emoji, all-caps, wording (R17), term (R18), text-size (R07), font-size (R
 colour-literal (R10), emoji-string (R11), upstream-res (R41).
 
 Usage: fork_resource_check.py [--write-baseline] [--base <git-ref>] [--branch <name>]
-Exits 0 when clean, 1 with one line per finding, 2 when the base ref cannot be diffed.
+Exits 0 when clean, 1 with one line per finding, 2 when the base ref cannot be read.
 
 The string rules read the fork's strings_fork.xml files. Left to a reader: sentence case,
 spelling, menu paths, "phone" against "device", a path without its root, and R18's terms
 in Italian.
 
 The count rules fail when a file's count is above its baseline, below it (lower the
-baseline with --write-baseline) or the file is gone. Colours may be written out only in
-res/values*/colors*.xml and in the Kotlin theme packages. A drawable that is always
-tinted can take @android:color/white. A size behind @dimen is not seen.
+baseline with --write-baseline) or the file is gone, and when it is above the count in
+the base branch, so that a pull request cannot raise the baseline to let a new literal in
+(a moved file counts as new). Colours may be written out only in res/values*/colors*.xml
+and in the Kotlin theme packages. A drawable that is always tinted can take
+@android:color/white. A size behind @dimen is not seen.
 
 On sync/upstream-* branches only the string rules run: upstream's files change there by
 design, and the baseline is rewritten in the same sync PR. upstream-res compares with the
@@ -22,10 +24,13 @@ base branch, so it does not report what main already holds.
 """
 import argparse
 import html
+import io
 import os
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 import unicodedata
 from pathlib import Path
 from typing import NamedTuple
@@ -228,6 +233,33 @@ def compare(counts, baseline, branch=""):
     return findings
 
 
+def grown(counts, base_counts, base):
+    """Findings for counts above the base branch's, whatever this branch's baseline says."""
+    return [
+        Finding(rule, path, 0, "%d found, %s has %d: the count may only go down" % (n, base, base_counts.get((rule, path), 0)))
+        for (rule, path), n in sorted(counts.items())
+        if n > base_counts.get((rule, path), 0)
+    ]
+
+
+def count_literals_at(base):
+    """count_literals() for the commit this branch left the base ref at.
+
+    The base branch is counted again rather than read from its baseline file, so that a
+    change to the rules here compares like with like, and a main whose baseline is out of
+    date can still be repaired by a pull request.
+    """
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True).stdout
+
+    commit = git("merge-base", base, "HEAD").decode().strip()
+    archive = git("archive", "--format=tar", commit, "app/src/main")
+    with tempfile.TemporaryDirectory() as tmp:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(tmp, filter="data")
+        return count_literals(tmp)
+
+
 def read_baseline(path):
     baseline = {}
     p = Path(path)
@@ -302,11 +334,14 @@ def main(argv=None):
         for f in check_strings(path):
             findings.append(f._replace(path=path.relative_to(ROOT).as_posix()))
     branch = args.branch or _current_branch()
-    findings += compare(counts, read_baseline(baseline_path), branch)
+    baseline = read_baseline(baseline_path)
+    findings += compare(counts, baseline, branch)
     try:
         findings += upstream_res_changed(args.base, branch)
+        if not is_sync_branch(branch):
+            findings += grown(counts, count_literals_at(args.base), args.base)
     except subprocess.CalledProcessError:
-        print("error: cannot diff against base ref %r (is it fetched?)" % args.base)
+        print("error: cannot read base ref %r (is it fetched?)" % args.base)
         return 2
 
     for f in findings:

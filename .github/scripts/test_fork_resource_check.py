@@ -1,4 +1,7 @@
 """Tests for fork_resource_check.py (stdlib unittest, fixtures in a temporary directory)."""
+import contextlib
+import io
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -166,10 +169,90 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(frc.compare(counts, baseline, "sync/upstream-2026-12-01"), [])
         self.assertNotEqual(frc.compare(counts, baseline, "feat/x"), [])
 
+    def test_grown_reads_the_base_counts(self):
+        found = frc.grown({self.KEY: 4}, {self.KEY: 3}, "main")
+        self.assertEqual([(f.rule, f.path) for f in found], [self.KEY])
+        self.assertEqual(len(frc.grown({self.KEY: 1}, {}, "main")), 1)
+        self.assertEqual(frc.grown({self.KEY: 3}, {self.KEY: 3}, "main"), [])
+        self.assertEqual(frc.grown({self.KEY: 2}, {self.KEY: 3}, "main"), [])
+
 
 class MainTest(unittest.TestCase):
     def test_missing_base_ref_exits_2(self):
         self.assertEqual(frc.main(["--base", "no-such-ref-xyz", "--branch", "feat/x"]), 2)
+
+
+class BranchTest(unittest.TestCase):
+    """Runs the whole check in a small repository: main, and a branch cut from it."""
+
+    LAYOUT = "app/src/main/res/layout/a.xml"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        patcher = mock.patch.object(frc, "ROOT", self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.git("init", "-q", "-b", "main")
+        self.write_layout(1)
+        self.write_baseline()
+        self.commit()
+        self.git("checkout", "-q", "-b", "work")
+
+    def git(self, *args):
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", *args],
+            cwd=self.root, check=True, capture_output=True,
+        )
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "change")
+
+    def write_layout(self, literals):
+        path = self.root / self.LAYOUT
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('<TextView android:textSize="14sp"/>\n' * literals, encoding="utf-8")
+
+    def write_baseline(self):
+        (self.root / ".github").mkdir(exist_ok=True)
+        self.run_main("--write-baseline")
+
+    def run_main(self, *args):
+        out = io.StringIO()
+        with mock.patch.dict("os.environ"), contextlib.redirect_stdout(out):
+            frc.os.environ.pop("GITHUB_ACTIONS", None)
+            code = frc.main(list(args))
+        return code, out.getvalue()
+
+    def test_unchanged_branch_passes(self):
+        self.assertEqual(self.run_main("--base", "main", "--branch", "feat/x"), (0, ""))
+
+    def test_raising_the_baseline_does_not_let_a_literal_in(self):
+        self.write_layout(2)
+        self.write_baseline()
+        self.commit()
+        code, out = self.run_main("--base", "main", "--branch", "feat/x")
+        self.assertEqual(code, 1)
+        self.assertIn("%s: [text-size] 2 found, main has 1" % self.LAYOUT, out)
+
+    def test_removing_a_literal_passes_once_the_baseline_is_lowered(self):
+        self.write_layout(0)
+        self.write_baseline()
+        self.commit()
+        self.assertEqual(self.run_main("--base", "main", "--branch", "feat/x")[0], 0)
+
+    def test_out_of_date_baseline_on_main_can_be_repaired(self):
+        self.git("checkout", "-q", "main")
+        self.write_layout(3)  # what a sync leaves when its baseline was not rewritten
+        self.commit()
+        self.git("checkout", "-q", "-B", "work")
+        self.assertEqual(self.run_main("--base", "main", "--branch", "fix/x")[0], 1)
+        self.write_baseline()
+        self.commit()
+        self.assertEqual(self.run_main("--base", "main", "--branch", "fix/x")[0], 0)
+
 
 
 class UpstreamResTest(unittest.TestCase):
