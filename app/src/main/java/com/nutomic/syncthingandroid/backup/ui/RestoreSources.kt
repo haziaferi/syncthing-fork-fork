@@ -139,15 +139,23 @@ object RestoreSources {
      * A copy of [zip] in [dir], private to the app, or null when [zip] does not exist. The
      * restore checks and extracts the copy only: the original sits in shared storage, where
      * another app or a synced device could replace it between the check and the extraction.
+     * Throws before copying when [zip] is larger than [availableBytes], by default what [dir] has
+     * free less the margin the extraction keeps.
      */
     @JvmStatic
+    @JvmOverloads
     @Throws(IOException::class)
-    fun privateCopy(zip: File, dir: File): File? {
+    fun privateCopy(zip: File, dir: File, availableBytes: Long? = null): File? {
         if (!zip.isFile) return null
         dir.mkdirs()
         // A copy left behind by a restore the system killed is never read again. Restores run
         // one at a time, so nothing in here is in use.
         dir.listFiles()?.forEach { it.delete() }
+        val available = availableBytes ?: (dir.usableSpace - ConfigArchive.FREE_SPACE_MARGIN_BYTES)
+        if (zip.length() > available) {
+            throw ConfigArchive.NotEnoughSpaceException(
+                "the backup holds ${zip.length()} bytes, only ${maxOf(0L, available)} free")
+        }
         val copy = File.createTempFile("restore-", ".zip", dir)
         try {
             zip.copyTo(copy, overwrite = true)

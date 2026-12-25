@@ -1112,7 +1112,7 @@ public class SyncthingService extends Service {
             copy = RestoreSources.privateCopy(zip, new File(getCacheDir(), RESTORE_COPY_DIR));
         } catch (IOException e) {
             Log.e(TAG, "importConfig: cannot copy the backup into the app's cache, " + e.getMessage());
-            return new ConfigResult.Failed(null);
+            return new ConfigResult.Failed(ConfigImporter.extractFailureReason(e));
         }
         // No copy for a missing file: the check reports it on the original path.
         File source = copy != null ? copy : zip;

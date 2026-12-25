@@ -84,9 +84,9 @@ public final class ConfigImporter {
         }
     }
 
-    /** OUT_OF_SPACE for an archive that does not fit or a full disk while extracting, else null. */
+    /** OUT_OF_SPACE for an archive that does not fit or a full disk while copying or extracting it, else null. */
     @Nullable
-    static AutoBackupPrefs.FailureReason extractFailureReason(IOException e) {
+    public static AutoBackupPrefs.FailureReason extractFailureReason(IOException e) {
         boolean full = e instanceof ConfigArchive.NotEnoughSpaceException
                 || (e.getMessage() != null && e.getMessage().contains("ENOSPC"));
         return full ? AutoBackupPrefs.FailureReason.OUT_OF_SPACE : null;

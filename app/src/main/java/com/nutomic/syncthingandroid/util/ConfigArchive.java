@@ -393,13 +393,13 @@ public final class ConfigArchive {
 
     /** The archive would not fit in the free internal storage. */
     public static final class NotEnoughSpaceException extends IOException {
-        NotEnoughSpaceException(String message) {
+        public NotEnoughSpaceException(String message) {
             super(message);
         }
     }
 
     /** Kept free on internal storage after a restore's extraction. */
-    static final long FREE_SPACE_MARGIN_BYTES = 50L * 1024 * 1024;
+    public static final long FREE_SPACE_MARGIN_BYTES = 50L * 1024 * 1024;
 
     /** A prefs backup holds a few KB; anything far larger is not one. */
     static final long MAX_PREFS_BYTES = 1024 * 1024;

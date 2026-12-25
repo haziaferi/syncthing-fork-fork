@@ -15,6 +15,7 @@ import com.nutomic.syncthingandroid.util.ConfigArchive
 import com.nutomic.syncthingandroid.util.ConfigArchiveTest
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.model.ZipParameters
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -282,6 +283,18 @@ class RestoreSourcesTest {
         val copy = RestoreSources.privateCopy(backup(at(20, 10, 0), "pw"), dir)!!
         assertThat(left.exists()).isFalse()
         assertThat(dir.listFiles()!!.toList()).containsExactly(copy)
+    }
+
+    // SPEC:ui-design:R32
+    @Test
+    fun privateCopy_largerThanTheFreeSpace_isRefusedBeforeItIsWritten() {
+        val zip = backup(at(20, 10, 0), "pw")
+        val dir = tmp.newFolder("cache")
+        assertThrows(ConfigArchive.NotEnoughSpaceException::class.java) {
+            RestoreSources.privateCopy(zip, dir, zip.length() - 1)
+        }
+        assertThat(dir.list()).isEmpty()
+        assertThat(RestoreSources.privateCopy(zip, dir, zip.length())).isNotNull()
     }
 
     // SPEC:auto-config-backup:R17
