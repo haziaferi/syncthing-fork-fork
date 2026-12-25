@@ -108,10 +108,10 @@ class OnboardingActivity : ThemedAppCompatActivity() {
     }
 
     private val fineLocationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
         refreshPermissionState()
-        if (!isGranted) {
+        if (results[Manifest.permission.ACCESS_FINE_LOCATION] != true) {
             Log.i(TAG, "User denied ACCESS_FINE_LOCATION permission.")
             return@registerForActivityResult
         }
@@ -419,7 +419,13 @@ class OnboardingActivity : ThemedAppCompatActivity() {
     private fun requestLocationPermission() {
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                fineLocationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                // Fork: Android 12 ignores a request for precise location made without approximate.
+                fineLocationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    )
+                )
             }
             Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> {
                 androidQLocationPermissionLauncher.launch(
