@@ -156,6 +156,15 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
         updateButtons();
     }
 
+    /** Fork: access can also be allowed in Android settings, where both buttons can lead. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mBtnGo != null) {
+            updateButtons();
+        }
+    }
+
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);

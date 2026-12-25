@@ -172,4 +172,24 @@ class PhotoShootActivityTest {
         assertThat(cameraOpened(second)).isNull()
         assertThat(second.findViewById<View>(R.id.btn_go)).isNotNull()
     }
+
+    // SPEC:ui-design:R44
+    @Test
+    fun accessAllowedInSettings_grantButtonsGo() {
+        // Robolectric allows all-files access by default; leave it to the permission instead.
+        shadowOf(app.getSystemService(AppOpsManager::class.java)).setMode("android:manage_external_storage",
+            app.applicationInfo.uid, app.packageName, AppOpsManager.MODE_DEFAULT)
+        val controller = open()
+        val camera = controller.get().findViewById<View>(R.id.btnGrantCameraPerm)
+        val storage = controller.get().findViewById<View>(R.id.btnGrantStoragePerm)
+        assertThat(camera.visibility).isEqualTo(View.VISIBLE)
+        assertThat(storage.visibility).isEqualTo(View.VISIBLE)
+
+        controller.pause().stop()
+        allowEverything()
+        controller.restart().start().resume()
+
+        assertThat(camera.visibility).isEqualTo(View.GONE)
+        assertThat(storage.visibility).isEqualTo(View.GONE)
+    }
 }
