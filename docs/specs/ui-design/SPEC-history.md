@@ -103,4 +103,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-09 · R27 · changed · each shortcut has a short label for launchers that cut past about 10 characters; the words stay as long labels · owner
 - 2026-12-09 · R36 · changed · a state icon drawn beside its word has no content description, so TalkBack reads the word once · owner
 - 2026-12-25 · spec · changed · brand mark ratios (R05) corrected to 3.5:1 and 5.1:1 · builder
-- 2026-12-25 · spec · changed · facts in 14 rules: "today" replaced by the date it described; 38 translations, not 43 (R41) · builder
+- 2026-12-25 · spec · changed · facts in 14 rules: "today" replaced by the date or the state it described; 38 translations, not 43 (R41) · builder
+- 2026-12-26 · spec · changed · facts in 11 rules and the maps: counts, dates, one ratio, names in place of line numbers, notes that are not in the repository · builder

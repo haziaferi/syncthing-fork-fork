@@ -38,7 +38,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 | Term | Meaning |
 |---|---|
 | automatic backup | an archive the app writes without the user asking, under the rules of this spec |
-| manual export | the archive written by "Export config" in the Import & Export screen, `SyncthingService.exportConfig()` |
+| manual export | the archive written by "Export configuration" in the Backup and restore screen, `SyncthingService.exportConfigResult()` |
 | backup folder | the folder automatic backups are written to, relative to shared storage |
 | backup password | the value of `Constants.PREF_BACKUP_PASSWORD`, shared by manual export, import and automatic backups |
 | included files | the files an automatic backup holds, listed in R03 |
@@ -47,7 +47,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 
 ## 1. Purpose and jobs
 
-A phone that is lost, reset or replaced takes its Syncthing configuration with it: the device ID, the folder and device list, and the app's own settings. Before this feature the only protection was "Export config", which the user had to remember to press, so the newest export was often weeks old. Upstream users asked for unattended backups in researchxxl/syncthing-android#240 and #413; upstream answered "PR welcome" and closed both.
+A phone that is lost, reset or replaced takes its Syncthing configuration with it: the device ID, the folder and device list, and the app's own settings. Before this feature the only protection was "Export Configuration", which the user had to remember to press, so the newest export was often weeks old. Upstream users asked for unattended backups in researchxxl/syncthing-android#240 and #413; upstream closed both and asked for a pull request ("pr pls").
 
 ### D-R01 · Jobs and how often
 
@@ -260,12 +260,12 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | Key | Constant | Written by |
 |---|---|---|
 | `last_sync_id` | `PREF_EVENT_PROCESSOR_LAST_SYNC_ID` | `EventProcessor`, after each event batch |
-| `last_run_time` | `PREF_LAST_RUN_TIME` | `RunConditionMonitor` and others |
+| `last_run_time` | `PREF_LAST_RUN_TIME` | `RunConditionMonitor` |
 | `app_start_counter` | `PREF_APP_START_COUNTER` | `RestApi` |
 | `device_lastseen_` + device ID | `PREF_CACHE_DEVICE_LASTSEEN_PREFIX` | `RestApi` |
 | `debug_facilities_available` | `PREF_DEBUG_FACILITIES_AVAILABLE` | `RestApi` |
 | `lastBinaryVersion` | `PREF_LAST_BINARY_VERSION` | `RestApi` |
-| `btnStateForceStartStop` | `PREF_BTNSTATE_FORCE_START_STOP` | `StateButton`, `QuickSettingsTileForce`, `AppConfigReceiver` |
+| `btnStateForceStartStop` | `PREF_BTNSTATE_FORCE_START_STOP` | `StateButtons`, `AppConfigReceiver` |
 | `previously_selected_syncthing_folder` | `ShareActivity.PREF_PREVIOUSLY_SELECTED_SYNCTHING_FOLDER` | `ShareActivity`, the share screen's last folder |
 | `saved_sub_directory_` + folder ID | `ShareActivity.PREF_FOLDER_SAVED_SUBDIRECTORY` | `ShareActivity`, the share screen's last subfolder |
 | the status keys of R16 | `auto_backup_last_*`, `manual_export_last_*` | the backup job and the manual export |
@@ -324,7 +324,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 **Rule:** The app offers the controls below and they behave as each row says. Where they sit and how they are worded come from the design pass (R02).
 
-**Why:** Without these controls, restoring meant copying a backup onto the manual export path by hand.
+**Why:** Without these controls, restoring meant copying a backup onto the manual export path, or pointing that path at the backup, by hand.
 
 **Values:**
 

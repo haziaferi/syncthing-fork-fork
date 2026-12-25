@@ -150,7 +150,7 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 
 **Acceptance:** A unit test builds the wallpaper scheme from three seeds at level 0.5 and finds onSurfaceVariant, primary and error at 7:1 or more against surface; with the switch off, every screen uses R05's values.
 
-**Not:** Android's own dynamic scheme as default: it gives 4.5:1 for muted text. Stock purple below Android 12, as main had until 2026-11-25.
+**Not:** Android's own dynamic scheme as default: it gives 4.5:1 for muted text. Stock purple below Android 12, as main had until 2026-11-27.
 
 **Since:** 2026-11-25 · owner · agreed rewording
 
@@ -257,7 +257,7 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 | section heading, space below its text | 16 dp | 8 dp |
 | horizontal margin | 16 dp | 16 dp |
 
-**Evidence:** The density rule of the design requirements (text + 24 / 28 / 32 dp, compact 12 / 14 / 16 / 18 dp). Measured on the backup screen mockups, 2026-11-25 (`build-logs/ui-critique-2026-11-25/critique/layout-v2.txt`): heading gaps pass in both densities.
+**Evidence:** The density rule of the design requirements (text + 24 / 28 / 32 dp, compact 12 / 14 / 16 / 18 dp). Measured on the backup screen mockups, 2026-11-25: heading gaps pass in both densities. The measurements are not in the repository.
 
 **Acceptance:** A Compose test measures a one-line and a two-line settings row in each density and finds the heights in the table within 1 dp.
 
@@ -276,10 +276,10 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 | status segmented button gradients (`fragment_status.xml:20-27`) | R23's state button |
 | toolbar dots `#76ff03`, `#fff103`, `#ffae03` (`widget_toolbar.xml:29-49`) | R06's icons and roles |
 | folder and device state text colours (`FoldersAdapter.java:166-232`, `DevicesAdapter.java:132-206`) | R06's roles |
-| certificate check colours (`SettingsCustomCertificateScreen.kt:315-316`) | success and error roles |
+| certificate check colours (`SettingsCustomCertificateScreen.kt`) | success and error roles |
 | `@color/primary_dark` backgrounds on XML roots | surface |
 
-**Evidence:** UI audit of 2026-11-25 (shared notes, `ui-audit-2026-11-25.md`).
+**Evidence:** UI audit of 2026-11-25; its notes are not in the repository.
 
 **Acceptance:** `dk audit` over `app/src/main` reports no colour literal outside the theme files.
 
@@ -289,7 +289,7 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 
 **Rule:** Icons are Material Icons, outlined, from `material-icons-extended`, as vectors. Emoji and symbol characters never carry meaning in the UI. PNG icons are replaced by vectors when their screen is reworked; the notification icon becomes a vector.
 
-**Evidence:** 148 PNGs beside 56 vectors under `res/drawable*`; emoji in `backup_password_*` strings (`strings.xml:638-642`).
+**Evidence:** On 2026-11-25, 148 PNGs beside 46 vectors under `res/drawable*`; emoji in `backup_password_*` strings (`strings.xml:638-642`).
 
 **Acceptance:** A CI check finds no emoji code point in the fork-owned string files (R41), and no screen uses an upstream string that holds one.
 
@@ -323,7 +323,7 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 
 **Rule:** Each kind of screen uses the top bar the table gives; no top bar is filled with the primary colour. The back control is labelled "Navigate up".
 
-**Why:** On 2026-11-25 three top-bar styles coexisted (audit item 3), and the XML back arrow was labelled "Main Menu" (`SyncthingActivity.java`).
+**Why:** On 2026-11-25 three top-bar styles coexisted, and the XML back arrow was labelled "Main Menu" (`SyncthingActivity.java`).
 
 **Values:**
 
@@ -342,7 +342,7 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 
 **Rule:** Confirmations and short inputs are Material 3 dialogs, with any warning above the action it warns about. The confirm button names the action ("Restore", "Delete folder"), with "Cancel" before it. Dialogs implemented as activities (folder type, pull order, versioning) become dialogs or full-screen dialogs when their screen is reworked.
 
-**Evidence:** Three dialog idioms on 2026-11-25: activities with `Theme.Syncthing.Dialog` (Manifest:227-250), AppCompat and Compose dialogs.
+**Evidence:** Three dialog idioms on 2026-11-25: activities with `Theme.Syncthing.Dialog` (`FolderTypeDialogActivity`, `PullOrderDialogActivity`, `VersioningDialogActivity`), AppCompat and Compose dialogs.
 
 **Acceptance:** No new dialog activity is added; every confirm button in `strings.xml` is a verb that names its action.
 
@@ -405,9 +405,9 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 
 ### D-R44 · Asking again for a permission
 
-**Rule:** For the runtime permissions the app requests on a user's tap (the QR scanner's camera, the camera screen's camera and, up to Android 10, its storage, and location for "Run on selected Wi-Fi networks"), a refused permission is handled in two ways. While Android marks the permission as needing a reason, a dialog gives the reason before Android's prompt. Once Android stops prompting (a denial with no reason, after an earlier recorded denial of that permission), a dialog offers the app's page in Android settings.
+**Rule:** For the runtime permissions the app requests on a user's tap (the QR scanner's camera, the camera screen's camera and, up to Android 10, its storage, and location for "Run on specified Wi-Fi networks"), a refused permission is handled in two ways. While Android marks the permission as needing a reason, a dialog gives the reason before Android's prompt. Once Android stops prompting (a denial with no reason, after an earlier recorded denial of that permission), a dialog offers the app's page in Android settings.
 
-**Why:** Asking again showed no reason, and once Android blocked the prompt the button did nothing. Review of 2026-12-07, audit item PERM-022. A first denial needs no settings dialog: Android also shows no reason when its first prompt is closed without an answer, and it will still ask again.
+**Why:** Asking again showed no reason, and once Android blocked the prompt the button did nothing. Found in a review on 2026-12-07; its report is not in the repository. A first denial needs no settings dialog: Android also shows no reason when its first prompt is closed without an answer, and it will still ask again.
 
 **Values:**
 
@@ -485,7 +485,7 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 | Syncthing-Fork (the app), Syncthing (the sync engine) | Syncthing for Android, Syncthing Camera, Sync. Camera |
 | Internal storage/… (a path shown to the user) | a path without its root |
 
-**Evidence:** Audit counts, 2026-11-25: "WiFi" 26 against "Wi-Fi" 14; four spellings of the web interface; "run condition" 14 against "sync condition" 3.
+**Evidence:** Audit counts, 2026-11-25, in upstream's English strings: "WiFi" in 11 against "Wi-Fi" in 14; four spellings of the web interface; "run condition" in 13 against "sync condition" in 2.
 
 **Acceptance:** A CI check finds none of the Not column in the fork-owned string files (R41).
 
@@ -780,7 +780,7 @@ The words above are each shortcut's long label. Its short label, which launchers
 | Manual export | "Export file" | the path |
 | Manual export | "Export configuration" | "Last exported 18 Nov 2026, 20:31", "Not exported yet", or R32's failure |
 
-**Evidence:** Owner rulings 13 and 17, 2026-11-25, after a critique by three independent passes and a confirmation pass (`build-logs/ui-critique-2026-11-25/`). Measured: heading spacing passes in both densities; rows sized by their text.
+**Evidence:** Owner rulings 13 and 17, 2026-11-25, after a critique by three independent passes and a confirmation pass; the working files are not in the repository. Measured: heading spacing passes in both densities; rows sized by their text.
 
 **Acceptance:** The screen shows the rows in this order with these words; a TalkBack walk reads each row's title and summary.
 
@@ -980,7 +980,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 
 **Rule:** Every app-drawn screen works by D-pad, with a visible focus ring. A settings row has one focus stop; a row with two targets (a switch and an action) is split into two rows. The widget and shortcuts are phone-only.
 
-**Evidence:** Owner ruling 3, 2026-11-25. The app is a TV launcher activity (Manifest:74-87).
+**Evidence:** Owner ruling 3, 2026-11-25. The app is a TV launcher activity (`LEANBACK_LAUNCHER` on `OnboardingActivity` in the manifest).
 
 **Acceptance:** On a TV build, every row of the backup screen and every navigation rail item is reached by D-pad up and down alone.
 
@@ -1066,7 +1066,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 
 **Rule:** Onboarding does not offer a restore; restore stays in the backup screen.
 
-**Why:** Restore needs Syncthing running, which onboarding reaches only at its end. Kept as a later idea.
+**Why:** Restore runs in the app's service (`SyncthingService`), which starts only after onboarding. Kept as a later idea.
 
 **Acceptance:** none: a scope boundary.
 

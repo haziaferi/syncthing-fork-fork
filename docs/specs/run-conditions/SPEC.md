@@ -39,7 +39,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 
 ## 1. Purpose and jobs
 
-Before this spec (at `71fca13c`) the app learned about network changes from the `CONNECTIVITY_ACTION` broadcast and read one network, the active one, through `getActiveNetworkInfo()`. Both are deprecated since Android 9 and 10. Upstream users reported Wi-Fi wrongly seen as metered (researchxxl/syncthing-android#350) and wired Ethernet not recognised (#123), and a VPN hid the Wi-Fi beneath it. This spec replaced how the network is detected. The decision logic (`RunConditionEvaluator`) keeps its order and its other inputs.
+Before this spec (at `71fca13c`) the app learned about network changes from the `CONNECTIVITY_ACTION` broadcast and read one network, the active one, through `getActiveNetworkInfo()`. Both are deprecated since Android 9 and 10. Upstream users reported Wi-Fi wrongly seen as metered (researchxxl/syncthing-android#350) and wired Ethernet not recognised (#123), and on newer Android versions the app read a VPN's metered state in place of that of the Wi-Fi beneath it. This spec replaced how the network is detected. The decision logic (`RunConditionEvaluator`) keeps its order and its other inputs.
 
 ### D-R01 · Jobs and how often
 
@@ -53,7 +53,7 @@ Before this spec (at `71fca13c`) the app learned about network changes from the 
 | As a user, Syncthing starts by itself as soon as I reach an allowed network | every user with network conditions | several times a day | Syncthing starts within seconds of the allowed network connecting |
 | As a user with a VPN, the conditions see the network my VPN runs over | users of an always-on or app VPN | continuously | a VPN over Wi-Fi counts as that Wi-Fi |
 
-**Evidence:** researchxxl/syncthing-android#350 and #123, read 2026-12-25. #405, about Wi-Fi changes that went unnoticed until battery saver was toggled, was read 2026-11-24 and has since been deleted upstream. #345 no longer counts: its reporter closed it after changing the Wi-Fi's own metered setting.
+**Evidence:** researchxxl/syncthing-android#350 and #123, read 2026-12-25. #405, about Wi-Fi changes that went unnoticed until battery saver was toggled, was read 2026-11-24 and has since been deleted upstream; a comment of 2026-08-30 on #350 reports the same workaround. #345 no longer counts: its reporter closed it after changing the Wi-Fi's own metered setting.
 
 **Acceptance:** none: the jobs are checked through R03 to R13.
 
@@ -63,7 +63,7 @@ Before this spec (at `71fca13c`) the app learned about network changes from the 
 
 **Rule:** The rewrite changes network detection only: Wi-Fi, mobile data, Ethernet, VPN, metered, roaming and the Wi-Fi name. Charging, power saving, the time schedule, Android's auto-sync toggle, and the order in which the evaluator checks conditions stay as they are.
 
-**Why:** The reported faults are in network detection. The only charging report (#58, Xiaomi) was Android itself returning a stale battery state, fixed by a reboot, and no OnePlus charging fault is on record.
+**Why:** The reported faults are in network detection. The only charging report (#58, Xiaomi) was Android itself returning a stale battery state, gone after the reporter cleared a Xiaomi power app's data and rebooted, and no OnePlus charging fault is on record.
 
 **Acceptance:** none: a scope decision, visible in the pull request's diff.
 
@@ -113,7 +113,7 @@ Before this spec (at `71fca13c`) the app learned about network changes from the 
 | `TRANSPORT_VPN` | left out |
 | anything else | other |
 
-**Evidence:** Before this spec a VPN was the active network and read as `TYPE_VPN`, which fell through to `Transport.OTHER`, so "Run on Wi-Fi" saw no Wi-Fi.
+**Evidence:** `getActiveNetwork()`, which the tracker uses to find the default network, returns the VPN while one is on, as the device run in R06 saw. The code before this spec had no case for `TYPE_VPN`, but it read `getActiveNetworkInfo()`, which names the network beneath the VPN.
 
 **Acceptance:** A unit test with a VPN and a Wi-Fi network connected builds a snapshot with only the Wi-Fi, and the decision under "Run on Wi-Fi" is to run.
 
@@ -135,7 +135,7 @@ Before this spec (at `71fca13c`) the app learned about network changes from the 
 
 **Rule:** The conditions see Wi-Fi, mobile data or Ethernet by the network that carries the traffic, as the table says: the default network, or with a VPN the physical network it runs over (R06). Flight mode means no physical network is connected.
 
-**Why:** Syncthing's relays, global discovery and remote devices go over the network that carries the traffic. A Wi-Fi beside it, validated or not, does not stop mobile data being used, so it cannot count under "Wi-Fi only". A Wi-Fi without internet that carries the traffic, as on a local-only network the user chose to stay on, sends nothing over mobile data, so it counts and LAN sync runs (#286), whatever background mobile network Android keeps up.
+**Why:** Syncthing's relays, global discovery and remote devices go over the network that carries the traffic. A Wi-Fi beside it, validated or not, does not stop mobile data being used, so it cannot count under "Wi-Fi only". A Wi-Fi without internet that carries the traffic, as on a local-only network the user chose to stay on, sends nothing over mobile data, so it counts and LAN sync runs, whatever background mobile network Android keeps up.
 
 **Values:**
 

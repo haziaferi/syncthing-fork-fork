@@ -57,3 +57,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-08 · R10 · changed · the steps name the archive with the device tag · owner
 - 2026-12-08 · R17 · changed · restore is available while Syncthing is stopped; a starting Syncthing is waited for · owner
 - 2026-12-25 · spec · changed · facts in R03, R07, R13, R16, R17 and R22: classes in place of stale line numbers, past tense for the old app · builder
+- 2026-12-26 · spec · changed · facts in the glossary, the introduction, R17 and R22: current names, which classes write two keys, upstream's words · builder
