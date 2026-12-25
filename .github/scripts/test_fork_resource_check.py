@@ -13,6 +13,7 @@ def strings_file(directory, *values):
         '    <string name="s%d">%s</string>' % (i, v) for i, v in enumerate(values)
     )
     path = Path(directory) / "strings_fork.xml"
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n%s\n</resources>\n' % body,
         encoding="utf-8",
@@ -45,9 +46,15 @@ class StringRuleTest(unittest.TestCase):
                 self.assertIn("all-caps", self.rules(value))
 
     def test_all_caps_allows_acronyms(self):
-        for value in ("Show QR code", "VPN over Wi-Fi"):
+        for value in ("Show QR code", "VPN over Wi-Fi", "VPN over USB", "Web GUI over HTTPS", "Android TV"):
             with self.subTest(value=value):
                 self.assertNotIn("all-caps", self.rules(value))
+
+    # SPEC:ui-design:R17
+    def test_all_caps_flags_one_shouted_word(self):
+        for value in ("STOP", "SAVE", "Do NOT close the app"):
+            with self.subTest(value=value):
+                self.assertIn("all-caps", self.rules(value))
 
     def test_terms_case_sensitive(self):
         cases = [
@@ -58,6 +65,27 @@ class StringRuleTest(unittest.TestCase):
         for value, flagged in cases:
             with self.subTest(value=value):
                 self.assertEqual("term" in self.rules(value), flagged)
+
+    # SPEC:ui-design:R18, one line per row of its table that a pattern can read
+    def test_terms_not_column(self):
+        cases = [
+            (("WiFi", "Wifi off", "wifi", "wi-fi", "WI-FI", "Wi Fi"), "Wi-Fi off"),
+            (("web GUI", "web gui", "WebUI", "Web UI", "web UI", "WebGUI"), "Open the Web GUI"),
+            (("Config file", "the config", "Old configs"), "Export configuration"),
+            (("Whitelisted networks", "white-listed", "specified networks", "Specified Wi-Fi networks",
+              "selected WiFi networks"), "selected Wi-Fi networks"),
+            (("Sync conditions", "a sync condition"), "Run conditions"),
+            (("Remote device", "remote devices"), "Another device"),
+            (("Syncthing for Android", "Syncthing Camera", "Sync. Camera"), "Syncthing-Fork uses the camera"),
+        ]
+        for wrong, right in cases:
+            for value in wrong:
+                with self.subTest(value=value):
+                    self.assertIn("term", self.rules(value))
+            with self.subTest(value=right):
+                self.assertNotIn("term", self.rules(right))
+        # "specified" is out only for networks
+        self.assertNotIn("term", self.rules("The specified folder is missing"))
 
     def test_cdata_is_checked(self):
         self.assertIn("wording", self.rules("<![CDATA[Tap here!]]>"))
@@ -84,6 +112,29 @@ class StringRuleTest(unittest.TestCase):
         for value in ("Tap to fix", "Go to Settings-Troubleshooting"):
             with self.subTest(value=value):
                 self.assertIn("wording", self.rules(value))
+
+    # SPEC:ui-design:R17
+    def test_wording_in_any_case_and_form(self):
+        for value in ("click Save", "Then click the row", "Clicking it", "Tapping it", "Tapped twice",
+                      "Go to settings", "PLEASE wait", "Saved.\\nTap here"):
+            with self.subTest(value=value):
+                self.assertIn("wording", self.rules(value))
+        for value in ("Taped over", "Staple the pages", "Open settings", "Pleased to help", "Saved.\\nOpen log"):
+            with self.subTest(value=value):
+                self.assertNotIn("wording", self.rules(value))
+
+    # SPEC:ui-design:R17
+    def test_wording_in_italian(self):
+        def rules(value):
+            return {f.rule for f in frc.check_strings(strings_file(Path(self.dir) / "values-it", value))}
+
+        for value in ("Tocca qui", "Toccando la riga", "Clicca qui", "Fai clic su Salva", "Premi Salva",
+                      "Per favore riprova", "Si prega di riprovare", "Vai alle impostazioni", "Tap qui"):
+            with self.subTest(value=value):
+                self.assertIn("wording", rules(value))
+        for value in ("Non tocca i tuoi file", "Ritira i premi", "Apri le impostazioni", "Scegli una cartella"):
+            with self.subTest(value=value):
+                self.assertNotIn("wording", rules(value))
 
 
 class CompareTest(unittest.TestCase):

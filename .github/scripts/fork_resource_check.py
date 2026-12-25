@@ -6,6 +6,11 @@ colour-literal (R10), upstream-res (R41).
 
 Usage: fork_resource_check.py [--write-baseline] [--base <git-ref>] [--branch <name>]
 Exits 0 when clean, 1 with one line per finding, 2 when the base ref cannot be diffed.
+
+The string rules read the fork's strings_fork.xml files. Left to a reader: sentence case,
+spelling, menu paths, "phone" against "device", a path without its root, and R18's terms
+in Italian.
+
 The count rules fail when a file's count is above its baseline, below it (lower the
 baseline with --write-baseline) or the file is gone. On sync/upstream-* branches the
 count comparison is skipped, because the baseline is rewritten in the same sync PR;
@@ -39,10 +44,22 @@ class Finding(NamedTuple):
 _STRING_RE = re.compile(r"<(string|item)(?=[\s>])[^>]*>(.*?)</\1>", re.DOTALL)
 _COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _WORD_RE = re.compile(r"[^\W\d_]+")
-_WORDING_RE = re.compile(r"\b(?:Click|Tap|tap|please|Please)\b|Go to Settings|!")
-_TERM_RE = re.compile(
-    r"\bWiFi\b|Web UI|WebUI|web GUI|\bconfig\b|whitelist|sync conditions"
-    r"|Syncthing for Android|Syncthing Camera|Sync\. Camera"
+# Acronyms that are written in capitals; add one here when a fork string needs it.
+_ACRONYMS = frozenset(
+    "API CPU GUI HTTP HTTPS LAN NAT NFC PEM PIN RAM SOCKS SSID SSL TCP TLS UDP URL USB VPN".split()
+)
+_WORDING_RE = re.compile(r"\b(?:click(?:s|ed|ing)?|tap(?:s|ped|ping)?)\b|\bplease\b|\bgo to settings\b|!", re.I)
+# The same wording in Italian. "Non tocca" (does not touch) and "i premi" (prizes) are fine.
+_WORDING_IT_RE = re.compile(
+    r"(?<!\bnon )\btocca\b|\btocca(?:re|ndo)\b|\bclicc(?:a|are|ando)\b|\bfa(?:i|re) clic\b"
+    r"|(?<!\bi )(?<!\bdei )(?<!\bai )\bpremi\b|\bpremere\b"
+    r"|\bper (?:favore|piacere)\b|\bsi prega\b|\bvai (?:a|alle|in|nelle) impostazioni\b",
+    re.I,
+)
+_TERM_RE = re.compile(  # "Wi-Fi" and "Web GUI" are right only as written here
+    r"\b(?!Wi-Fi\b)(?i:wi[- ]?fi)\b|\b(?!Web GUI\b)(?i:web[- ]?g?ui)\b"
+    r"|(?i:\bconfigs?\b|white-?list|\bspecified (?:wi-?fi|networks?)\b|\bsync conditions?\b"
+    r"|\bremote devices?\b|syncthing for android|syncthing camera|sync\. camera)"
 )
 
 
@@ -57,20 +74,22 @@ def _is_emoji_char(ch):
 
 
 def _is_all_caps(text):
-    words = [w for w in _WORD_RE.findall(text) if len(w) >= 3 and w.isupper()]
-    if len(words) >= 2:
+    words = [w for w in _WORD_RE.findall(text) if w not in _ACRONYMS]
+    if any(len(w) >= 3 and w.isupper() for w in words):
         return True
-    letters = "".join(_WORD_RE.findall(text))
+    letters = "".join(words)
     return len(letters) >= 5 and letters.isupper()
 
 
 _CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 _UNICODE_ESCAPE_RE = re.compile(r"\\u([0-9a-fA-F]{4})")
+_SPACE_ESCAPE_RE = re.compile(r"\\[nt]")
 
 
 def _unescape(raw):
     text = _CDATA_RE.sub(r"\1", raw)
     text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    text = _SPACE_ESCAPE_RE.sub(" ", text)
     text = _UNICODE_ESCAPE_RE.sub(lambda m: chr(int(m.group(1), 16)), text)
     try:  # join surrogate pairs written as two \uXXXX escapes
         text = text.encode("utf-16", "surrogatepass").decode("utf-16")
@@ -82,6 +101,7 @@ def _unescape(raw):
 def check_strings(path):
     """Check one fork strings file for emoji, all caps, banned wording and terms."""
     path = Path(path)
+    italian = path.parent.name == "values-it"
     source = path.read_text(encoding="utf-8")
     # blank comments out but keep newlines, so line numbers stay right
     source = _COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), source)
@@ -94,7 +114,7 @@ def check_strings(path):
             findings.append(Finding("emoji", shown, line, text))
         if _is_all_caps(text):
             findings.append(Finding("all-caps", shown, line, text))
-        if _WORDING_RE.search(text):
+        if _WORDING_RE.search(text) or (italian and _WORDING_IT_RE.search(text)):
             findings.append(Finding("wording", shown, line, text))
         if _TERM_RE.search(text):
             findings.append(Finding("term", shown, line, text))
