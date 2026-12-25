@@ -102,6 +102,20 @@ class ServiceLifecycleTest {
         assertThat(LiveRunState.current().state).isEqualTo(RunState.PAUSED_BY_RULES)
     }
 
+    @Test
+    fun crashOfAnEarlierLaunch_leavesTheRunningOneAlone() {
+        decide(true, State.ACTIVE)
+        for (code in listOf(1, 3)) {
+            FakeSyncthing(app, Command.main) { FakeProcess(code) }.run()
+            val notice = shadowOf(app).nextStartedService
+            set("mSyncthingRunnable", FakeSyncthing(app, Command.main) { FakeProcess(0) })
+
+            service.onStartCommand(notice, 0, 1)
+
+            assertThat(service.currentState).isEqualTo(State.ACTIVE)
+        }
+    }
+
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     private fun notifications(): List<String> {

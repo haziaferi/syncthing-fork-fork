@@ -34,10 +34,12 @@ import java.security.InvalidParameterException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.inject.Inject;
 
+import static com.nutomic.syncthingandroid.service.SyncthingService.EXTRA_NATIVE_LAUNCH;
 import static com.nutomic.syncthingandroid.service.SyncthingService.EXTRA_STOP_AFTER_CRASHED_NATIVE;
 
 /**
@@ -60,6 +62,11 @@ public class SyncthingRunnable implements Runnable {
     private final File mSyncthingBinary;
     private String[] mCommand;
     private final File mSyncthingLogFile;
+
+    private static final AtomicInteger sLaunches = new AtomicInteger();
+
+    /** Tells this launch from any other in what it sends to {@link SyncthingService}. */
+    final int launchId = sLaunches.incrementAndGet();
 
     /** True for the commands that run until they are stopped; the others end by themselves. */
     private final boolean mServes;
@@ -261,7 +268,8 @@ public class SyncthingRunnable implements Runnable {
         // Restart syncthing if it exited unexpectedly while running on a separate thread.
         if (!returnStdOut && restartSyncthingNative) {
             mContext.startService(new Intent(mContext, SyncthingService.class)
-                    .setAction(SyncthingService.ACTION_RESTART));
+                    .setAction(SyncthingService.ACTION_RESTART)
+                    .putExtra(EXTRA_NATIVE_LAUNCH, launchId));
         }
 
         if (mServes && sendStopToService) {
@@ -277,6 +285,7 @@ public class SyncthingRunnable implements Runnable {
         Intent intent = new Intent(mContext, SyncthingService.class);
         intent.setAction(SyncthingService.ACTION_STOP);
         intent.putExtra(EXTRA_STOP_AFTER_CRASHED_NATIVE, true);
+        intent.putExtra(EXTRA_NATIVE_LAUNCH, launchId);
         mContext.startService(intent);
     }
 

@@ -167,6 +167,13 @@ public class SyncthingService extends Service {
     public static final String EXTRA_STOP_AFTER_CRASHED_NATIVE =
             ".SyncthingService.EXTRA_STOP_AFTER_CRASHED_NATIVE";
 
+    /**
+     * Extra used together with ACTION_STOP, ACTION_RESTART when {@link SyncthingRunnable} sends
+     * them: the {@link SyncthingRunnable#launchId} of the Syncthing that ended.
+     */
+    public static final String EXTRA_NATIVE_LAUNCH =
+            ".SyncthingService.EXTRA_NATIVE_LAUNCH";
+
     public interface OnServiceStateChangeListener {
         void onServiceStateChange(State currentState);
     }
@@ -348,6 +355,12 @@ public class SyncthingService extends Service {
         mNotificationHandler.updatePersistentNotification(this);
 
         if (intent == null) {
+            return START_STICKY;
+        }
+
+        if (intent.hasExtra(EXTRA_NATIVE_LAUNCH) && (mSyncthingRunnable == null
+                || mSyncthingRunnable.launchId != intent.getIntExtra(EXTRA_NATIVE_LAUNCH, 0))) {
+            Log.i(TAG, "Ignoring " + intent.getAction() + " from a Syncthing that was stopped or replaced since.");
             return START_STICKY;
         }
 
