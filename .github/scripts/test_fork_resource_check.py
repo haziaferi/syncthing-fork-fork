@@ -177,14 +177,24 @@ class UpstreamResTest(unittest.TestCase):
         changed = [
             "app/src/main/res/values/strings.xml",
             "app/src/main/res/values-de/themes.xml",
+            "app/src/main/res/values/colors.xml",
+            "app/src/main/res/values-night/styles.xml",
             "app/src/main/res/values/strings_fork.xml",
+            "app/src/main/res/values/dimens_fork_widget.xml",
+            "app/src/main/res/values-v23/colors_fork_upstream.xml",
+            "app/src/main/res/layout/activity_main.xml",
         ]
         with mock.patch.object(frc, "changed_files", return_value=changed):
             on_feature = frc.upstream_res_changed("origin/main", "feat/x")
             on_sync = frc.upstream_res_changed("origin/main", "sync/upstream-2026-12-01")
         self.assertEqual(
             sorted(f.path for f in on_feature),
-            ["app/src/main/res/values-de/themes.xml", "app/src/main/res/values/strings.xml"],
+            [
+                "app/src/main/res/values-de/themes.xml",
+                "app/src/main/res/values-night/styles.xml",
+                "app/src/main/res/values/colors.xml",
+                "app/src/main/res/values/strings.xml",
+            ],
         )
         self.assertTrue(all(f.rule == "upstream-res" for f in on_feature))
         self.assertEqual(on_sync, [])

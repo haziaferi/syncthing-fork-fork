@@ -16,8 +16,9 @@ baseline with --write-baseline) or the file is gone. Colours may be written out 
 res/values*/colors*.xml and in the Kotlin theme packages. A drawable that is always
 tinted can take @android:color/white. A size behind @dimen is not seen.
 
-On sync/upstream-* branches the count comparison is skipped, because the baseline is
-rewritten in the same sync PR; string rules and upstream-res still run.
+On sync/upstream-* branches only the string rules run: upstream's files change there by
+design, and the baseline is rewritten in the same sync PR. upstream-res compares with the
+base branch, so it does not report what main already holds.
 """
 import argparse
 import html
@@ -247,7 +248,8 @@ def write_baseline(path, counts):
 
 # --- upstream resources ---------------------------------------------------
 
-_UPSTREAM_RES_RE = re.compile(r"(?:^|/)res/values[^/]*/(?:strings|themes)\.xml$")
+# Every file in res/values* that does not carry _fork in its name.
+_UPSTREAM_RES_RE = re.compile(r"(?:^|/)res/values[^/]*/(?![^/]*_fork[_.])[^/]+\.xml$")
 
 
 def changed_files(base):
@@ -259,11 +261,11 @@ def changed_files(base):
 
 
 def upstream_res_changed(base, branch):
-    """Findings for edits to upstream's strings.xml / themes.xml, except on sync branches."""
-    if branch.startswith("sync/upstream-"):
+    """Findings for edits to upstream's files in res/values*, except on sync branches."""
+    if is_sync_branch(branch):
         return []
     return [
-        Finding("upstream-res", f, 0, "upstream resource file changed outside a sync branch")
+        Finding("upstream-res", f, 0, "upstream resource file changed outside a sync branch (a fork file has _fork in its name)")
         for f in changed_files(base)
         if _UPSTREAM_RES_RE.search(f)
     ]
