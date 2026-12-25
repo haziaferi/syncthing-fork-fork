@@ -39,7 +39,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 
 ## 1. Purpose and jobs
 
-Before this spec (at `71fca13c`) the app learned about network changes from the `CONNECTIVITY_ACTION` broadcast and read one network, the active one, through `getActiveNetworkInfo()`. Both are deprecated since Android 9 and 10. Upstream users reported Wi-Fi wrongly seen as metered (researchxxl/syncthing-android#350) and no sync over the local network (#286), and a VPN hid the Wi-Fi beneath it. This spec replaced how the network is detected. The decision logic (`RunConditionEvaluator`) keeps its order and its other inputs.
+Before this spec (at `71fca13c`) the app learned about network changes from the `CONNECTIVITY_ACTION` broadcast and read one network, the active one, through `getActiveNetworkInfo()`. Both are deprecated since Android 9 and 10. Upstream users reported Wi-Fi wrongly seen as metered (researchxxl/syncthing-android#350) and wired Ethernet not recognised (#123), and a VPN hid the Wi-Fi beneath it. This spec replaced how the network is detected. The decision logic (`RunConditionEvaluator`) keeps its order and its other inputs.
 
 ### D-R01 · Jobs and how often
 
@@ -53,7 +53,7 @@ Before this spec (at `71fca13c`) the app learned about network changes from the 
 | As a user, Syncthing starts by itself as soon as I reach an allowed network | every user with network conditions | several times a day | Syncthing starts within seconds of the allowed network connecting |
 | As a user with a VPN, the conditions see the network my VPN runs over | users of an always-on or app VPN | continuously | a VPN over Wi-Fi counts as that Wi-Fi |
 
-**Evidence:** researchxxl/syncthing-android#350 and #286, read 2026-12-25. #405, about Wi-Fi changes that went unnoticed until battery saver was toggled, was read 2026-11-24 and has since been deleted upstream. #345 no longer counts: its reporter closed it after changing the Wi-Fi's own metered setting.
+**Evidence:** researchxxl/syncthing-android#350 and #123, read 2026-12-25. #405, about Wi-Fi changes that went unnoticed until battery saver was toggled, was read 2026-11-24 and has since been deleted upstream. #345 no longer counts: its reporter closed it after changing the Wi-Fi's own metered setting.
 
 **Acceptance:** none: the jobs are checked through R03 to R13.
 
