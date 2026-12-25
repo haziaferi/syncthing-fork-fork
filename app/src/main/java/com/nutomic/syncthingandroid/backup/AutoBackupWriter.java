@@ -126,7 +126,10 @@ public final class AutoBackupWriter {
                 backedUp.keySet().removeAll(AutoBackupPrefs.STATUS_KEYS);
                 ConfigArchive.writePrefs(backedUp, prefsCopy);
             } catch (IOException e) {
-                throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE,
+                // The app's own storage, not the backup folder; a folder that cannot be created
+                // names no cause, so look at what is free as well.
+                boolean full = isOutOfSpace(e) || filesDir.getUsableSpace() < MIN_FREE_BYTES;
+                throw new StepFailed(full ? FailureReason.OUT_OF_SPACE : FailureReason.FOLDER_NOT_WRITABLE,
                         "cannot write the settings copy: " + e.getMessage());
             }
             // 5. Skip when nothing changed and a backup of this device still exists (R12, R13).
@@ -177,7 +180,8 @@ public final class AutoBackupWriter {
             try {
                 ConfigArchive.syncToDisk(tmp);
             } catch (IOException e) {
-                throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE, "cannot sync " + tmp + ": " + e.getMessage());
+                throw new StepFailed(isOutOfSpace(e) ? FailureReason.OUT_OF_SPACE : FailureReason.FOLDER_NOT_WRITABLE,
+                        "cannot sync " + tmp + ": " + e.getMessage());
             }
             if (!tmp.renameTo(target)) {
                 throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE, "cannot rename " + tmp + " to " + target);
@@ -240,7 +244,8 @@ public final class AutoBackupWriter {
             new ZipFile(archive, password.toCharArray())
                     .extractFile(Constants.CONFIG_FILE, checkDir.getAbsolutePath(), unzip);
         } catch (IOException e) {
-            throw new StepFailed(FailureReason.CHECK_FAILED, "cannot extract config.xml: " + e.getMessage());
+            throw new StepFailed(isOutOfSpace(e) ? FailureReason.OUT_OF_SPACE : FailureReason.CHECK_FAILED,
+                    "cannot read the archive back: " + e.getMessage());
         }
         List<String> problems = ConfigImporter.configProblems(new File(checkDir, Constants.CONFIG_FILE));
         if (!problems.isEmpty()) {

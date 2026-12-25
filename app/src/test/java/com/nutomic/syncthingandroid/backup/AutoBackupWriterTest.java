@@ -370,6 +370,20 @@ public class AutoBackupWriterTest {
         assertThat(BackupFolder.list(defaultFolder)).hasSize(1);
     }
 
+    // SPEC:auto-config-backup:R13 (out of space while writing)
+    @Test
+    public void run_fullPhoneAtTheSettingsCopy_isOutOfSpace() throws Exception {
+        // Nothing can be created in it, and it says the phone has nothing free.
+        File full = new File(tmp.newFile("full").getPath()) {
+            @Override public long getUsableSpace() { return 0; }
+        };
+        AutoBackupWriter onAFullPhone = new AutoBackupWriter(full, storage, prefs, clock, true, REAL);
+
+        assertThat(onAFullPhone.run()).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+    }
+
     // SPEC:auto-config-backup:R13 (a failure records its reason and leaves the backups untouched)
     @Test
     public void run_failureRows_recordReasonAndKeepBackups() throws Exception {
