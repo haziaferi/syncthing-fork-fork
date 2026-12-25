@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.service
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Looper
 import androidx.preference.PreferenceManager
@@ -185,6 +186,38 @@ class ServiceLifecycleTest {
 
             assertThat(service.currentState).isEqualTo(State.ACTIVE)
         }
+    }
+
+    @Test
+    fun startWithoutStorageAccess_goesToTheForegroundBeforeItStops() {
+        set("mStoragePermissionGranted", false)
+
+        service.onStartCommand(Intent(), 0, 1)
+
+        val shadow = shadowOf(service)
+        assertThat(shadow.lastForegroundNotificationId).isNotEqualTo(0)
+        assertThat(shadow.isForegroundStopped).isTrue()
+        assertThat(shadow.isStoppedBySelf).isTrue()
+        // Only the notice about the permission stays.
+        assertThat(notifications()).containsExactly(app.getString(R.string.syncthing_terminated))
+    }
+
+    @Test
+    fun start_goesToTheForegroundBeforeTheRunConditionsAreRead() {
+        var foregroundFirst: Boolean? = null
+        set("mRunConditionMonitor", null)
+        LiveRunState.addListener {
+            // The new monitor's first decision.
+            if (it.decision != null && foregroundFirst == null) {
+                foregroundFirst = shadowOf(service).lastForegroundNotificationId != 0
+            }
+        }
+        LiveRunState.onServiceGone()
+
+        service.onStartCommand(null, 0, 1)
+        (get("mRunConditionMonitor") as RunConditionMonitor).shutdown()
+
+        assertThat(foregroundFirst).isTrue()
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()

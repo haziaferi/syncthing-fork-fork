@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.service;
 import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -336,11 +337,21 @@ public class SyncthingService extends Service {
         if (!mStoragePermissionGranted) {
             Log.e(TAG, "User revoked storage permission. Stopping service.");
             if (mNotificationHandler != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    // Android ends the app when a service started with startForegroundService()
+                    // stops without having called startForeground().
+                    mNotificationHandler.updatePersistentNotification(this);
+                    stopForeground(true);
+                }
                 mNotificationHandler.showStoragePermissionRevokedNotification();
             }
             stopSelf();
             return START_NOT_STICKY;
         }
+
+        // Before the run condition monitor: it reads the config and may start Syncthing, which at
+        // boot can take longer than Android waits for startForeground().
+        mNotificationHandler.updatePersistentNotification(this);
 
         // Run condition monitor is enabled.
         if (mRunConditionMonitor == null) {
@@ -355,7 +366,6 @@ public class SyncthingService extends Service {
                 this::applyCustomRunConditions
             );
         }
-        mNotificationHandler.updatePersistentNotification(this);
 
         if (intent == null) {
             return START_STICKY;
