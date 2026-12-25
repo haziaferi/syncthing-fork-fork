@@ -160,6 +160,8 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.CAMERA);
+        PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.WRITE_EXTERNAL_STORAGE);
         if (mBtnGo != null) {
             updateButtons();
         }
