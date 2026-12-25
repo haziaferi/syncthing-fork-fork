@@ -1306,6 +1306,10 @@ public class SyncthingService extends Service {
             if (mDestroyed) {
                 return;
             }
+            // A restore clears the settings, and Android reports no removed key by its name, so
+            // the monitor's listener misses a force choice that went away.
+            LiveRunState.onForceChoice(mPreferences.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP,
+                    Constants.BTNSTATE_NO_FORCE_START_STOP));
             if (mRunConditionMonitor != null) {
                 mRunConditionMonitor.updateShouldRunDecision();
             }

@@ -317,6 +317,26 @@ class ServiceLifecycleTest {
         assertThat(service.currentState).isEqualTo(State.DISABLED)
     }
 
+    // SPEC:ui-design:R20
+    @Test
+    fun restore_showsTheForceChoiceItLeaves() {
+        val zip = writeExportFile()
+        decide(false, State.DISABLED)
+        prefs.edit().putInt(Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_FORCE_STOP).commit()
+        idle()
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.PAUSED_BY_YOU)
+        var result: ConfigResult? = null
+        val restore = Thread { result = service.restoreConfigFrom(zip, "") }
+        restore.start()
+        pump { !restore.isAlive }
+        idle()
+
+        assertThat(result).isEqualTo(ConfigResult.Done)
+        val stored = prefs.getInt(
+            Constants.PREF_BTNSTATE_FORCE_START_STOP, Constants.BTNSTATE_NO_FORCE_START_STOP)
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.of(State.DISABLED, stored, -1))
+    }
+
     @Test
     fun startWithoutStorageAccess_goesToTheForegroundBeforeItStops() {
         set("mStoragePermissionGranted", false)
