@@ -1555,13 +1555,8 @@ public class RestApi {
                 (totalSyncCompletion == mLastTotalSyncCompletion)) {
             return;
         }
+        // Fork: SyncthingService redraws the notification when the run state changes.
         LiveRunState.onCompletion(totalSyncCompletion, onlineDeviceCount);
-        mNotificationHandler.updatePersistentNotification(
-                (SyncthingService) mContext,
-                false,                                              // Do not persist previous notification text.
-                onlineDeviceCount,
-                totalSyncCompletion
-        );
         mLastOnlineDeviceCount = onlineDeviceCount;
         mLastTotalSyncCompletion = totalSyncCompletion;
     }

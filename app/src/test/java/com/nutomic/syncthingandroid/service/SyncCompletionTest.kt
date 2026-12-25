@@ -107,4 +107,15 @@ class SyncCompletionTest {
         assertThat(LiveRunState.current().state).isEqualTo(RunState.RUNNING)
         assertThat(LiveRunState.current().syncCompletion).isEqualTo(100)
     }
+
+    /** SyncthingService draws the notification once per run-state change; the API draws none. */
+    // SPEC:ui-design:R24
+    @Test
+    fun percentageChange_doesNotDrawTheNotificationItself() {
+        laptopPulls()
+
+        val manager = ApplicationProvider.getApplicationContext<Context>()
+            .getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        assertThat(shadowOf(manager).allNotifications).isEmpty()
+    }
 }
