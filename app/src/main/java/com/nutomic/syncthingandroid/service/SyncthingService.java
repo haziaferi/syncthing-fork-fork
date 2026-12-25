@@ -1387,6 +1387,8 @@ public class SyncthingService extends Service {
             // Start syncthing again if run conditions apply, with the imported or the restored
             // config. In a finally, so the hold always ends.
             releaseHold();
+            // The unpacked archive holds the private key. Gone already unless the restore gave up.
+            ConfigImporter.deleteQuietly(staged.dir);
         }
         return success ? ConfigResult.Done.INSTANCE : new ConfigResult.Failed(null);
     }

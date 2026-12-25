@@ -17,6 +17,7 @@ import com.nutomic.syncthingandroid.runstate.RunState
 import com.nutomic.syncthingandroid.service.SyncthingRunnable.Command
 import com.nutomic.syncthingandroid.service.SyncthingService.State
 import com.nutomic.syncthingandroid.util.ConfigArchive
+import com.nutomic.syncthingandroid.util.ConfigImporter
 import com.nutomic.syncthingandroid.util.ConfigXmlTestSupport
 import java.io.File
 import java.time.Duration
@@ -315,6 +316,20 @@ class ServiceLifecycleTest {
         enter(State.ACTIVE)
         advance(5)
         assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun restoreThatGivesUp_leavesNoUnpackedArchive() {
+        val zip = writeExportFile()
+        decide(true, State.STARTING)
+        val restore = Thread { service.restoreConfigFrom(zip, "") }
+        restore.start()
+        pump { get("mImportInProgress") == true }
+        assertThat(File(app.filesDir, ConfigImporter.STAGING_DIR).exists()).isTrue()
+        interruptWait(restore)
+
+        assertThat(File(app.filesDir, ConfigImporter.STAGING_DIR).exists()).isFalse()
     }
 
     // SPEC:ui-design:R20
