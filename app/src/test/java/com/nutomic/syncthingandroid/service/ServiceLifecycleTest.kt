@@ -1,0 +1,137 @@
+package com.nutomic.syncthingandroid.service
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Looper
+import androidx.preference.PreferenceManager
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import com.nutomic.syncthingandroid.InjectingApp
+import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.runstate.LiveRunState
+import com.nutomic.syncthingandroid.runstate.RunState
+import com.nutomic.syncthingandroid.service.SyncthingRunnable.Command
+import com.nutomic.syncthingandroid.service.SyncthingService.State
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowEnvironment
+
+/**
+ * Stops that meet a start or the end of the service. There is no config.xml
+ * unless a test installs one, so a launch that is attempted ends in [State.ERROR].
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = InjectingApp::class, sdk = [37])
+class ServiceLifecycleTest {
+
+    private lateinit var app: InjectingApp
+    private lateinit var prefs: SharedPreferences
+    private lateinit var monitor: RunConditionMonitor
+    private lateinit var controller: ServiceController<SyncthingService>
+    private lateinit var service: SyncthingService
+
+    @Before
+    fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        prefs = PreferenceManager.getDefaultSharedPreferences(app)
+        prefs.edit().clear().commit()
+        LiveRunState.resetForTest()
+        ShadowEnvironment.addExternalDir("sdcard")
+        shadowOf(app).grantPermissions(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
+        // Decisions come from the tests, so this monitor passes none on.
+        monitor = RunConditionMonitor(app, prefs, { }, { })
+        controller = Robolectric.buildService(SyncthingService::class.java).create()
+        service = controller.get()
+        set("mStoragePermissionGranted", true)
+        set("mRunConditionMonitor", monitor)
+        idle()
+        shadowOf(app).clearStartedServices()
+    }
+
+    @After
+    fun tearDown() {
+        monitor.shutdown()
+        LiveRunState.resetForTest()
+    }
+
+    // SPEC:ui-design:R20
+    @Test
+    fun syncthingEndedByItself_readsStopped() {
+        for ((code, notices) in mapOf(0 to 0, 137 to 1)) {
+            decide(true, State.ACTIVE)
+            val syncthing = FakeSyncthing(app, Command.main) { FakeProcess(code) }
+            set("mSyncthingRunnable", syncthing)
+            syncthing.run()
+            service.onStartCommand(shadowOf(app).nextStartedService, 0, 1)
+            idle()
+
+            assertThat(service.currentState).isEqualTo(State.DISABLED)
+            assertThat(LiveRunState.current().state).isEqualTo(RunState.STOPPED)
+            val crashes = notifications().filter { it == app.getString(R.string.notification_crash_title, "$code") }
+            assertThat(crashes).hasSize(notices)
+        }
+    }
+
+    // SPEC:ui-design:R20
+    @Test
+    fun stopTheAppAsksFor_isNoFault() {
+        decide(true, State.ACTIVE)
+        val syncthing = FakeSyncthing(app, Command.main) { FakeProcess(137) }
+        // The process ends once the service has announced the stop, or after five seconds.
+        syncthing.whileRunning = {
+            val deadline = System.currentTimeMillis() + 5_000
+            while (!syncthing.stopRequested && System.currentTimeMillis() < deadline) Thread.sleep(5)
+        }
+        set("mSyncthingRunnable", syncthing)
+        set("mSyncthingRunnableThread", Thread(syncthing).apply { start() })
+
+        decide(false)
+        idle()
+
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+        assertThat(shadowOf(app).nextStartedService).isNull()
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.PAUSED_BY_RULES)
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun notifications(): List<String> {
+        val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return shadowOf(manager).allNotifications.map { it.extras.getCharSequence("android.title").toString() }
+    }
+
+    /** The last decision was [shouldRun] and Syncthing has got to [state]. */
+    private fun decide(shouldRun: Boolean, state: State) {
+        set("mLastDeterminedShouldRun", shouldRun)
+        enter(state)
+    }
+
+    private fun decide(shouldRun: Boolean) =
+        call("onShouldRunDecisionChanged", java.lang.Boolean.TYPE, shouldRun)
+
+    private fun enter(state: State) {
+        call("onServiceStateChange", State::class.java, state)
+    }
+
+    private fun field(name: String) =
+        SyncthingService::class.java.getDeclaredField(name).apply { isAccessible = true }
+
+    private fun set(name: String, value: Any?) = field(name).set(service, value)
+
+    private fun get(name: String): Any? = field(name).get(service)
+
+    private fun call(name: String, type: Class<*>, arg: Any?) {
+        SyncthingService::class.java.getDeclaredMethod(name, type)
+            .apply { isAccessible = true }
+            .invoke(service, arg)
+    }
+}

@@ -809,6 +809,10 @@ public class SyncthingService extends Service {
             mNotificationHandler.cancelRestartNotification();
         }
 
+        if (mSyncthingRunnable != null) {
+            mSyncthingRunnable.stopRequested = true;
+        }
+
         if (mRestApi != null) {
             if (mSyncthingRunnable != null) {
                 mRestApi.shutdown();
