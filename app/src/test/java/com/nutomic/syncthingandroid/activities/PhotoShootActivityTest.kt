@@ -129,6 +129,22 @@ class PhotoShootActivityTest {
     }
 
     @Test
+    fun rotatedWhileTheCameraIsOpen_keepsThePhoto() {
+        introAccepted()
+        val first = open()
+        val photo = cameraOpened(first.get())!!
+
+        val second = rotated(first).get()
+
+        assertThat(cameraOpened(second)).isNull()
+        Photos.taken += photo
+        cameraReturns(second, Activity.RESULT_OK)
+        assertThat(ShadowToast.getTextOfLatestToast())
+            .isEqualTo(app.getString(R.string.photo_shoot_take_picture_success))
+        assertThat(second.isFinishing).isTrue()
+    }
+
+    @Test
     fun cameraCancelled_closesTheEmptyScreen() {
         introAccepted()
         val activity = open().get()
@@ -139,5 +155,21 @@ class PhotoShootActivityTest {
         assertThat(ShadowToast.getTextOfLatestToast())
             .isEqualTo(app.getString(R.string.photo_shoot_take_picture_failure))
         assertThat(activity.isFinishing).isTrue()
+    }
+
+    @Test
+    fun cameraCancelled_afterGoOnTheIntro_goesBackToTheIntro() {
+        allowEverything()
+        val first = open()
+        first.get().findViewById<View>(R.id.btn_go).performClick()
+        assertThat(cameraOpened(first.get())).isNotNull()
+
+        cameraReturns(first.get(), Activity.RESULT_CANCELED)
+
+        assertThat(first.get().isFinishing).isFalse()
+        // Turning the phone keeps the intro; it does not open the camera.
+        val second = rotated(first).get()
+        assertThat(cameraOpened(second)).isNull()
+        assertThat(second.findViewById<View>(R.id.btn_go)).isNotNull()
     }
 }
