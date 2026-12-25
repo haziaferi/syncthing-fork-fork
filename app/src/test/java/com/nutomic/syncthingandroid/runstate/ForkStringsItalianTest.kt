@@ -25,7 +25,8 @@ class ForkStringsItalianTest {
         }.toSet()
     }
 
-    // SPEC:ui-design:R41
+    // No spec rule asks for this: R41 lets a missing translation show the English. The fork keeps
+    // its Italian complete.
     @Test
     fun italian_hasEveryForkKey() {
         val english = "src/main/res/values/strings_fork.xml"
