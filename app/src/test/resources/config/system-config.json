@@ -1,0 +1,432 @@
+{
+  "version": 52,
+  "folders": [
+    {
+      "id": "docs",
+      "label": "Docs",
+      "filesystemType": "basic",
+      "path": "/storage/emulated/0/Docs",
+      "type": "sendreceive",
+      "devices": [
+        {
+          "deviceID": "AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA",
+          "introducedBy": "",
+          "encryptionPassword": ""
+        },
+        {
+          "deviceID": "BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB",
+          "introducedBy": "",
+          "encryptionPassword": "secret"
+        }
+      ],
+      "group": "Work",
+      "rescanIntervalS": 3600,
+      "fsWatcherEnabled": true,
+      "fsWatcherDelayS": 12.3456789,
+      "fsWatcherTimeoutS": 30,
+      "ignorePerms": true,
+      "autoNormalize": true,
+      "minDiskFree": {
+        "value": 123456789,
+        "unit": "kB"
+      },
+      "versioning": {
+        "type": "staggered",
+        "params": {
+          "maxAge": "31536000",
+          "versionsPath": ""
+        },
+        "cleanupIntervalS": 86400,
+        "fsPath": ".old-versions",
+        "fsType": "basic"
+      },
+      "copiers": 0,
+      "pullerMaxPendingKiB": 0,
+      "hashers": 1,
+      "order": "random",
+      "ignoreDelete": false,
+      "scanProgressIntervalS": 0,
+      "pullerPauseS": 0,
+      "pullerDelayS": 2.5,
+      "maxConflicts": 10,
+      "disableSparseFiles": false,
+      "paused": false,
+      "markerName": ".stfolder",
+      "copyOwnershipFromParent": false,
+      "modTimeWindowS": 0,
+      "maxConcurrentWrites": 0,
+      "disableFsync": false,
+      "blockPullOrder": "standard",
+      "copyRangeMethod": "standard",
+      "caseSensitiveFS": false,
+      "junctionsAsDirs": true,
+      "syncOwnership": false,
+      "sendOwnership": false,
+      "syncXattrs": false,
+      "sendXattrs": false,
+      "blockIndexing": true,
+      "xattrFilter": {
+        "entries": [
+          {
+            "match": "user.*",
+            "permit": true
+          },
+          {
+            "match": "*",
+            "permit": false
+          }
+        ],
+        "maxSingleEntrySize": 2048,
+        "maxTotalSize": 8192
+      }
+    },
+    {
+      "id": "photos",
+      "label": "Photos",
+      "filesystemType": "basic",
+      "path": "/storage/emulated/0/DCIM",
+      "type": "sendonly",
+      "devices": [
+        {
+          "deviceID": "AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA",
+          "introducedBy": "",
+          "encryptionPassword": ""
+        },
+        {
+          "deviceID": "BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB",
+          "introducedBy": "",
+          "encryptionPassword": ""
+        },
+        {
+          "deviceID": "CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC",
+          "introducedBy": "BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB",
+          "encryptionPassword": ""
+        }
+      ],
+      "group": "",
+      "rescanIntervalS": 3600,
+      "fsWatcherEnabled": true,
+      "fsWatcherDelayS": 10,
+      "fsWatcherTimeoutS": 0,
+      "ignorePerms": true,
+      "autoNormalize": true,
+      "minDiskFree": {
+        "value": 1,
+        "unit": "%"
+      },
+      "versioning": {
+        "type": "trashcan",
+        "params": {
+          "cleanoutDays": "14"
+        },
+        "cleanupIntervalS": 0,
+        "fsPath": "",
+        "fsType": "basic"
+      },
+      "copiers": 0,
+      "pullerMaxPendingKiB": 0,
+      "hashers": 1,
+      "order": "random",
+      "ignoreDelete": false,
+      "scanProgressIntervalS": 0,
+      "pullerPauseS": 0,
+      "pullerDelayS": 5,
+      "maxConflicts": 10,
+      "disableSparseFiles": false,
+      "paused": false,
+      "markerName": ".stfolder",
+      "copyOwnershipFromParent": false,
+      "modTimeWindowS": 0,
+      "maxConcurrentWrites": 0,
+      "disableFsync": false,
+      "blockPullOrder": "standard",
+      "copyRangeMethod": "standard",
+      "caseSensitiveFS": false,
+      "junctionsAsDirs": false,
+      "syncOwnership": false,
+      "sendOwnership": false,
+      "syncXattrs": false,
+      "sendXattrs": false,
+      "blockIndexing": true,
+      "xattrFilter": {
+        "entries": [],
+        "maxSingleEntrySize": 1024,
+        "maxTotalSize": 4096
+      }
+    }
+  ],
+  "devices": [
+    {
+      "deviceID": "AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA",
+      "name": "phone",
+      "addresses": [
+        "dynamic"
+      ],
+      "compression": "metadata",
+      "certName": "",
+      "introducer": false,
+      "skipIntroductionRemovals": false,
+      "introducedBy": "",
+      "paused": false,
+      "allowedNetworks": [],
+      "autoAcceptFolders": false,
+      "maxSendKbps": 0,
+      "maxRecvKbps": 0,
+      "ignoredFolders": [],
+      "maxRequestKiB": 0,
+      "untrusted": false,
+      "remoteGUIPort": 0,
+      "numConnections": 0,
+      "group": ""
+    },
+    {
+      "deviceID": "BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB",
+      "name": "laptop",
+      "addresses": [
+        "tcp://192.168.1.10:22000",
+        "dynamic"
+      ],
+      "compression": "metadata",
+      "certName": "",
+      "introducer": true,
+      "skipIntroductionRemovals": true,
+      "introducedBy": "",
+      "paused": false,
+      "allowedNetworks": [],
+      "autoAcceptFolders": false,
+      "maxSendKbps": 0,
+      "maxRecvKbps": 0,
+      "ignoredFolders": [
+        {
+          "time": "2026-05-01T10:20:30.123456789+02:00",
+          "id": "abcde-fghij",
+          "label": "Music"
+        }
+      ],
+      "maxRequestKiB": 2048,
+      "untrusted": false,
+      "remoteGUIPort": 8384,
+      "numConnections": 3,
+      "group": "Home"
+    },
+    {
+      "deviceID": "CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC",
+      "name": "tablet",
+      "addresses": [
+        "dynamic"
+      ],
+      "compression": "metadata",
+      "certName": "",
+      "introducer": false,
+      "skipIntroductionRemovals": false,
+      "introducedBy": "BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB",
+      "paused": false,
+      "allowedNetworks": [
+        "192.168.0.0/16"
+      ],
+      "autoAcceptFolders": false,
+      "maxSendKbps": 0,
+      "maxRecvKbps": 0,
+      "ignoredFolders": [],
+      "maxRequestKiB": 512,
+      "untrusted": false,
+      "remoteGUIPort": 0,
+      "numConnections": 0,
+      "group": "Travel"
+    }
+  ],
+  "gui": {
+    "enabled": true,
+    "address": "127.0.0.1:8384",
+    "unixSocketPermissions": "0660",
+    "user": "syncthing",
+    "password": "$2a$10$hash",
+    "authMode": "ldap",
+    "metricsWithoutAuth": true,
+    "useTLS": true,
+    "apiKey": "test-api-key",
+    "insecureAdminAccess": false,
+    "theme": "dark",
+    "insecureSkipHostcheck": true,
+    "insecureAllowFrameLoading": false,
+    "sendBasicAuthPrompt": true,
+    "sessionCookieDurationS": 3600,
+    "sessionCookiePath": "/sync"
+  },
+  "ldap": {
+    "address": "ldap.example.org:636",
+    "bindDN": "cn=%s,dc=example,dc=org",
+    "transport": "tls",
+    "insecureSkipVerify": false,
+    "searchBaseDN": "dc=example,dc=org",
+    "searchFilter": "(uid=%s)"
+  },
+  "options": {
+    "listenAddresses": [
+      "default"
+    ],
+    "globalAnnounceServers": [
+      "default"
+    ],
+    "globalAnnounceEnabled": true,
+    "localAnnounceEnabled": true,
+    "localAnnouncePort": 21027,
+    "localAnnounceMCAddr": "[ff12::8384]:21027",
+    "maxSendKbps": 0,
+    "maxRecvKbps": 0,
+    "reconnectionIntervalS": 20,
+    "relaysEnabled": true,
+    "relayReconnectIntervalM": 10,
+    "startBrowser": false,
+    "natEnabled": true,
+    "natLeaseMinutes": 60,
+    "natRenewalMinutes": 30,
+    "natTimeoutSeconds": 10,
+    "urAccepted": -1,
+    "urSeen": 3,
+    "urUniqueId": "",
+    "urURL": "https://data.syncthing.net/newdata",
+    "urInitialDelayS": 1800,
+    "autoUpgradeIntervalH": 0,
+    "upgradeToPreReleases": false,
+    "keepTemporariesH": 24,
+    "progressUpdateIntervalS": 5,
+    "limitBandwidthInLan": false,
+    "minHomeDiskFree": {
+      "value": 1,
+      "unit": "%"
+    },
+    "releasesURL": "https://upgrades.syncthing.net/meta.json",
+    "alwaysLocalNets": [
+      "10.0.0.0/8"
+    ],
+    "overwriteRemoteDeviceNamesOnConnect": false,
+    "tempIndexMinBlocks": 10,
+    "unackedNotificationIDs": [
+      "channelNotification"
+    ],
+    "trafficClass": 8,
+    "setLowPriority": true,
+    "maxFolderConcurrency": 0,
+    "crURL": "https://crash.syncthing.net/newcrash",
+    "crashReportingEnabled": true,
+    "stunKeepaliveStartS": 180,
+    "stunKeepaliveMinS": 20,
+    "stunServers": [
+      "stun.example.org:3478"
+    ],
+    "maxConcurrentIncomingRequestKiB": 0,
+    "announceLANAddresses": true,
+    "sendFullIndexOnUpgrade": false,
+    "featureFlags": [
+      "example"
+    ],
+    "auditEnabled": true,
+    "auditFile": "audit.log",
+    "connectionLimitEnough": 0,
+    "connectionLimitMax": 0,
+    "connectionPriorityTcpLan": 11,
+    "connectionPriorityQuicLan": 21,
+    "connectionPriorityTcpWan": 31,
+    "connectionPriorityQuicWan": 41,
+    "connectionPriorityRelay": 51,
+    "connectionPriorityUpgradeThreshold": 1
+  },
+  "remoteIgnoredDevices": [
+    {
+      "time": "2026-04-01T08:00:00Z",
+      "deviceID": "DDDDDDD-DDDDDDD-DDDDDDD-DDDDDDD-DDDDDDD-DDDDDDD-DDDDDDD-DDDDDDD",
+      "name": "old phone",
+      "address": "192.168.1.77:22000"
+    }
+  ],
+  "defaults": {
+    "folder": {
+      "id": "",
+      "label": "",
+      "filesystemType": "basic",
+      "path": "~",
+      "type": "sendreceive",
+      "devices": [],
+      "group": "",
+      "rescanIntervalS": 3600,
+      "fsWatcherEnabled": true,
+      "fsWatcherDelayS": 10,
+      "fsWatcherTimeoutS": 0,
+      "ignorePerms": true,
+      "autoNormalize": true,
+      "minDiskFree": {
+        "value": 1,
+        "unit": "%"
+      },
+      "versioning": {
+        "type": "trashcan",
+        "params": {
+          "cleanoutDays": "14"
+        },
+        "cleanupIntervalS": 7200,
+        "fsPath": "",
+        "fsType": "basic"
+      },
+      "copiers": 0,
+      "pullerMaxPendingKiB": 0,
+      "hashers": 1,
+      "order": "random",
+      "ignoreDelete": false,
+      "scanProgressIntervalS": 0,
+      "pullerPauseS": 0,
+      "pullerDelayS": 3,
+      "maxConflicts": 10,
+      "disableSparseFiles": false,
+      "paused": false,
+      "markerName": ".stfolder",
+      "copyOwnershipFromParent": false,
+      "modTimeWindowS": 0,
+      "maxConcurrentWrites": 0,
+      "disableFsync": false,
+      "blockPullOrder": "standard",
+      "copyRangeMethod": "standard",
+      "caseSensitiveFS": false,
+      "junctionsAsDirs": false,
+      "syncOwnership": false,
+      "sendOwnership": false,
+      "syncXattrs": false,
+      "sendXattrs": false,
+      "blockIndexing": true,
+      "xattrFilter": {
+        "entries": [],
+        "maxSingleEntrySize": 1024,
+        "maxTotalSize": 4096
+      }
+    },
+    "device": {
+      "deviceID": "",
+      "name": "",
+      "addresses": [
+        "dynamic"
+      ],
+      "compression": "metadata",
+      "certName": "",
+      "introducer": false,
+      "skipIntroductionRemovals": false,
+      "introducedBy": "",
+      "paused": false,
+      "allowedNetworks": [],
+      "autoAcceptFolders": false,
+      "maxSendKbps": 0,
+      "maxRecvKbps": 0,
+      "ignoredFolders": [],
+      "maxRequestKiB": 1024,
+      "untrusted": false,
+      "remoteGUIPort": 0,
+      "numConnections": 0,
+      "group": "New"
+    },
+    "ignores": {
+      "lines": [
+        "(?d).DS_Store",
+        "*.tmp"
+      ]
+    }
+  }
+}

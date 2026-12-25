@@ -128,6 +128,12 @@ public class RestApi {
     private Config mConfig;
 
     /**
+     * The config as Syncthing sent it or as last posted. Holds the settings mConfig does not know,
+     * see {@link ConfigMerge}. Locked like mConfig.
+     */
+    private String mConfigJson;
+
+    /**
      * Results cached from systemInfo
      */
     private String mLocalDeviceId;
@@ -289,6 +295,7 @@ public class RestApi {
         Boolean configParseSuccess;
         synchronized(mConfigLock) {
             mConfig = mGson.fromJson(configResult, Config.class);
+            mConfigJson = configResult;
             configParseSuccess = mConfig != null;
         }
         if (!configParseSuccess) {
@@ -608,7 +615,8 @@ public class RestApi {
     public void sendConfig(@Nullable ApiRequest.OnSuccessListener listener) {
         String jsonConfig;
         synchronized (mConfigLock) {
-            jsonConfig = mGson.toJson(mConfig);
+            jsonConfig = new ConfigMerge(mGson).merge(mConfigJson, mConfig);
+            mConfigJson = jsonConfig;
         }
         // LogVMultipleLines("sendConfig: config=" + jsonToPrettyFormat(jsonConfig));
         new PostRequest(mContext, mUrl, PostRequest.URI_SYSTEM_CONFIG, mApiKey,
