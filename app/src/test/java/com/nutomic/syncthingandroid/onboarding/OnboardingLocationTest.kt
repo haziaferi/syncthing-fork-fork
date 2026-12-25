@@ -68,4 +68,25 @@ class OnboardingLocationTest {
         assertThat(shadowOf(activity).lastRequestedPermission.requestedPermissions).asList().containsExactly(
             Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }
+
+    // SPEC:run-conditions:R08
+    @Test
+    fun approximateLocation_doesNotCount() {
+        assertThat(locationCountsAsGranted(
+            Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION)).isFalse()
+    }
+
+    // SPEC:run-conditions:R08
+    @Test
+    fun preciseLocationAllTheTime_counts() {
+        assertThat(locationCountsAsGranted(
+            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION)).isTrue()
+    }
+
+    // SPEC:run-conditions:R08
+    @Test
+    fun preciseLocationOnlyWhileOpen_doesNotCount() {
+        assertThat(locationCountsAsGranted(
+            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)).isFalse()
+    }
 }

@@ -381,9 +381,15 @@ class OnboardingActivity : ThemedAppCompatActivity() {
     }
 
     private fun haveLocationPermission(): Boolean {
-        val coarseLocationGranted = ContextCompat.checkSelfPermission(
-            this,
+        // Fork: from Android 10 only precise location shows the Wi-Fi network's name.
+        val foregroundPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Manifest.permission.ACCESS_FINE_LOCATION
+        } else {
             Manifest.permission.ACCESS_COARSE_LOCATION
+        }
+        val foregroundLocationGranted = ContextCompat.checkSelfPermission(
+            this,
+            foregroundPermission
         ) == PackageManager.PERMISSION_GRANTED
 
         val backgroundLocationGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -393,7 +399,7 @@ class OnboardingActivity : ThemedAppCompatActivity() {
             ) == PackageManager.PERMISSION_GRANTED
         } else { true }
 
-        return coarseLocationGranted && backgroundLocationGranted
+        return foregroundLocationGranted && backgroundLocationGranted
     }
 
     private fun haveLocalNetworkPermission(): Boolean {
