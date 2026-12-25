@@ -103,4 +103,10 @@ public class VersioningCleanupTest {
         cleanup.restore(folders);
         assertThat(daily.versioning.cleanupIntervalS).isEqualTo(600);
     }
+
+    @Test
+    public void newVersioning_hasSyncthingsDefaultInterval() {
+        // 0 would turn the cleanup of a folder created in the app off.
+        assertThat(new Folder.Versioning().cleanupIntervalS).isEqualTo(3600);
+    }
 }

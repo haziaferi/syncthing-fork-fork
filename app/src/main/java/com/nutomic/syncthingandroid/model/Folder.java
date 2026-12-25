@@ -87,7 +87,7 @@ public class Folder {
 
     public static class Versioning implements Serializable {
         public String type;
-        public int cleanupIntervalS;
+        public int cleanupIntervalS = 3600;     // Syncthing's default, 0 turns the cleanup off
         public Map<String, String> params = new HashMap<>();
         // Since v1.14.0
         public String fsPath;
