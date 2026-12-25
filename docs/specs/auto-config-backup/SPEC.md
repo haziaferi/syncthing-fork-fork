@@ -47,7 +47,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 
 ## 1. Purpose and jobs
 
-A phone that is lost, reset or replaced takes its Syncthing configuration with it: the device ID, the folder and device list, and the app's own settings. Today the only protection is "Export config", which the user has to remember to press, so the newest export is often weeks old. Upstream users asked for unattended backups in researchxxl/syncthing-android#240 and #413; upstream answered "PR welcome" and closed both.
+A phone that is lost, reset or replaced takes its Syncthing configuration with it: the device ID, the folder and device list, and the app's own settings. Before this feature the only protection was "Export config", which the user had to remember to press, so the newest export was often weeks old. Upstream users asked for unattended backups in researchxxl/syncthing-android#240 and #413; upstream answered "PR welcome" and closed both.
 
 ### D-R01 · Jobs and how often
 
@@ -96,7 +96,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | app settings | `Constants.getSharedPrefsFile()` name | always, written by `ConfigArchive.writePrefs` |
 | `index-v2/` | not included | never |
 
-**Evidence:** `SyncthingService.java:872` lists the manual export's files, `index-v2` included. `ConfigImporter.java:128` treats the index as optional on import. Read 2026-11-23.
+**Evidence:** `SyncthingService.exportConfigGated()` lists the manual export's files, `index-v2` included. `ConfigImporter.stage()` treats the index as optional on import. Read 2026-12-25.
 
 **Acceptance:** A unit test opens a fresh automatic backup and finds exactly the entries of this table for a device with and without the HTTPS pair, and no `index-v2/` entry.
 
@@ -144,7 +144,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 **Why:** The manual export stops Syncthing for its whole run. A backup after every change must not interrupt syncing.
 
-**Evidence:** `SyncthingService.java:853` shuts Syncthing down in `exportConfig()`.
+**Evidence:** `SyncthingService.exportConfigGated()` shuts Syncthing down before it writes the archive.
 
 **Acceptance:** A device test changes a folder setting with Syncthing running. The automatic backup that follows leaves the service state `ACTIVE` throughout, as the service's state log shows.
 
@@ -229,7 +229,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 | Event | Counts as a change |
 |---|---|
-| `ConfigSaved` event from Syncthing (`EventProcessor.java:113`) | yes |
+| `ConfigSaved` event from Syncthing (`EventProcessor`) | yes |
 | `ConfigXml.saveChanges()` while Syncthing is stopped | yes |
 | a shared-preferences change | yes, except the runtime keys of R22 |
 | returning from a fix (storage access granted, backup folder changed, password set), feature on | yes, the job is scheduled with no delay |
@@ -259,15 +259,15 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 | Key | Constant | Written by |
 |---|---|---|
-| `last_sync_id` | `PREF_EVENT_PROCESSOR_LAST_SYNC_ID` | `EventProcessor.java:254`, after each event batch |
-| `last_run_time` | `PREF_LAST_RUN_TIME` | `RunConditionMonitor.java:167` and others |
-| `app_start_counter` | `PREF_APP_START_COUNTER` | `RestApi.java:259` |
-| `device_lastseen_` + device ID | `PREF_CACHE_DEVICE_LASTSEEN_PREFIX` | `RestApi.java:938` |
-| `debug_facilities_available` | `PREF_DEBUG_FACILITIES_AVAILABLE` | `RestApi.java:446` |
-| `lastBinaryVersion` | `PREF_LAST_BINARY_VERSION` | `RestApi.java:452` |
-| `btnStateForceStartStop` | `PREF_BTNSTATE_FORCE_START_STOP` | `QuickSettingsTileForce.java:76`, `AppConfigReceiver.java:95` |
-| `previously_selected_syncthing_folder` | `ShareActivity.PREF_PREVIOUSLY_SELECTED_SYNCTHING_FOLDER` | `ShareActivity.java:249`, the share screen's last folder |
-| `saved_sub_directory_` + folder ID | `ShareActivity.PREF_FOLDER_SAVED_SUBDIRECTORY` | `ShareActivity.java:266`, the share screen's last subfolder |
+| `last_sync_id` | `PREF_EVENT_PROCESSOR_LAST_SYNC_ID` | `EventProcessor`, after each event batch |
+| `last_run_time` | `PREF_LAST_RUN_TIME` | `RunConditionMonitor` and others |
+| `app_start_counter` | `PREF_APP_START_COUNTER` | `RestApi` |
+| `device_lastseen_` + device ID | `PREF_CACHE_DEVICE_LASTSEEN_PREFIX` | `RestApi` |
+| `debug_facilities_available` | `PREF_DEBUG_FACILITIES_AVAILABLE` | `RestApi` |
+| `lastBinaryVersion` | `PREF_LAST_BINARY_VERSION` | `RestApi` |
+| `btnStateForceStartStop` | `PREF_BTNSTATE_FORCE_START_STOP` | `StateButton`, `QuickSettingsTileForce`, `AppConfigReceiver` |
+| `previously_selected_syncthing_folder` | `ShareActivity.PREF_PREVIOUSLY_SELECTED_SYNCTHING_FOLDER` | `ShareActivity`, the share screen's last folder |
+| `saved_sub_directory_` + folder ID | `ShareActivity.PREF_FOLDER_SAVED_SUBDIRECTORY` | `ShareActivity`, the share screen's last subfolder |
 | the status keys of R16 | `auto_backup_last_*`, `manual_export_last_*` | the backup job and the manual export |
 
 **Evidence:** Found by searching `app/src/main/java` for `.edit()` outside the settings screens, 2026-11-23. A key added later that the app writes while running must join this table.
@@ -302,7 +302,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 ### D-R16 · Feature settings and status
 
-**Rule:** The feature keeps the settings below in the app's shared preferences. A backup excludes the keys marked as status, and an import never overwrites them, as it already does for the backup path and password (`ConfigArchive.java:295`).
+**Rule:** The feature keeps the settings below in the app's shared preferences. A backup excludes the keys marked as status, and an import never overwrites them, as it already does for the backup path and password (`ConfigArchive.applyPrefs()`).
 
 **Values:**
 
@@ -324,7 +324,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 **Rule:** The app offers the controls below and they behave as each row says. Where they sit and how they are worded come from the design pass (R02).
 
-**Why:** Restoring today means copying a backup onto the manual export path by hand.
+**Why:** Without these controls, restoring meant copying a backup onto the manual export path by hand.
 
 **Values:**
 

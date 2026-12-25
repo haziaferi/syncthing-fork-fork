@@ -39,7 +39,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 
 ## 1. Purpose and jobs
 
-The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast and reads one network, the active one, through `getActiveNetworkInfo()` (`RunConditionMonitor.java:127`, `:470`). Both are deprecated since Android 9 and 10. Upstream users report Wi-Fi changes that go unnoticed until battery saver is toggled (researchxxl/syncthing-android#405), Wi-Fi wrongly seen as metered (#350, #345), and a VPN hiding the Wi-Fi beneath it. This spec replaces how the network is detected. The decision logic (`RunConditionEvaluator`) keeps its order and its other inputs.
+Before this spec (at `71fca13c`) the app learned about network changes from the `CONNECTIVITY_ACTION` broadcast and read one network, the active one, through `getActiveNetworkInfo()`. Both are deprecated since Android 9 and 10. Upstream users reported Wi-Fi wrongly seen as metered (researchxxl/syncthing-android#350) and no sync over the local network (#286), and a VPN hid the Wi-Fi beneath it. This spec replaced how the network is detected. The decision logic (`RunConditionEvaluator`) keeps its order and its other inputs.
 
 ### D-R01 · Jobs and how often
 
@@ -53,7 +53,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 | As a user, Syncthing starts by itself as soon as I reach an allowed network | every user with network conditions | several times a day | Syncthing starts within seconds of the allowed network connecting |
 | As a user with a VPN, the conditions see the network my VPN runs over | users of an always-on or app VPN | continuously | a VPN over Wi-Fi counts as that Wi-Fi |
 
-**Evidence:** researchxxl/syncthing-android#405, #350, #345, read 2026-11-24.
+**Evidence:** researchxxl/syncthing-android#350 and #286, read 2026-12-25. #405, about Wi-Fi changes that went unnoticed until battery saver was toggled, was read 2026-11-24 and has since been deleted upstream. #345 no longer counts: its reporter closed it after changing the Wi-Fi's own metered setting.
 
 **Acceptance:** none: the jobs are checked through R03 to R13.
 
@@ -77,7 +77,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 **Rule:** The run-condition monitor learns about network changes from a `ConnectivityManager.NetworkCallback` registered for every network and, from API 24, one registered for the default network, from the moment it is created until `shutdown()`; nothing listens for `CONNECTIVITY_ACTION`. A callback rebuilds the network snapshot and re-evaluates the decision on the main thread.
 
-**Why:** `CONNECTIVITY_ACTION` is deprecated and, per #405, not always delivered to a running app; callbacks report each network's own changes, including its metered state. Which network carries the traffic decides Wi-Fi (R07), and Android can move the traffic from a Wi-Fi that stays connected and validated to mobile data without changing any network's capabilities: only the default-network callback reports that move.
+**Why:** `CONNECTIVITY_ACTION` is deprecated and, by a user report since deleted (R01), not always delivered to a running app; callbacks report each network's own changes, including its metered state. Which network carries the traffic decides Wi-Fi (R07), and Android can move the traffic from a Wi-Fi that stays connected and validated to mobile data without changing any network's capabilities: only the default-network callback reports that move.
 
 **Evidence:** `NetworkCallback` and `registerNetworkCallback(NetworkRequest, NetworkCallback)` exist from API 21, below the app's `minSdk` 23 (`gradle/libs.versions.toml:5`).
 
@@ -89,7 +89,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 **Rule:** While the monitor exists, it also re-evaluates the decision when the screen turns on, and after 15 minutes of awake time since the last evaluation. Time the device spends in deep sleep does not count toward the 15 minutes.
 
-**Why:** A vendor that drops callbacks would otherwise leave the decision wrong until something else changes (#405). The screen-on check covers a wake the user causes; the timed check covers a phone left awake.
+**Why:** A vendor that drops callbacks would otherwise leave the decision wrong until something else changes. The screen-on check covers a wake the user causes; the timed check covers a phone left awake.
 
 **Acceptance:** A unit test advances the clock 15 minutes after an evaluation and sees a new evaluation, and sees one when a screen-on broadcast arrives.
 
@@ -113,7 +113,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 | `TRANSPORT_VPN` | left out |
 | anything else | other |
 
-**Evidence:** Today a VPN is the active network and reads as `TYPE_VPN`, which falls through to `Transport.OTHER` (`RunConditionMonitor.java:491`), so "Run on Wi-Fi" sees no Wi-Fi.
+**Evidence:** Before this spec a VPN was the active network and read as `TYPE_VPN`, which fell through to `Transport.OTHER`, so "Run on Wi-Fi" saw no Wi-Fi.
 
 **Acceptance:** A unit test with a VPN and a Wi-Fi network connected builds a snapshot with only the Wi-Fi, and the decision under "Run on Wi-Fi" is to run.
 
@@ -125,7 +125,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 **Rule:** With a VPN active, Android still reports the physical networks beneath it with their own transports and capabilities, so the snapshot holds them. The VPN's own network carries `TRANSPORT_VPN`, often together with the transport it runs over, and is left out by that flag.
 
-**Evidence:** OnePlus A6013, Android 11 (API 30), Tor VPN over Wi-Fi, 2026-11-25: the default network was the VPN (`WIFI|VPN`). The snapshot held the Wi-Fi, validated and unmetered, and Syncthing kept running under "Wi-Fi only". Wi-Fi off stopped it after 10.7 s, and Wi-Fi on restarted it after 4.8 s, with the VPN still up (`build-logs/rc-device-8ad59cbb/t6`–`t8`). Not checked: API 23–29 and 31+ with a VPN.
+**Evidence:** OnePlus A6013, Android 11 (API 30), Tor VPN over Wi-Fi, 2026-11-25: the default network was the VPN (`WIFI|VPN`). The snapshot held the Wi-Fi, validated and unmetered, and Syncthing kept running under "Wi-Fi only". Wi-Fi off stopped it after 10.7 s, and Wi-Fi on restarted it after 4.8 s, with the VPN still up. The log files are not in the repository. Not checked: API 23–29 and 31+ with a VPN.
 
 **Acceptance:** In the device run, a VPN over Wi-Fi leaves the Wi-Fi network in the snapshot with its metered state.
 
@@ -158,7 +158,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 **Rule:** Metered, roaming and the Wi-Fi name are read from the network that counts (R07), as the table says. A missing location permission still hides the name and gives the existing "location unavailable" reason.
 
-**Why:** `isActiveNetworkMetered()` describes the default network, which is not the Wi-Fi when a VPN or mobile data carries the traffic (#350, #345).
+**Why:** `isActiveNetworkMetered()` describes the default network, which is not the Wi-Fi when a VPN or mobile data carries the traffic (#350).
 
 **Values:**
 
@@ -192,7 +192,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 **Rule:** The explanation keeps its existing reasons and adds one for a Wi-Fi without internet that does not count (R07). Its words are the ones the ui-design spec sets for reasons (section 4, Reasons).
 
-**Acceptance:** A unit test for R07's third row finds the new reason in the decision.
+**Acceptance:** A unit test for R07's second row finds the new reason in the decision.
 
 **Since:** 2026-11-27 · owner · wording from the ui-design spec
 
@@ -224,7 +224,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 - R07 · Which network counts: Unit tests for each row, for the whole-app decision and for per-object conditions.
 - R08 · Metered, roaming and Wi-Fi name: Unit tests: an unmetered Wi-Fi with a metered default network runs under "unmetered Wi-Fi only"; a metered Wi-Fi does not; a whitelisted name runs, and a hidden name gives the location reason; Ethernet runs with the Wi-Fi list on, for the whole app and for a folder's or device's own list.
 - R09 · Stop delay: Unit tests: the network drops for 5 seconds and returns, and Syncthing keeps running with folders unpaused; it drops for 11 seconds, and Syncthing stops; force-stop and a time-window end stop at once; a folder's wait is not carried over a stop.
-- R10 · Explanation of the decision: A unit test for R07's third row finds the new reason in the decision.
+- R10 · Explanation of the decision: A unit test for R07's second row finds the new reason in the decision.
 - R13 · Test plan: CI's Build / Build Debug check passes on the pull request, and the phone runs are logged in the plan's progress section.
 
 ## Out of scope
