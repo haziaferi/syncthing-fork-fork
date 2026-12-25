@@ -59,6 +59,8 @@ jobs:
           set -eu
           NDK_VERSION=$(grep 'ndk-version = ' gradle/libs.versions.toml | cut -d '"' -f 2)
           echo "ndk_version=${NDK_VERSION}" >> $GITHUB_OUTPUT
+          MIN_SDK=$(grep '^min-sdk = ' gradle/libs.versions.toml | cut -d '"' -f 2)
+          echo "min_sdk=${MIN_SDK}" >> $GITHUB_OUTPUT
 
       - name: Load pinned Go version
         run: echo "GO_VERSION=$(grep -m1 '^go_version =' gradle/libs.versions.toml | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')" >> $GITHUB_ENV
@@ -99,12 +101,14 @@ jobs:
           SYNCTHING_TAG=$(cd syncthing/src/github.com/syncthing/syncthing && git describe --always)
           echo "syncthing_tag=${SYNCTHING_TAG}" >> $GITHUB_OUTPUT
 
+      # On a hit build-syncthing.py copies these libraries instead of building them, so the key
+      # also covers the script itself and min-sdk, which picks the compiler.
       - name: Cache prebuilt native libraries
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             /opt/syncthing-android-prereq/prebuilt-jnilibs
-          key: ${{ runner.os }}-prebuilt-jnilibs-go${{ env.GO_VERSION }}-ndk${{ steps.get_ndk_version.outputs.ndk_version }}-${{ steps.get_syncthing_commit.outputs.syncthing_tag }}-${{ steps.get_syncthing_commit.outputs.syncthing_commit }}
+          key: ${{ runner.os }}-prebuilt-jnilibs-go${{ env.GO_VERSION }}-ndk${{ steps.get_ndk_version.outputs.ndk_version }}-${{ steps.get_syncthing_commit.outputs.syncthing_tag }}-${{ steps.get_syncthing_commit.outputs.syncthing_commit }}-minsdk${{ steps.get_ndk_version.outputs.min_sdk }}-${{ hashFiles('syncthing/build-syncthing.py') }}
 
       - name: Set Gradle and Android user home environment variables
         run: |
