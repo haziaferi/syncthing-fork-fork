@@ -2,19 +2,15 @@ package com.nutomic.syncthingandroid.activities;
 
 import android.app.ProgressDialog;
 import android.content.ComponentName;
-import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
-import android.webkit.MimeTypeMap;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -35,6 +31,7 @@ import com.nutomic.syncthingandroid.service.SyncthingService;
 import com.nutomic.syncthingandroid.service.SyncthingServiceBinder;
 import com.nutomic.syncthingandroid.util.ConfigRouter;
 import com.nutomic.syncthingandroid.util.ConfigXml.OpenConfigException;
+import com.nutomic.syncthingandroid.util.SharedFileName;
 import com.nutomic.syncthingandroid.util.Util;
 
 import java.io.File;
@@ -42,9 +39,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
-import java.text.DateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,9 +53,6 @@ import static com.nutomic.syncthingandroid.service.RunConditionMonitor.EXTRA_BEG
 
 /**
  * Shares incoming files to syncthing folders.
- * <p>
- * {@link #getDisplayNameForUri} and {@link #getDisplayNameFromContentResolver} are taken from
- * ownCloud Android {@see https://github.com/owncloud/android/blob/master/owncloudApp/src/main/java/com/owncloud/android/utils/UriUtils.java}
  */
 public class ShareActivity extends SyncthingActivity
         implements SyncthingService.OnServiceStateChangeListener {
@@ -181,11 +173,7 @@ public class ShareActivity extends SyncthingActivity
 
         Map<Uri, String> files = new HashMap<>();
         for (Uri sourceUri : extrasToCopy) {
-            String displayName = getDisplayNameForUri(sourceUri);
-            if (displayName == null) {
-                displayName = generateDisplayName();
-            }
-            files.put(sourceUri, displayName);
+            files.put(sourceUri, SharedFileName.of(this, sourceUri));
         }
 
         mShareName.setText(TextUtils.join("\n", files.values()));
@@ -274,95 +262,6 @@ public class ShareActivity extends SyncthingActivity
             mSyncthingService.unregisterOnServiceStateChangeListener(ShareActivity.this);
         }
         super.onDestroy();
-    }
-
-    /**
-     * Generate file name for new file.
-     */
-    private String generateDisplayName() {
-        Date date = new Date(System.currentTimeMillis());
-        DateFormat df = DateFormat.getDateTimeInstance();
-        return String.format(getResources().getString(R.string.file_name_template),
-                df.format(date));
-    }
-
-    /**
-     * Get file name from uri.
-     */
-    private String getDisplayNameForUri(Uri uri) {
-        String displayName;
-
-        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
-            displayName = uri.getLastPathSegment();
-        } else {
-            displayName = getDisplayNameFromContentResolver(uri);
-            if (displayName == null) {
-                // last chance to have a name
-                displayName = uri.getLastPathSegment().replaceAll("\\s", "");
-            }
-
-            // Add best possible extension
-            int index = displayName.lastIndexOf(".");
-            if (index == -1 || MimeTypeMap.getSingleton()
-                    .getMimeTypeFromExtension(displayName.substring(index + 1)) == null) {
-                String mimeType = this.getContentResolver().getType(uri);
-                String extension = MimeTypeMap.getSingleton()
-                        .getExtensionFromMimeType(mimeType);
-                if (extension != null) {
-                    displayName += "." + extension;
-                }
-            }
-        }
-
-        // Replace path separator characters to avoid inconsistent paths
-        return displayName != null ? displayName.replaceAll("/", "-") : null;
-    }
-
-    /**
-     * Get file name from content uri (content://).
-     */
-    private String getDisplayNameFromContentResolver(Uri uri) {
-        String displayName = null;
-        String mimeType = getContentResolver().getType(uri);
-        if (mimeType != null) {
-            String displayNameColumn;
-            if (mimeType.startsWith("image/")) {
-                displayNameColumn = MediaStore.Images.ImageColumns.DISPLAY_NAME;
-            } else if (mimeType.startsWith("video/")) {
-                displayNameColumn = MediaStore.Video.VideoColumns.DISPLAY_NAME;
-
-            } else if (mimeType.startsWith("audio/")) {
-                displayNameColumn = MediaStore.Audio.AudioColumns.DISPLAY_NAME;
-
-            } else {
-                displayNameColumn = MediaStore.Files.FileColumns.DISPLAY_NAME;
-            }
-
-            Cursor cursor = null;
-            try {
-                cursor = getContentResolver().query(
-                        uri,
-                        new String[]{displayNameColumn},
-                        null,
-                        null,
-                        null
-                );
-                if (cursor != null) {
-                    cursor.moveToFirst();
-                    displayName = cursor.getString(cursor.getColumnIndexOrThrow(displayNameColumn));
-                }
-
-            } catch (Exception e) {
-                Log.e(TAG, "Could not retrieve display name for " + uri.toString());
-                // nothing else, displayName keeps null
-
-            } finally {
-                if (cursor != null) {
-                    cursor.close();
-                }
-            }
-        }
-        return displayName;
     }
 
     /**
