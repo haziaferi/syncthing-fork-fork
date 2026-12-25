@@ -3,16 +3,20 @@ package com.nutomic.syncthingandroid.runstate
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.RunConditionMonitor
+import com.nutomic.syncthingandroid.service.SyncthingService
 import com.nutomic.syncthingandroid.service.SyncthingService.State
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -29,6 +33,12 @@ class StateButtonTest {
         prefs = context.getSharedPreferences("state-button-test", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
         sent.clear()
+        LiveRunState.resetForTest()
+    }
+
+    @After
+    fun tearDown() {
+        LiveRunState.resetForTest()
     }
 
     private fun force() = prefs.getInt(
@@ -124,5 +134,32 @@ class StateButtonTest {
         assertThat(stored).isEqualTo(false)
         assertThat(force()).isEqualTo(Constants.BTNSTATE_FORCE_STOP)
         assertThat(sent).isEmpty()
+    }
+
+    private fun startRequest(action: StateAction): String? {
+        val app = context as android.app.Application
+        shadowOf(app).clearStartedServices()
+        PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
+        StateButtons.perform(action, context)
+        return shadowOf(app).nextStartedService?.action
+    }
+
+    // SPEC:ui-design:R25: Syncthing can be stopped although the last decision was to run, and the
+    // same decision again tells the service nothing, so the button also asks for the start.
+    @Test
+    fun runAnywayAndFollowRules_alsoAskTheServiceToStart() {
+        LiveRunState.onServiceState(State.DISABLED)
+
+        assertThat(startRequest(StateAction.RUN_ANYWAY)).isEqualTo(SyncthingService.ACTION_START_IF_ALLOWED)
+        assertThat(startRequest(StateAction.FOLLOW_RULES)).isEqualTo(SyncthingService.ACTION_START_IF_ALLOWED)
+        assertThat(startRequest(StateAction.PAUSE)).isNull()
+        assertThat(startRequest(StateAction.OPEN_STATUS)).isNull()
+    }
+
+    @Test
+    fun buttons_doNotStartAnExitedApp() {
+        for (action in StateAction.entries) {
+            assertWithMessage(action.name).that(startRequest(action)).isNull()
+        }
     }
 }
