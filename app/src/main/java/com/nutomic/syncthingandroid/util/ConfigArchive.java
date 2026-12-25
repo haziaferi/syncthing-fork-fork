@@ -3,6 +3,8 @@ package com.nutomic.syncthingandroid.util;
 import android.content.SharedPreferences;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs;
 import com.nutomic.syncthingandroid.service.Constants;
 
@@ -12,7 +14,6 @@ import net.lingala.zip4j.headers.HeaderReader;
 import net.lingala.zip4j.model.AbstractFileHeader;
 import net.lingala.zip4j.model.FileHeader;
 import net.lingala.zip4j.model.LocalFileHeader;
-import net.lingala.zip4j.model.UnzipParameters;
 import net.lingala.zip4j.model.ZipParameters;
 import net.lingala.zip4j.model.enums.AesKeyStrength;
 import net.lingala.zip4j.model.enums.CompressionLevel;
@@ -29,6 +30,8 @@ import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.ObjectStreamClass;
+import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -83,8 +86,10 @@ public final class ConfigArchive {
         MISSING_ZIP,
         NOT_ENCRYPTED_BUT_PASSWORD_SET,
         MISSING_REQUIRED_ENTRY,
-        /** Wrong password or corrupt zip. */
-        CANNOT_OPEN
+        /** The password does not open the zip. */
+        CANNOT_OPEN,
+        /** The zip, or a required file in it, cannot be read, whatever the password. */
+        DAMAGED
     }
 
     private ConfigArchive() {
@@ -179,19 +184,22 @@ public final class ConfigArchive {
         }
     }
 
+    /** Far above any config.xml or key; a required entry that holds more is not one. */
+    private static final long MAX_REQUIRED_ENTRY_BYTES = 64L * 1024 * 1024;
+
     /**
      * Checks that the zip exists, matches the password setting (with a password, every file must
-     * be AES-encrypted), holds every required entry,
-     * and can be decrypted (by a trial extraction of {@link Constants#PUBLIC_KEY_FILE} into
-     * {@code scratchDir}, which is deleted again).
+     * be AES-encrypted), holds every required entry, and that each of those reads back whole.
+     * Writes nothing, so it works on a full phone too: {@code scratchDir} is not used.
      */
     public static Check check(File zip, String password, List<String> requiredEntries, File scratchDir) {
         if (!zip.exists()) {
             Log.e(TAG, "ZIP file is missing at '" + zip.getAbsolutePath() + "'");
             return Check.MISSING_ZIP;
         }
+        ZipFile zipFile = open(zip, password);
+        List<FileHeader> required = new ArrayList<>();
         try {
-            ZipFile zipFile = open(zip, password);
             // Every file, not just one: a plaintext entry would extract without the password.
             if (!password.isEmpty() && encryptionOf(zip) != Encryption.ALL) {
                 Log.e(TAG, "ZIP file is not fully encrypted, but a password was specified.");
@@ -200,27 +208,86 @@ public final class ConfigArchive {
             // Log every missing entry, so one attempt shows all that needs fixing.
             boolean missing = false;
             for (String entry : requiredEntries) {
-                if (zipFile.getFileHeader(entry) == null) {
+                FileHeader header = zipFile.getFileHeader(entry);
+                if (header == null) {
                     Log.e(TAG, "Required file not found inside zip [" + entry + "]");
                     missing = true;
                 }
+                required.add(header);
             }
             if (missing) {
                 return Check.MISSING_REQUIRED_ENTRY;
             }
-            String scratch = scratchDir.getAbsolutePath();
-            zipFile.extractFile(Constants.PUBLIC_KEY_FILE, scratch, unzipParameters());
-            new File(scratchDir, Constants.PUBLIC_KEY_FILE).delete();
         } catch (ZipException e) {
             Log.e(TAG, "Failed to open zip, " + e.getMessage());
-            return Check.CANNOT_OPEN;
+            return Check.DAMAGED;
         }
-        return Check.OK;
+        boolean anyRead = false;
+        boolean anyFailed = false;
+        boolean wrongPassword = false;
+        for (FileHeader header : required) {
+            try {
+                readEntry(zipFile, header, null, MAX_REQUIRED_ENTRY_BYTES);
+                anyRead = true;
+            } catch (IOException e) {
+                Log.e(TAG, "Cannot read " + header.getFileName() + " inside the zip, " + e.getMessage());
+                anyFailed = true;
+                wrongPassword |= e instanceof ZipException
+                        && ((ZipException) e).getType() == ZipException.Type.WRONG_PASSWORD;
+            }
+        }
+        if (!anyFailed) {
+            return Check.OK;
+        }
+        // One password encrypts every file: when it opens one, another that fails is damaged.
+        return wrongPassword && !anyRead ? Check.CANNOT_OPEN : Check.DAMAGED;
     }
 
     /**
-     * Extracts every entry. Symbolic link entries are never created as links, so an archive
-     * can't plant a link pointing outside {@code destDir}.
+     * Reads every file in the zip to its end, which makes zip4j verify its authentication code or
+     * checksum. Writes nothing. Throws when one does not read back whole.
+     */
+    public static void readAll(File zip, String password) throws IOException {
+        ZipFile zipFile = open(zip, password);
+        for (FileHeader header : zipFile.getFileHeaders()) {
+            if (!header.isDirectory()) {
+                readEntry(zipFile, header, null, header.getUncompressedSize());
+            }
+        }
+    }
+
+    /**
+     * Reads one entry to its end, into {@code out} unless that is null. Throws once it holds more
+     * than {@code maxBytes}: an entry can inflate to far more than the archive says it does.
+     */
+    private static void readEntry(ZipFile zipFile, FileHeader header, @Nullable OutputStream out,
+                                  long maxBytes) throws IOException {
+        byte[] buffer = new byte[8192];
+        long total = 0;
+        try (InputStream in = zipFile.getInputStream(header)) {
+            int n;
+            while ((n = in.read(buffer)) != -1) {
+                total += n;
+                if (total > maxBytes) {
+                    throw new IOException("entry " + header.getFileName() + " holds more than "
+                            + maxBytes + " bytes");
+                }
+                if (out != null) {
+                    out.write(buffer, 0, n);
+                }
+            }
+        } catch (RuntimeException e) {
+            // zip4j can stumble over a broken entry; its own extraction reports that the same way.
+            throw new ZipException(e);
+        } finally {
+            // zip4j keeps every stream it hands out until then; the ZipFile stays usable.
+            zipFile.close();
+        }
+    }
+
+    /**
+     * Extracts every entry. Symbolic link entries are skipped, so an archive can't plant a link
+     * pointing outside {@code destDir}, and an entry whose name leaves {@code destDir} is refused.
      */
     public static void extractAll(File zip, String password, File destDir) throws IOException {
         extractAll(zip, password, destDir, destDir.getUsableSpace() - FREE_SPACE_MARGIN_BYTES);
@@ -228,8 +295,9 @@ public final class ConfigArchive {
 
     /**
      * Refuses, before writing anything, an archive whose entries declare more bytes than
-     * {@code availableBytes}, so a crafted archive cannot fill the internal storage. No fixed
-     * cap: a manual export may carry an index database of several GB.
+     * {@code availableBytes}, and stops at an entry that turns out to hold more than it
+     * declares, so a crafted archive cannot fill the internal storage. No fixed cap: a manual
+     * export may carry an index database of several GB.
      */
     static void extractAll(File zip, String password, File destDir, long availableBytes) throws IOException {
         ZipFile zipFile = open(zip, password);
@@ -245,7 +313,32 @@ public final class ConfigArchive {
             throw new NotEnoughSpaceException("the archive needs " + declared + " bytes, only "
                     + Math.max(0, availableBytes) + " free");
         }
-        zipFile.extractAll(destDir.getAbsolutePath(), unzipParameters());
+        String root = destDir.getCanonicalPath() + File.separator;
+        for (FileHeader header : zipFile.getFileHeaders()) {
+            if (isSymbolicLink(header)) {
+                Log.w(TAG, "Skipping symbolic link " + header.getFileName());
+                continue;
+            }
+            File target = new File(destDir, header.getFileName().replace('\\', '/'));
+            if (!(target.getCanonicalPath() + File.separator).startsWith(root)) {
+                throw new IOException("entry " + header.getFileName() + " leaves the target folder");
+            }
+            File folder = header.isDirectory() ? target : target.getParentFile();
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                throw new IOException("cannot create " + folder);
+            }
+            if (!header.isDirectory()) {
+                try (OutputStream out = new FileOutputStream(target)) {
+                    readEntry(zipFile, header, out, header.getUncompressedSize());
+                }
+            }
+        }
+    }
+
+    /** Whether the entry's Unix mode says symbolic link, by the bit zip4j itself looks at. */
+    private static boolean isSymbolicLink(FileHeader header) {
+        byte[] attributes = header.getExternalFileAttributes();
+        return attributes != null && attributes.length >= 4 && (attributes[3] & 0x20) != 0;
     }
 
     /** The archive would not fit in the free internal storage. */
@@ -260,17 +353,6 @@ public final class ConfigArchive {
 
     /** A prefs backup holds a few KB; anything far larger is not one. */
     static final long MAX_PREFS_BYTES = 1024 * 1024;
-
-    /**
-     * Settings for every extraction from a backup: symbolic link entries are skipped. zip4j
-     * creates them by default, which would let an archive plant a link, and on API 23-25
-     * (no java.nio.file) crash the app.
-     */
-    static UnzipParameters unzipParameters() {
-        UnzipParameters unzipParameters = new UnzipParameters();
-        unzipParameters.setExtractSymbolicLinks(false);
-        return unzipParameters;
-    }
 
     /** Serialises prefs the way every earlier release did, so old backups stay readable. */
     public static void writePrefs(Map<String, ?> prefs, File file) throws IOException {

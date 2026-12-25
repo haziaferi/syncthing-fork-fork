@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.nutomic.syncthingandroid.service.Constants;
 import com.nutomic.syncthingandroid.util.ConfigArchive;
+import com.nutomic.syncthingandroid.util.ConfigArchiveTest;
 import com.nutomic.syncthingandroid.util.ConfigImporter;
 import com.nutomic.syncthingandroid.util.ConfigImporterTest;
 
@@ -243,6 +244,24 @@ public class AutoBackupWriterTest {
         assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.CHECK_FAILED);
         assertSameContents(before, defaultFolder);
         assertNoTmp(defaultFolder);
+    }
+
+    // SPEC:auto-config-backup:R10
+    @Test
+    public void run_damagedKeyOrSettings_keepsExistingBackups() throws Exception {
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+        Map<String, byte[]> before = contents(defaultFolder);
+        for (String entry : new String[]{Constants.PRIVATE_KEY_FILE, Constants.SHARED_PREFS_FILE}) {
+            changeSetting(entry);
+
+            assertThat(run((target, paths, password) -> {
+                ConfigArchive.writeZip(target, paths, password);
+                ConfigArchiveTest.damageEntry(target, entry);
+            })).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+
+            assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.CHECK_FAILED);
+            assertSameContents(before, defaultFolder);
+        }
     }
 
     // SPEC:auto-config-backup:R11

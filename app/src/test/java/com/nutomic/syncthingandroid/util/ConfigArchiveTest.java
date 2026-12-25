@@ -1,6 +1,8 @@
 package com.nutomic.syncthingandroid.util;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
+import static org.junit.Assert.assertThrows;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -13,6 +15,7 @@ import com.nutomic.syncthingandroid.service.Constants;
 import com.nutomic.syncthingandroid.util.ConfigArchive.Check;
 
 import net.lingala.zip4j.ZipFile;
+import net.lingala.zip4j.model.FileHeader;
 import net.lingala.zip4j.model.ZipParameters;
 
 import org.junit.Before;
@@ -24,6 +27,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -85,6 +90,50 @@ public class ConfigArchiveTest {
                 new File(source, Constants.PUBLIC_KEY_FILE),
                 new File(source, Constants.HTTPS_CERT_FILE),   // missing: skipped
                 new File(source, "index-v2"));
+    }
+
+    /** Flips one byte of {@code entry}'s data, past the salt and password verifier of an encrypted one. */
+    public static void damageEntry(File zip, String entry) throws IOException {
+        FileHeader header = new ZipFile(zip).getFileHeader(entry);
+        byte[] bytes = Files.readAllBytes(zip.toPath());
+        int local = (int) header.getOffsetLocalHeader();
+        int data = local + 30 + shortAt(bytes, local + 26) + shortAt(bytes, local + 28)
+                + (header.isEncrypted() ? 16 + 2 : 0);
+        bytes[data] ^= 0x55;
+        Files.write(zip.toPath(), bytes);
+    }
+
+    private static int shortAt(byte[] bytes, int offset) {
+        return (bytes[offset] & 0xff) | (bytes[offset + 1] & 0xff) << 8;
+    }
+
+    /** Overwrites a field, {@code offset} bytes into {@code entry}'s central directory header. */
+    private static void patchCentralHeader(File zip, String entry, int offset, int... value) throws IOException {
+        byte[] bytes = Files.readAllBytes(zip.toPath());
+        byte[] name = entry.getBytes(StandardCharsets.UTF_8);
+        for (int i = 0; i + 46 + name.length <= bytes.length; i++) {
+            if (bytes[i] == 'P' && bytes[i + 1] == 'K' && bytes[i + 2] == 1 && bytes[i + 3] == 2
+                    && shortAt(bytes, i + 28) == name.length
+                    && Arrays.equals(Arrays.copyOfRange(bytes, i + 46, i + 46 + name.length), name)) {
+                for (int j = 0; j < value.length; j++) {
+                    bytes[i + offset + j] = (byte) value[j];
+                }
+                Files.write(zip.toPath(), bytes);
+                return;
+            }
+        }
+        throw new AssertionError("no central directory header for " + entry);
+    }
+
+    /** Makes {@code entry} hold {@code size} zero bytes while the archive says it holds 100. */
+    private void writeZipWithUnderstatedSize(String entry, long size) throws Exception {
+        try (RandomAccessFile f = new RandomAccessFile(new File(source, entry), "rw")) {
+            f.setLength(size);
+        }
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, includes(), "");
+        patchCentralHeader(zip, entry, 24, 100, 0, 0, 0);
+        assertThat(new ZipFile(zip).getFileHeader(entry).getUncompressedSize()).isEqualTo(100L);
     }
 
     // Zip handling.
@@ -225,11 +274,56 @@ public class ConfigArchiveTest {
         assertThat(logged.toString()).contains(Constants.PRIVATE_KEY_FILE);
     }
 
+    // SPEC:ui-design:R32: damaged bytes are not a wrong password.
     @Test
-    public void unzipParameters_neverCreateSymbolicLinks() {
-        // zip4j's default is true; creating links crashes the app on API 23-25.
-        assertThat(new net.lingala.zip4j.model.UnzipParameters().isExtractSymbolicLinks()).isTrue();
-        assertThat(ConfigArchive.unzipParameters().isExtractSymbolicLinks()).isFalse();
+    public void check_damagedEntry_rightPassword_isDamaged() throws Exception {
+        zip.getParentFile().mkdirs();
+        for (String entry : REQUIRED) {
+            ConfigArchive.writeZip(zip, includes(), "right");
+            damageEntry(zip, entry);
+            assertWithMessage(entry).that(ConfigArchive.check(zip, "right", REQUIRED, scratch))
+                    .isEqualTo(Check.DAMAGED);
+            assertWithMessage(entry).that(ConfigArchive.check(zip, "wrong", REQUIRED, scratch))
+                    .isEqualTo(Check.CANNOT_OPEN);
+        }
+    }
+
+    // SPEC:ui-design:R32: a phone with nothing free still tells a right password from a wrong one.
+    @Test
+    public void check_writesNothing() throws Exception {
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, includes(), "pw");
+        File unusable = new File(tmp.newFile("not-a-folder"), "scratch");
+        assertThat(ConfigArchive.check(zip, "pw", REQUIRED, unusable)).isEqualTo(Check.OK);
+        assertThat(ConfigArchive.check(zip, "wrong", REQUIRED, unusable)).isEqualTo(Check.CANNOT_OPEN);
+    }
+
+    // SPEC:auto-config-backup:R17: the check reads no more than a key or a config can hold.
+    @Test
+    public void check_entryFarLargerThanItSays_isDamaged() throws Exception {
+        writeZipWithUnderstatedSize(Constants.PUBLIC_KEY_FILE, 65L * 1024 * 1024);
+        assertThat(ConfigArchive.check(zip, "", REQUIRED, scratch)).isEqualTo(Check.DAMAGED);
+    }
+
+    // SPEC:auto-config-backup:R17: the sizes an archive declares are not taken on trust.
+    @Test
+    public void extractAll_stopsWhereAnEntryPassesItsDeclaredSize() throws Exception {
+        writeZipWithUnderstatedSize(Constants.PRIVATE_KEY_FILE, 1024 * 1024);
+        File dest = tmp.newFolder("restore-understated");
+        assertThrows(IOException.class, () -> ConfigArchive.extractAll(zip, "", dest, 10_000));
+        assertThat(new File(dest, Constants.PRIVATE_KEY_FILE).length()).isAtMost(100L);
+    }
+
+    @Test
+    public void extractAll_skipsSymbolicLinkEntries() throws Exception {
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, includes(), "");
+        // Unix mode 0120777 in the external attributes: a symbolic link.
+        patchCentralHeader(zip, Constants.CONFIG_FILE, 38, 0, 0, 0xff, 0xa1);
+        File dest = tmp.newFolder("restore-link");
+        ConfigArchive.extractAll(zip, "", dest);
+        assertThat(new File(dest, Constants.CONFIG_FILE).exists()).isFalse();
+        assertThat(new File(dest, Constants.PUBLIC_KEY_FILE).isFile()).isTrue();
     }
 
     @Test

@@ -230,7 +230,10 @@ public final class AutoBackupWriter {
         return files;
     }
 
-    /** The archive opens with the password, holds the required entries, and its config parses. */
+    /**
+     * The archive opens with the password, holds the required entries, every file in it reads
+     * back whole, and its config parses.
+     */
     private static void check(File archive, String password, File workDir) throws StepFailed {
         ConfigArchive.Check result = ConfigArchive.check(archive, password, Arrays.asList(REQUIRED_ENTRIES), workDir);
         if (result != ConfigArchive.Check.OK) {
@@ -238,6 +241,7 @@ public final class AutoBackupWriter {
         }
         File checkDir = new File(workDir, "check");
         try {
+            ConfigArchive.readAll(archive, password);
             UnzipParameters unzip = new UnzipParameters();
             unzip.setExtractSymbolicLinks(false);
             new ZipFile(archive, password.toCharArray())
