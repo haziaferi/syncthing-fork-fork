@@ -316,6 +316,65 @@ public class ConfigImporterTest {
         assertThat(prefs.getAll()).containsExactly("kept", "yes");
     }
 
+    /** The service stages the archive first and finishes an earlier rollback just before the commit. */
+    // SPEC:auto-config-backup:R17
+    @Test
+    public void recoverBetweenStageAndCommit_keepsTheStagedArchive() throws Exception {
+        writeLiveSet(filesDir, "live", VALID_CONFIG);
+        ConfigImporter.Staged first = stageFull(null);
+        assertThrows(ConfigImporter.ImportException.class,
+                () -> ConfigImporter.commit(first, filesDir, prefs, failingOn(3, 4)));
+        assertThat(ConfigImporter.isRollbackPending(filesDir)).isTrue();
+
+        ConfigImporter.Staged second = stageFull(null);
+        assertThat(ConfigImporter.recoverInterruptedImport(filesDir, prefs)).isTrue();
+        ConfigImporter.commit(second, filesDir, prefs, RENAME);
+
+        Map<String, String> after = snapshot(filesDir);
+        assertThat(after.get(Constants.CONFIG_FILE)).isEqualTo(VALID_CONFIG);
+        assertThat(after.get(Constants.PUBLIC_KEY_FILE)).isEqualTo("cert-new");
+        assertThat(after.get(Constants.PRIVATE_KEY_FILE)).isEqualTo("key-new");
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    public void commit_stagedFileGone_changesNothing() throws Exception {
+        writeLiveSet(filesDir, "live", VALID_CONFIG);
+        Map<String, String> before = snapshot(filesDir);
+        for (String name : ALL) {
+            ConfigImporter.Staged staged = stageFull(null);
+            ConfigImporter.deleteQuietly(new File(staged.dir, name));
+
+            assertThrows(name, ConfigImporter.ImportException.class,
+                    () -> ConfigImporter.commit(staged, filesDir, prefs, RENAME));
+
+            assertThat(snapshot(filesDir)).isEqualTo(before);
+        }
+    }
+
+    /** The old config and keys are deleted after the swap, so the new ones are synced before it. */
+    // SPEC:auto-config-backup:R17
+    @Test
+    public void commit_stagedFileCannotBeSynced_movesNothing() throws Exception {
+        writeLiveSet(filesDir, "live", VALID_CONFIG);
+        Map<String, String> before = snapshot(filesDir);
+        ConfigImporter.Staged staged = stageFull(null);
+        // A folder cannot be opened for writing, so syncing it fails.
+        File key = new File(staged.dir, Constants.PRIVATE_KEY_FILE);
+        assertThat(key.delete() && key.mkdir()).isTrue();
+        int[] moves = {0};
+
+        assertThrows(ConfigImporter.ImportException.class,
+                () -> ConfigImporter.commit(staged, filesDir, prefs, (from, to) -> {
+                    moves[0]++;
+                    return from.renameTo(to);
+                }));
+
+        assertThat(moves[0]).isEqualTo(0);
+        assertThat(snapshot(filesDir)).isEqualTo(before);
+        assertThat(ConfigImporter.isRollbackPending(filesDir)).isFalse();
+    }
+
     @Test
     public void commit_refusesWhileAnEarlierRollbackIsPending() throws Exception {
         writeLiveSet(filesDir, "live", VALID_CONFIG);
