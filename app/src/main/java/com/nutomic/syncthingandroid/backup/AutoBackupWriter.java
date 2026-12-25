@@ -12,7 +12,6 @@ import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.model.UnzipParameters;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -176,7 +175,7 @@ public final class AutoBackupWriter {
             // 9. Keep it (R10 step 3), once its bytes are on disk: a power cut after an unsynced
             // rename can leave an empty .zip that retention then prefers to a good one.
             try {
-                syncToDisk(tmp);
+                ConfigArchive.syncToDisk(tmp);
             } catch (IOException e) {
                 throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE, "cannot sync " + tmp + ": " + e.getMessage());
             }
@@ -206,12 +205,6 @@ public final class AutoBackupWriter {
             return Outcome.FAILED;
         } finally {
             ConfigImporter.deleteQuietly(workDir);
-        }
-    }
-
-    static void syncToDisk(File file) throws IOException {
-        try (FileOutputStream out = new FileOutputStream(file, true)) {
-            out.getFD().sync();
         }
     }
 

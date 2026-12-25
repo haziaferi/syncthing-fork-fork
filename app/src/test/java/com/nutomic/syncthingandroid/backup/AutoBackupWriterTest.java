@@ -47,7 +47,7 @@ public class AutoBackupWriterTest {
     private static final long T0 = 1763900000000L;
     private static final long MINUTE = 60 * 1000L;
 
-    private static final AutoBackupWriter.ZipWriter REAL = ConfigArchive::writeZip;
+    private static final AutoBackupWriter.ZipWriter REAL = ConfigArchive::writeZipDirect;
 
     /** Writes the real archive, then cuts it to half its length. */
     private static final AutoBackupWriter.ZipWriter TRUNCATING = (target, paths, password) -> {
@@ -255,7 +255,7 @@ public class AutoBackupWriterTest {
             changeSetting(entry);
 
             assertThat(run((target, paths, password) -> {
-                ConfigArchive.writeZip(target, paths, password);
+                ConfigArchive.writeZipDirect(target, paths, password);
                 ConfigArchiveTest.damageEntry(target, entry);
             })).isEqualTo(AutoBackupWriter.Outcome.FAILED);
 

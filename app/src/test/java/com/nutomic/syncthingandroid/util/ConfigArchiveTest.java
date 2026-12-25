@@ -131,12 +131,43 @@ public class ConfigArchiveTest {
             f.setLength(size);
         }
         zip.getParentFile().mkdirs();
-        ConfigArchive.writeZip(zip, includes(), "");
+        ConfigArchive.writeZipDirect(zip, includes(), "");
         patchCentralHeader(zip, entry, 24, 100, 0, 0, 0);
         assertThat(new ZipFile(zip).getFileHeader(entry).getUncompressedSize()).isEqualTo(100L);
     }
 
     // Zip handling.
+
+    @Test
+    public void writeZip_failedWrite_keepsTheExistingArchive() throws Exception {
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, includes(), "pw");
+        byte[] before = Files.readAllBytes(zip.toPath());
+        // Listed as a file, but it cannot be read: the write stops part way, as on a full phone.
+        File unreadable = new File(source, "gone") {
+            @Override public boolean exists() { return true; }
+            @Override public boolean isFile() { return true; }
+        };
+
+        assertThrows(IOException.class, () -> ConfigArchive.writeZip(zip, Arrays.asList(
+                new File(source, Constants.CONFIG_FILE), unreadable), "pw"));
+
+        assertThat(Files.readAllBytes(zip.toPath())).isEqualTo(before);
+        assertThat(zip.getParentFile().list()).asList().containsExactly(zip.getName());
+    }
+
+    @Test
+    public void writeZip_withoutTheKey_failsAndKeepsTheExistingArchive() throws Exception {
+        zip.getParentFile().mkdirs();
+        ConfigArchive.writeZip(zip, includes(), "");
+        byte[] before = Files.readAllBytes(zip.toPath());
+        assertThat(new File(source, Constants.PRIVATE_KEY_FILE).delete()).isTrue();
+
+        assertThrows(IOException.class, () -> ConfigArchive.writeZip(zip, includes(), ""));
+
+        assertThat(Files.readAllBytes(zip.toPath())).isEqualTo(before);
+        assertThat(zip.getParentFile().list()).asList().containsExactly(zip.getName());
+    }
 
     @Test
     public void writeZip_thenCheck_ok_withAndWithoutPassword() throws Exception {
@@ -252,7 +283,7 @@ public class ConfigArchiveTest {
     public void check_missingKeyPem() throws Exception {
         zip.getParentFile().mkdirs();
         new File(source, Constants.PRIVATE_KEY_FILE).delete();
-        ConfigArchive.writeZip(zip, includes(), "");
+        ConfigArchive.writeZipDirect(zip, includes(), "");
         assertThat(ConfigArchive.check(zip, "", REQUIRED, scratch)).isEqualTo(Check.MISSING_REQUIRED_ENTRY);
     }
 
@@ -261,7 +292,7 @@ public class ConfigArchiveTest {
         zip.getParentFile().mkdirs();
         new File(source, Constants.PUBLIC_KEY_FILE).delete();
         new File(source, Constants.PRIVATE_KEY_FILE).delete();
-        ConfigArchive.writeZip(zip, includes(), "");
+        ConfigArchive.writeZipDirect(zip, includes(), "");
         org.robolectric.shadows.ShadowLog.clear();
 
         assertThat(ConfigArchive.check(zip, "", REQUIRED, scratch)).isEqualTo(Check.MISSING_REQUIRED_ENTRY);

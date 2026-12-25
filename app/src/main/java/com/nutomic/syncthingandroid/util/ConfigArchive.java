@@ -1,11 +1,13 @@
 package com.nutomic.syncthingandroid.util;
 
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
 
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs;
+import com.nutomic.syncthingandroid.backup.AutoBackupWriter;
 import com.nutomic.syncthingandroid.service.Constants;
 
 import net.lingala.zip4j.ZipFile;
@@ -153,11 +155,59 @@ public final class ConfigArchive {
         return password.isEmpty() ? new ZipFile(zip) : new ZipFile(zip, password.toCharArray());
     }
 
+    /** Suffix of an export being written; {@code BackupFolder} never takes such a file for its own. */
+    private static final String EXPORT_TMP_SUFFIX = ".export-tmp";
+
+    /**
+     * Writes a zip as {@link #writeZipDirect} does, but beside {@code targetZip}, and puts it in
+     * its place only once it is checked and on disk: a write that fails or is cut short leaves an
+     * existing file as it was. The config and the device keys, when listed in
+     * {@code includePaths}, must be in it.
+     */
+    public static void writeZip(File targetZip, List<File> includePaths, String password) throws IOException {
+        File tmp = new File(targetZip.getPath() + EXPORT_TMP_SUFFIX);
+        try {
+            writeZipDirect(tmp, includePaths, password);
+            List<String> required = new ArrayList<>();
+            for (File includePath : includePaths) {
+                if (Arrays.asList(AutoBackupWriter.REQUIRED_ENTRIES).contains(includePath.getName())) {
+                    required.add(includePath.getName());
+                }
+            }
+            Check result = check(tmp, password, required, tmp.getParentFile());
+            if (result != Check.OK) {
+                throw new IOException("the new archive failed its check: " + result);
+            }
+            syncToDisk(tmp);
+            replace(tmp, targetZip);
+        } finally {
+            if (tmp.exists() && !tmp.delete()) {
+                Log.w(TAG, "Cannot delete " + tmp);
+            }
+        }
+    }
+
+    /** Renames {@code from} over {@code to} in one step. */
+    private static void replace(File from, File to) throws IOException {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } else if (!from.renameTo(to)) {
+            throw new IOException("cannot rename " + from + " to " + to);
+        }
+    }
+
+    /** Returns once {@code file}'s bytes are on disk, so a power cut cannot leave it empty. */
+    public static void syncToDisk(File file) throws IOException {
+        try (FileOutputStream out = new FileOutputStream(file, true)) {
+            out.getFD().sync();
+        }
+    }
+
     /**
      * Writes a fresh zip (any existing file is deleted first). Paths that don't exist are
      * skipped; directories are added recursively. A non-empty password encrypts with AES-256.
      */
-    public static void writeZip(File targetZip, List<File> includePaths, String password) throws IOException {
+    public static void writeZipDirect(File targetZip, List<File> includePaths, String password) throws IOException {
         if (targetZip.exists()) {
             targetZip.delete();
         }
