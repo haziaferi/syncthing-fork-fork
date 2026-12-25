@@ -226,6 +226,10 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
                     lastPhotoURI = null;
                 }
                 Toast.makeText(this, R.string.photo_shoot_take_picture_failure, Toast.LENGTH_SHORT).show();
+                // Fork: without the intro there is nothing on this screen to go back to.
+                if (mBtnGo == null) {
+                    finish();
+                }
                 return;
             }
 
