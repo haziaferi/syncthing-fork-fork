@@ -83,6 +83,39 @@ class SyncthingExitTest {
     }
 
     @Test
+    fun stopBeforeTheLaunch_launchesNothing() {
+        var launched = false
+        val syncthing = FakeSyncthing(app, Command.main) {
+            launched = true
+            FakeProcess(0)
+        }
+        syncthing.stopRequested = true
+
+        syncthing.run()
+
+        assertThat(launched).isFalse()
+        assertThat(shadowOf(app).nextStartedService).isNull()
+    }
+
+    // The service then found no process to end, and waits for this one.
+    @Test
+    fun stopDuringTheLaunch_endsTheNewProcess() {
+        val process = FakeProcess(143)
+        lateinit var syncthing: FakeSyncthing
+        var destroyedBeforeTheWait = false
+        syncthing = FakeSyncthing(app, Command.main) {
+            syncthing.stopRequested = true
+            process
+        }
+        syncthing.whileRunning = { destroyedBeforeTheWait = process.destroyed }
+
+        syncthing.run()
+
+        assertThat(destroyedBeforeTheWait).isTrue()
+        assertThat(shadowOf(app).nextStartedService).isNull()
+    }
+
+    @Test
     fun databaseReset_endsByItself_andIsNoFault() {
         FakeSyncthing(app, Command.resetdatabase) { FakeProcess(0) }.run()
 

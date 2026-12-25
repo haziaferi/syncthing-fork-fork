@@ -287,7 +287,7 @@ public class SyncthingService extends Service {
      */
     private volatile boolean mImportInProgress = false;
 
-    /** Set first in {@link #onDestroy}, so a deferred shutdown does not report a service that is gone. */
+    /** Set first in {@link #onDestroy}: from then on nothing starts, and a stop does not wait. */
     private volatile boolean mDestroyed = false;
 
     /** The stop that waits for State.STARTING to end, or null. At most one waits. */
@@ -637,6 +637,11 @@ public class SyncthingService extends Service {
      * Prepares to launch the syncthing binary.
      */
     private void launchStartupTask(SyncthingRunnable.Command srCommand) {
+        if (mDestroyed) {
+            // Work that outlived the service, such as an export: nobody would stop Syncthing again.
+            Log.w(TAG, "launchStartupTask: The service is gone. Not starting.");
+            return;
+        }
         if (mImportInProgress) {
             // A restore is swapping the configuration in; it starts Syncthing when it ends.
             Log.w(TAG, "launchStartupTask: A restore is running. Not starting now.");
@@ -804,7 +809,7 @@ public class SyncthingService extends Service {
      */
     private void shutdown(State newState) {
         cancelDeferredShutdown();
-        if (mCurrentState == State.STARTING) {
+        if (mCurrentState == State.STARTING && !mDestroyed) {
             Log.w(TAG, "Deferring shutdown until State.STARTING was left");
             mDeferredShutdown = () -> {
                 shutdown(newState);

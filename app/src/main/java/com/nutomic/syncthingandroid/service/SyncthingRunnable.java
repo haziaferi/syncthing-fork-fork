@@ -168,9 +168,17 @@ public class SyncthingRunnable implements Runnable {
              * Setup and run a new syncthing instance
              */
             HashMap<String, String> targetEnv = buildEnvironment();
+            if (stopRequested) {
+                Log.i(TAG, "Stopped before Syncthing was launched");
+                return capturedStdOut;
+            }
             process = setupAndLaunch(targetEnv);
 
             mSyncthing.set(process);
+            if (stopRequested) {
+                // The stop came while it was being launched and found no process to end.
+                process.destroy();
+            }
 
             Thread lInfo = null;
             Thread lWarn = null;

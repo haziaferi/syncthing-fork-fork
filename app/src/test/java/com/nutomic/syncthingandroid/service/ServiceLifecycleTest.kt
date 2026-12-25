@@ -39,6 +39,7 @@ class ServiceLifecycleTest {
     private lateinit var monitor: RunConditionMonitor
     private lateinit var controller: ServiceController<SyncthingService>
     private lateinit var service: SyncthingService
+    private var destroyed = false
 
     @Before
     fun setUp() {
@@ -60,7 +61,9 @@ class ServiceLifecycleTest {
 
     @After
     fun tearDown() {
-        monitor.shutdown()
+        if (!destroyed) {
+            monitor.shutdown()
+        }
         LiveRunState.resetForTest()
     }
 
@@ -110,6 +113,25 @@ class ServiceLifecycleTest {
         enter(State.ACTIVE)
         advance(5)
         assertThat(service.currentState).isEqualTo(State.ACTIVE)
+    }
+
+    @Test
+    fun exitWhileStarting_stopsAtOnce() {
+        decide(true, State.STARTING)
+
+        destroy()
+
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
+    @Test
+    fun afterExit_nothingStartsSyncthing() {
+        decide(true, State.DISABLED)
+        destroy()
+
+        call("launchStartupTask", Command::class.java, Command.main)
+
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
     }
 
     // SPEC:ui-design:R20
@@ -169,6 +191,11 @@ class ServiceLifecycleTest {
 
     private fun advance(seconds: Long) =
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+
+    private fun destroy() {
+        destroyed = true
+        controller.destroy()
+    }
 
     private fun notifications(): List<String> {
         val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

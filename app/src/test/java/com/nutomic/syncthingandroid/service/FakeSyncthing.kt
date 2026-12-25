@@ -27,6 +27,9 @@ internal class FakeSyncthing(
 internal class FakeProcess(private val code: Int) : Process() {
     var awaitEnd: () -> Unit = {}
 
+    @Volatile
+    var destroyed = false
+
     override fun getOutputStream() = ByteArrayOutputStream()
     override fun getInputStream() = ByteArrayInputStream(ByteArray(0))
     override fun getErrorStream() = ByteArrayInputStream(ByteArray(0))
@@ -35,5 +38,7 @@ internal class FakeProcess(private val code: Int) : Process() {
         return code
     }
     override fun exitValue() = code
-    override fun destroy() = Unit
+    override fun destroy() {
+        destroyed = true
+    }
 }
