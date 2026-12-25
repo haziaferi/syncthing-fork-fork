@@ -264,7 +264,8 @@ public class NotificationHandler {
      * by {@link EventProcessor}.
      */
     public int getNotificationIdFromText(String text) {
-        return 1000 + text.hashCode() % 1000;
+        // Fork: half of all hash codes are negative, and ids below 1000 are the app's own.
+        return 1000 + Math.abs(text.hashCode() % 1000);
     }
 
     /**

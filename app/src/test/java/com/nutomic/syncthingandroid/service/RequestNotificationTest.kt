@@ -74,4 +74,15 @@ class RequestNotificationTest {
         assertThat(photos.getStringExtra(SyncthingService.EXTRA_FOLDER_ID)).isEqualTo("photos-id")
         assertThat(ignoreOf("Music").getStringExtra(SyncthingService.EXTRA_FOLDER_ID)).isEqualTo("music-id")
     }
+
+    /** Below 1000 are the app's own ids: 1 and 4 persistent, 9 crash, 10 permission, 20 backup. */
+    @Test
+    fun requestIds_stayOutOfTheReservedOnes() {
+        val texts = (0 until 5000).map { "Device \"phone $it\" wants to connect" }
+        // Half of all texts hash below zero, which is what the ids got wrong.
+        assertThat(texts.any { it.hashCode() < 0 }).isTrue()
+        for (text in texts) {
+            assertWithMessage(text).that(handler.getNotificationIdFromText(text)).isIn(1000..1999)
+        }
+    }
 }
