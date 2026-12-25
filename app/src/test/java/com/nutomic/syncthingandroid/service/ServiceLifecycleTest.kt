@@ -14,6 +14,7 @@ import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.RunState
 import com.nutomic.syncthingandroid.service.SyncthingRunnable.Command
 import com.nutomic.syncthingandroid.service.SyncthingService.State
+import java.time.Duration
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -61,6 +62,54 @@ class ServiceLifecycleTest {
     fun tearDown() {
         monitor.shutdown()
         LiveRunState.resetForTest()
+    }
+
+    // SPEC:run-conditions:R09
+    @Test
+    fun stopDecidedWhileStarting_isDroppedWhenTheRulesAllowRunningAgain() {
+        decide(true, State.STARTING)
+        decide(false)
+        advance(3)
+        assertThat(service.currentState).isEqualTo(State.STARTING)
+
+        decide(true)
+        enter(State.ACTIVE)
+        advance(5)
+
+        assertThat(service.currentState).isEqualTo(State.ACTIVE)
+    }
+
+    // SPEC:run-conditions:R09
+    @Test
+    fun stopDecidedWhileStarting_isDroppedAlsoRightAfterTheStart() {
+        decide(true, State.STARTING)
+        decide(false)
+        enter(State.ACTIVE)
+        decide(true)
+        advance(5)
+
+        assertThat(service.currentState).isEqualTo(State.ACTIVE)
+    }
+
+    // SPEC:run-conditions:R09
+    @Test
+    fun stopDecidedWhileStarting_happensOnceTheStartEnds_andOnlyOnce() {
+        decide(true, State.STARTING)
+        // Two requests at different times, as a decision and then a reset of the delta indexes.
+        decide(false)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        call("shutdown", State::class.java, State.DISABLED)
+        enter(State.ACTIVE)
+        while (service.currentState == State.ACTIVE) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        }
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+
+        // A second one left over would stop the next start.
+        enter(State.STARTING)
+        enter(State.ACTIVE)
+        advance(5)
+        assertThat(service.currentState).isEqualTo(State.ACTIVE)
     }
 
     // SPEC:ui-design:R20
@@ -117,6 +166,9 @@ class ServiceLifecycleTest {
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun advance(seconds: Long) =
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
 
     private fun notifications(): List<String> {
         val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

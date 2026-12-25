@@ -290,6 +290,9 @@ public class SyncthingService extends Service {
     /** Set first in {@link #onDestroy}, so a deferred shutdown does not report a service that is gone. */
     private volatile boolean mDestroyed = false;
 
+    /** The stop that waits for State.STARTING to end, or null. At most one waits. */
+    private @Nullable Runnable mDeferredShutdown = null;
+
     /**
      * Starts the native binary.
      */
@@ -504,6 +507,10 @@ public class SyncthingService extends Service {
         if (newShouldRunDecision != mLastDeterminedShouldRun) {
             Log.i(TAG, "shouldRun decision changed to " + newShouldRunDecision + " according to configured run conditions.");
             mLastDeterminedShouldRun = newShouldRunDecision;
+            if (newShouldRunDecision) {
+                // A stop still waiting for the start to end belongs to the old decision.
+                cancelDeferredShutdown();
+            }
             if (mImportInProgress) {
                 // The restore decides once when it ends, with the restored rules.
                 Log.i(TAG, "A restore is running; the new decision waits for it.");
@@ -796,11 +803,13 @@ public class SyncthingService extends Service {
      * Performs a synchronous shutdown of the native binary.
      */
     private void shutdown(State newState) {
+        cancelDeferredShutdown();
         if (mCurrentState == State.STARTING) {
             Log.w(TAG, "Deferring shutdown until State.STARTING was left");
-            mHandler.postDelayed(() -> {
+            mDeferredShutdown = () -> {
                 shutdown(newState);
-            }, 1000);
+            };
+            mHandler.postDelayed(mDeferredShutdown, 1000);
             return;
         }
 
@@ -846,6 +855,13 @@ public class SyncthingService extends Service {
                 mSyncthingRunnableThread = null;
             }
             mSyncthingRunnable = null;
+        }
+    }
+
+    private void cancelDeferredShutdown() {
+        if (mDeferredShutdown != null) {
+            mHandler.removeCallbacks(mDeferredShutdown);
+            mDeferredShutdown = null;
         }
     }
 
