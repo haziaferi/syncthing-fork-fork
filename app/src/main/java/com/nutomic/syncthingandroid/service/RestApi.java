@@ -133,6 +133,8 @@ public class RestApi {
      */
     private String mConfigJson;
 
+    private final VersioningCleanup mVersioningCleanup;
+
     /**
      * Results cached from systemInfo
      */
@@ -201,6 +203,7 @@ public class RestApi {
         mLocalCompletion = new LocalCompletion(ENABLE_VERBOSE_LOG);
         mRemoteCompletion = new RemoteCompletion(ENABLE_VERBOSE_LOG);
         mGson = getGson();
+        mVersioningCleanup = new VersioningCleanup(context);
     }
 
     public interface OnApiAvailableListener {
@@ -252,6 +255,16 @@ public class RestApi {
                 asyncQueryConfigComplete &&
                 asyncQuerySystemStatusComplete) {
             LogV("Reading config from REST completed. Syncthing version is " + mVersion);
+
+            // Syncthing may have stopped before the last forced cleanup was undone. Repair that
+            // first, so that no other change posts the forced interval again.
+            synchronized (mConfigLock) {
+                if (mVersioningCleanup.restore(mConfig.folders)) {
+                    LogV("Repaired versioning cleanup intervals");
+                    sendConfig();
+                }
+            }
+
             // Tell SyncthingService it can transition to State.ACTIVE.
             mOnApiAvailableListener.onApiAvailable();
 
@@ -273,16 +286,25 @@ public class RestApi {
         }
 
         // Temporarily lower cleanupIntervalS for every folder to force cleanup after startup.
-        setVersioningCleanupIntervalS(2);
+        synchronized (mConfigLock) {
+            if (!mVersioningCleanup.force(mConfig.folders)) {
+                return;
+            }
+            LogV("Forcing versioning cleanup");
+            sendConfig();
+        }
         final Handler resetCleanupIntervalHandler = new Handler(Looper.getMainLooper());
         resetCleanupIntervalHandler.postDelayed(new Runnable() {
             @Override
             public void run() {
                 if (hasShutdown) {
-                    LogV("Skipping setVersioningCleanupIntervalS(3600) due to hasShutdown == true");
+                    LogV("Skipping restore of versioning cleanup intervals due to hasShutdown == true");
                     return;
                 }
-                setVersioningCleanupIntervalS(3600);
+                synchronized (mConfigLock) {
+                    mVersioningCleanup.restore(mConfig.folders);
+                    sendConfig();
+                }
             }
         }, 10000); 
     }
@@ -649,6 +671,8 @@ public class RestApi {
         synchronized (mConfigLock) {
             folders = deepCopy(mConfig.folders, new TypeToken<List<Folder>>(){}.getType());
         }
+        // A copy that is edited and saved later must not bring the forced interval back.
+        mVersioningCleanup.restore(folders);
         for (Folder folder : folders) {
             if (folder.path.startsWith("~/")) {
                 folder.path = folder.path.replaceFirst("^~", FileUtils.getSyncthingTildeAbsolutePath());
@@ -1531,17 +1555,6 @@ public class RestApi {
                 LogV("applyCustomRunConditions: No action was necessary.");
             }
         }
-    }
-
-    private void setVersioningCleanupIntervalS (Integer cleanupIntervalS) {
-        synchronized (mConfigLock) {
-            for (Folder folder : mConfig.folders) {
-                folder.versioning.cleanupIntervalS = cleanupIntervalS;
-            }
-            LogV("Set VersioningCleanupIntervalS to " + cleanupIntervalS);
-            sendConfig();
-        }
-        return;
     }
 
     private void onTotalSyncCompletionChange() {

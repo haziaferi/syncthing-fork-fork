@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.preference.PreferenceManager;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.android.volley.ExecutorDelivery;
@@ -18,6 +19,8 @@ import com.android.volley.RequestQueue;
 import com.android.volley.ServerError;
 import com.android.volley.VolleyError;
 import com.android.volley.toolbox.NoCache;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.nutomic.syncthingandroid.DaggerComponent;
@@ -25,6 +28,7 @@ import com.nutomic.syncthingandroid.DaggerDaggerComponent;
 import com.nutomic.syncthingandroid.SyncthingApp;
 import com.nutomic.syncthingandroid.SyncthingModule;
 import com.nutomic.syncthingandroid.http.ApiRequest;
+import com.nutomic.syncthingandroid.model.Folder;
 
 import org.junit.After;
 import org.junit.Before;
@@ -37,6 +41,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -102,9 +107,27 @@ public class RestApiConfigTest {
         }
     }
 
+    private void start(int previousStarts) throws InterruptedException {
+        PreferenceManager.getDefaultSharedPreferences(app).edit()
+                .putInt(Constants.PREF_APP_START_COUNTER, previousStarts).commit();
+        api.readConfigFromRestApi();
+        waitFor("the start to be counted", () -> PreferenceManager.getDefaultSharedPreferences(app)
+                .getInt(Constants.PREF_APP_START_COUNTER, 0) == previousStarts + 1);
+    }
+
     private JsonObject nextPost() throws InterruptedException {
         waitFor("a posted config", () -> !syncthing.posted.isEmpty());
         return JsonParser.parseString(syncthing.posted.take()).getAsJsonObject();
+    }
+
+    private static List<Integer> cleanupIntervals(JsonObject config) {
+        List<Integer> intervals = new ArrayList<>();
+        JsonArray folders = config.getAsJsonArray("folders");
+        for (int i = 0; i < folders.size(); i++) {
+            intervals.add(folders.get(i).getAsJsonObject()
+                    .getAsJsonObject("versioning").get("cleanupIntervalS").getAsInt());
+        }
+        return intervals;
     }
 
     @Test
@@ -117,6 +140,41 @@ public class RestApiConfigTest {
 
         expected.getAsJsonArray("devices").remove(2);
         assertThat(nextPost()).isEqualTo(expected);
+    }
+
+    @Test
+    public void tenthStart_forcesTheCleanup_thenPostsWhatSyncthingSent() throws Exception {
+        JsonObject expected = JsonParser.parseString(syncthing.config).getAsJsonObject();
+        start(9);
+        assertThat(cleanupIntervals(nextPost())).containsExactly(2, 2);
+        // A folder opened for editing now shows its own interval.
+        assertThat(api.getFolderByID("docs").versioning.cleanupIntervalS).isEqualTo(86400);
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+        assertThat(nextPost()).isEqualTo(expected);
+    }
+
+    @Test
+    public void startAfterAStopWithinTheTenSeconds_repairsTheIntervals() throws Exception {
+        JsonObject expected = JsonParser.parseString(syncthing.config).getAsJsonObject();
+        List<Folder> folders = new Gson().fromJson(syncthing.config,
+                com.nutomic.syncthingandroid.model.Config.class).folders;
+        new VersioningCleanup(app).force(folders);
+        syncthing.config = syncthing.config
+                .replace("\"cleanupIntervalS\": 86400", "\"cleanupIntervalS\": 2")
+                .replace("\"cleanupIntervalS\": 0", "\"cleanupIntervalS\": 2");
+
+        start(3);
+        assertThat(nextPost()).isEqualTo(expected);
+        assertThat(syncthing.posted).isEmpty();
+    }
+
+    @Test
+    public void otherStart_postsNothing() throws Exception {
+        start(3);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+        Thread.sleep(200);
+        assertThat(syncthing.posted).isEmpty();
     }
 
     /** Answers the requests RestApi needs, everything else with an error, and keeps the posted configs. */
