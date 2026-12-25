@@ -1149,6 +1149,9 @@ public class ConfigXml {
     }
 
     private boolean setConfigElement(Element parent, String tagName, String textContent) {
+        if (textContent == null) {
+            textContent = "";
+        }
         Node element = parent.getElementsByTagName(tagName).item(0);
         if (element == null) {
             element = mConfig.createElement(tagName);

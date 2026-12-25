@@ -199,4 +199,22 @@ public class ConfigXmlTest {
         assertThat(again.type).isEqualTo(Constants.FOLDER_TYPE_SEND_ONLY);
         assertThat(again.fsWatcherDelayS).isEqualTo(42.5f);
     }
+
+    @Test
+    public void updateFolder_versioningTurnedOffAndOnAgain_writesEmptyElementsForNull() throws Exception {
+        ConfigXml config = ConfigXmlTestSupport.loadFixture(ctx, "basic.xml");
+        Folder f = folder(config.getFolders(), "b-id");
+        // What FolderActivity leaves after "None" and then another mode: fsPath and fsType are null.
+        f.versioning = new Folder.Versioning();
+        f.versioning.type = "trashcan";
+        f.versioning.params.put("cleanoutDays", "14");
+        config.updateFolder(f);
+
+        Folder.Versioning saved = folder(config.getFolders(), "b-id").versioning;
+        assertThat(saved.type).isEqualTo("trashcan");
+        assertThat(saved.params).containsExactly("cleanoutDays", "14");
+        // Syncthing reads both as its default: the folder's .stversions, a basic file system.
+        assertThat(saved.fsPath).isEmpty();
+        assertThat(saved.fsType).isEmpty();
+    }
 }
