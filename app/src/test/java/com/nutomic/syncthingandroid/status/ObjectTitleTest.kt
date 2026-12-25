@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.service.Constants
+import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -58,15 +59,25 @@ class ObjectTitleTest {
 
     // SPEC:ui-design:R16
     @Test
-    fun layout_meteredWifiBeforeSelectedNetworks() {
+    fun layout_rowsInTheOrderOfTheAppWideScreen() {
         val activity = Robolectric.buildActivity(ForkThemedActivity::class.java).setup().get()
         val root = activity.layoutInflater.inflate(R.layout.activity_sync_conditions, FrameLayout(activity), false)
-        val metered = root.findViewById<View>(R.id.sync_on_metered_wifi_title)
-        val selected = root.findViewById<View>(R.id.sync_on_whitelisted_wifi_title)
-        // Each switch sits in its own row; the rows share the list's parent.
-        val list = metered.parent.parent as ViewGroup
-        assertThat(selected.parent.parent).isSameInstanceAs(list)
+        // Each row's control here, and the value the same row shows on the app-wide screen.
+        val rows = mapOf(
+            R.id.sync_on_wifi_title to "runOnWifi",
+            R.id.sync_on_metered_wifi_title to "runOnMeteredWifi",
+            R.id.sync_on_whitelisted_wifi_title to "runOnSpecifiedSsid",
+            R.id.sync_on_mobile_data_title to "runOnMobileData",
+            R.id.sync_on_power_source_title to "powerSource",
+        )
+        // Each control sits in its own row; the rows share the list's parent.
+        val list = root.findViewById<View>(R.id.sync_on_wifi_title).parent.parent as ViewGroup
+        val here = rows.keys.sortedBy { childHolding(list, root.findViewById(it)) }.map { rows.getValue(it) }
 
-        assertThat(childHolding(list, metered)).isLessThan(childHolding(list, selected))
+        val screen = "src/main/java/com/nutomic/syncthingandroid/settings/SettingsRunConditionsScreen.kt"
+        val appWide = Regex("\\bvalue = (\\w+),").findAll(File(screen).readText())
+            .map { it.groupValues[1] }.filter { it in rows.values }.toList()
+        assertThat(appWide).hasSize(rows.size)
+        assertThat(here).containsExactlyElementsIn(appWide).inOrder()
     }
 }
