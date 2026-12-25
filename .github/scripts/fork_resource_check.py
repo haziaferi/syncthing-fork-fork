@@ -18,9 +18,10 @@ the base branch, so that a pull request cannot raise the baseline to let a new l
 and in the Kotlin theme packages. A drawable that is always tinted can take
 @android:color/white. A size behind @dimen is not seen.
 
-On sync/upstream-* branches only the string rules run: upstream's files change there by
-design, and the baseline is rewritten in the same sync PR. upstream-res compares with the
-base branch, so it does not report what main already holds.
+On sync/upstream-* branches only the string rules can fail: upstream's files change there
+by design. The sync PR has to run --write-baseline and commit the result; until it does,
+the check prints a warning, because main and every later PR would fail after the merge.
+upstream-res compares with the base branch, so it does not report what main already holds.
 """
 import argparse
 import html
@@ -260,6 +261,10 @@ def count_literals_at(base):
         return count_literals(tmp)
 
 
+def warn(text):
+    print(("::warning::%s" if os.environ.get("GITHUB_ACTIONS") else "warning: %s") % text)
+
+
 def read_baseline(path):
     baseline = {}
     p = Path(path)
@@ -343,6 +348,12 @@ def main(argv=None):
     except subprocess.CalledProcessError:
         print("error: cannot read base ref %r (is it fetched?)" % args.base)
         return 2
+    if is_sync_branch(branch):
+        stale = compare(counts, baseline)
+        for f in stale:
+            warn("%s: [%s] %s" % (f.path, f.rule, f.text))
+        if stale:
+            warn("the baseline is out of date: run --write-baseline in this sync PR, or main fails after the merge")
 
     for f in findings:
         where = "%s:%d" % (f.path, f.line) if f.line else f.path

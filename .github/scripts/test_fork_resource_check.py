@@ -253,6 +253,16 @@ class BranchTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.run_main("--base", "main", "--branch", "fix/x")[0], 0)
 
+    def test_sync_branch_warns_until_the_baseline_is_rewritten(self):
+        self.write_layout(2)
+        self.commit()
+        code, out = self.run_main("--base", "main", "--branch", "sync/upstream-2026-12-25")
+        self.assertEqual(code, 0)
+        self.assertIn("warning: %s: [text-size] 2 found, baseline allows 1" % self.LAYOUT, out)
+        self.assertIn("--write-baseline", out)
+        self.write_baseline()
+        self.commit()
+        self.assertEqual(self.run_main("--base", "main", "--branch", "sync/upstream-2026-12-25"), (0, ""))
 
 
 class UpstreamResTest(unittest.TestCase):
