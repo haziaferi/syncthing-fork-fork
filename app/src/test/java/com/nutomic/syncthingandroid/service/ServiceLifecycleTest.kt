@@ -11,12 +11,19 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.nutomic.syncthingandroid.InjectingApp
 import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.backup.ui.ConfigResult
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.RunState
 import com.nutomic.syncthingandroid.service.SyncthingRunnable.Command
 import com.nutomic.syncthingandroid.service.SyncthingService.State
+import com.nutomic.syncthingandroid.util.ConfigArchive
+import com.nutomic.syncthingandroid.util.ConfigXmlTestSupport
+import java.io.File
 import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,18 +35,30 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowEnvironment
 
 /**
- * Stops that meet a start or the end of the service. There is no config.xml
+ * Stops that meet a start, an export, a restore or the end of the service. There is no config.xml
  * unless a test installs one, so a launch that is attempted ends in [State.ERROR].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = InjectingApp::class, sdk = [37])
 class ServiceLifecycleTest {
 
+    /** Reports when an export reaches the point where it reads the files. */
+    class TestService : SyncthingService() {
+        var onFilesRead: () -> Unit = {}
+
+        override fun getBackupZipFile(): File {
+            onFilesRead()
+            return super.getBackupZipFile()
+        }
+
+        override fun haveStorageAccess() = true
+    }
+
     private lateinit var app: InjectingApp
     private lateinit var prefs: SharedPreferences
     private lateinit var monitor: RunConditionMonitor
-    private lateinit var controller: ServiceController<SyncthingService>
-    private lateinit var service: SyncthingService
+    private lateinit var controller: ServiceController<TestService>
+    private lateinit var service: TestService
     private var destroyed = false
 
     @Before
@@ -52,7 +71,7 @@ class ServiceLifecycleTest {
         shadowOf(app).grantPermissions(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
         // Decisions come from the tests, so this monitor passes none on.
         monitor = RunConditionMonitor(app, prefs, { }, { })
-        controller = Robolectric.buildService(SyncthingService::class.java).create()
+        controller = Robolectric.buildService(TestService::class.java).create()
         service = controller.get()
         set("mStoragePermissionGranted", true)
         set("mRunConditionMonitor", monitor)
@@ -188,6 +207,116 @@ class ServiceLifecycleTest {
         }
     }
 
+    // SPEC:auto-config-backup:R14
+    @Test
+    fun export_whileStarting_waitsForTheStart() {
+        decide(false, State.STARTING)
+        val seen = CopyOnWriteArrayList<State>()
+        service.onFilesRead = { seen.add(service.currentState) }
+        val export = Thread { service.exportConfigResult() }
+        export.start()
+
+        pump(600) { false }
+        assertThat(seen).isEmpty()
+
+        enter(State.ACTIVE)
+        pump { !export.isAlive }
+        assertThat(seen.first()).isEqualTo(State.DISABLED)
+    }
+
+    @Test
+    fun export_whoseStartNeverEnds_failsAndLeavesSyncthingStarting() {
+        decide(true, State.STARTING)
+        var result: ConfigResult? = null
+        val export = Thread { result = service.exportConfigResult() }
+        export.start()
+        interruptWait(export)
+
+        assertThat(result).isInstanceOf(ConfigResult.Failed::class.java)
+        enter(State.ACTIVE)
+        advance(5)
+        assertThat(service.currentState).isEqualTo(State.ACTIVE)
+        assertThat(get("mImportInProgress")).isEqualTo(false)
+    }
+
+    @Test
+    fun export_holdsStartsUntilItEnds() {
+        decide(false, State.DISABLED)
+        val held = CopyOnWriteArrayList<Any?>()
+        service.onFilesRead = { held.add(get("mImportInProgress")) }
+        val export = Thread { service.exportConfigResult() }
+        export.start()
+        pump { !export.isAlive }
+        idle()
+
+        assertThat(held.first()).isEqualTo(true)
+        assertThat(get("mImportInProgress")).isEqualTo(false)
+    }
+
+    @Test
+    fun exitDuringAnExport_startsNothingAfterwards() {
+        decide(true, State.DISABLED)
+        val reading = CountDownLatch(1)
+        val exited = CountDownLatch(1)
+        service.onFilesRead = {
+            reading.countDown()
+            exited.await()
+        }
+        val export = Thread { service.exportConfigResult() }
+        export.start()
+        pump { reading.count == 0L }
+        destroy()
+        exited.countDown()
+        pump { !export.isAlive }
+        idle()
+
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
+    @Test
+    fun resetDatabase_whileStarting_waitsForTheStart() {
+        decide(true, State.STARTING)
+
+        service.onStartCommand(Intent(SyncthingService.ACTION_RESET_DATABASE), 0, 1)
+        advance(5)
+        assertThat(service.currentState).isEqualTo(State.STARTING)
+
+        enter(State.ACTIVE)
+        // The test has no binary, so the reset that now runs throws.
+        assertThrows(RuntimeException::class.java) { advance(2) }
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
+    @Test
+    fun resetDatabase_whenTheStartNeverEnds_endsItAfterAMinute() {
+        decide(true, State.STARTING)
+
+        service.onStartCommand(Intent(SyncthingService.ACTION_RESET_DATABASE), 0, 1)
+        advance(50)
+        assertThat(service.currentState).isEqualTo(State.STARTING)
+
+        assertThrows(RuntimeException::class.java) { advance(20) }
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
+    // SPEC:run-conditions:R09
+    @Test
+    fun restoreThatGivesUp_carriesOutAStopDecidedMeanwhile() {
+        val zip = writeExportFile()
+        decide(true, State.STARTING)
+        var result: ConfigResult? = null
+        val restore = Thread { result = service.restoreConfigFrom(zip, "") }
+        restore.start()
+        pump { get("mImportInProgress") == true }
+        decide(false)
+        interruptWait(restore)
+
+        assertThat(result).isInstanceOf(ConfigResult.Failed::class.java)
+        enter(State.ACTIVE)
+        advance(5)
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
     @Test
     fun startWithoutStorageAccess_goesToTheForegroundBeforeItStops() {
         set("mStoragePermissionGranted", false)
@@ -218,6 +347,45 @@ class ServiceLifecycleTest {
         (get("mRunConditionMonitor") as RunConditionMonitor).shutdown()
 
         assertThat(foregroundFirst).isTrue()
+    }
+
+    /** Writes the manual export file, with settings but no force choice in it. */
+    private fun writeExportFile(): File {
+        val config = ConfigXmlTestSupport.installFixture(app, "basic.xml")
+        val key = Constants.getPrivateKeyFile(app).apply { writeText("key") }
+        val cert = Constants.getPublicKeyFile(app).apply { writeText("cert") }
+        val settings = Constants.getSharedPrefsFile(app)
+        // As SharedPreferences.getAll() gives them: the restore reads no other kind of map.
+        ConfigArchive.writePrefs(HashMap(mapOf(Constants.PREF_RUN_ON_WIFI to true)), settings)
+        val zip = service.backupZipFile
+        zip.parentFile!!.mkdirs()
+        ConfigArchive.writeZip(zip, listOf(config, key, cert, settings), "")
+        settings.delete()
+        return zip
+    }
+
+    /** Ends the wait for a start as its time limit does: both make waitUntil give up. */
+    private fun interruptWait(operation: Thread) {
+        pump {
+            get("mImportInProgress") == true &&
+                operation.stackTrace.any { it.methodName == "waitUntil" }
+        }
+        operation.interrupt()
+        pump { !operation.isAlive }
+        idle()
+    }
+
+    /** Runs the main thread until [done] or, failing the test unless told otherwise, [millis]. */
+    private fun pump(millis: Long = 20_000, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + millis
+        while (!done()) {
+            if (System.currentTimeMillis() >= deadline) {
+                check(millis < 20_000) { "timed out" }
+                return
+            }
+            idle()
+            Thread.sleep(5)
+        }
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
