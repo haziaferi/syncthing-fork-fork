@@ -90,6 +90,61 @@ public class AutoBackupSchedulerTest {
         }
     }
 
+    /** Force-stopping the app cancels its jobs; the waiting change stays recorded. */
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void appStart_waitingChangeWithoutAJob_schedulesIt() {
+        changeAt(0);
+        jobs.cancelAll();
+        now[0] = T0 + 55 * MINUTE;
+
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+
+        JobInfo job = pendingBackup(jobs);
+        assertThat(job).isNotNull();
+        assertThat(job.getMinLatencyMillis()).isEqualTo(5 * MINUTE);
+    }
+
+    // SPEC:auto-config-backup:R13 (the job itself may be what started the app)
+    @Test
+    public void appStart_jobStillThere_leavesItAlone() {
+        changeAt(0);
+        JobInfo job = pendingBackup(jobs);
+        now[0] = T0 + 5 * MINUTE;
+
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+
+        assertThat(pendingBackup(jobs)).isSameInstanceAs(job);
+    }
+
+    // SPEC:auto-config-backup:R13 (a failure does not count as a change)
+    @Test
+    public void appStart_afterAFailedRun_doesNotRetry() {
+        changeAt(0);
+        jobs.cancelAll();
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+        assertThat(pendingBackup(jobs)).isNull();
+
+        // That run wrote its backup; the change waiting now came after it.
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.RETENTION_FAILED);
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+        assertThat(pendingBackup(jobs)).isNotNull();
+    }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void appStart_nothingWaitingOrFeatureOff_schedulesNothing() {
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+        assertThat(pendingBackup(jobs)).isNull();
+
+        changeAt(0);
+        jobs.cancelAll();
+        prefs.edit().putBoolean(AutoBackupPrefs.KEY_ENABLED, false).commit();
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+        assertThat(pendingBackup(jobs)).isNull();
+    }
+
     @Test
     public void delayMillis_neverNegative() {
         assertThat(AutoBackupScheduler.delayMillis(T0, T0)).isEqualTo(AutoBackupScheduler.DEBOUNCE_MS);

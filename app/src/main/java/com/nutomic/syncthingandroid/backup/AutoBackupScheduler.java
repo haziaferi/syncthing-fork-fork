@@ -117,6 +117,29 @@ public final class AutoBackupScheduler {
         }
     }
 
+    /**
+     * Schedules the job again when the app starts with a change waiting and no job: a force stop
+     * cancels the app's jobs. A job that is there is left alone, as it may be what started the
+     * app. A failed run also leaves its change waiting without a job, and is not retried on its
+     * own (spec R13).
+     */
+    public static void rescheduleAfterForceStop(Context context, Clock clock) {
+        if (pendingChangeAt(context) == 0L) {
+            return;
+        }
+        JobScheduler jobScheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        for (JobInfo job : jobScheduler.getAllPendingJobs()) {
+            if (job.getId() == JOB_ID) {
+                return;
+            }
+        }
+        AutoBackupPrefs.Failure failure = currentFailure(PreferenceManager.getDefaultSharedPreferences(context));
+        // After RETENTION_FAILED the run did write its backup, so the change is a newer one.
+        if (failure == null || failure.reason == AutoBackupPrefs.FailureReason.RETENTION_FAILED) {
+            scheduleIfPending(context, clock);
+        }
+    }
+
     /** The last failure, or null when a backup succeeded since. */
     @Nullable
     private static AutoBackupPrefs.Failure currentFailure(SharedPreferences prefs) {
