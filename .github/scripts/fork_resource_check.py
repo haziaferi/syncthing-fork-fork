@@ -2,7 +2,7 @@
 """Keep the fork's own resources inside the app-wide ui design spec.
 
 Rules: emoji, all-caps, wording (R17), term (R18), text-size (R07), font-size (R07),
-colour-literal (R10), upstream-res (R41).
+colour-literal (R10), emoji-string (R11), upstream-res (R41).
 
 Usage: fork_resource_check.py [--write-baseline] [--base <git-ref>] [--branch <name>]
 Exits 0 when clean, 1 with one line per finding, 2 when the base ref cannot be diffed.
@@ -12,9 +12,12 @@ spelling, menu paths, "phone" against "device", a path without its root, and R18
 in Italian.
 
 The count rules fail when a file's count is above its baseline, below it (lower the
-baseline with --write-baseline) or the file is gone. On sync/upstream-* branches the
-count comparison is skipped, because the baseline is rewritten in the same sync PR;
-string rules and upstream-res still run.
+baseline with --write-baseline) or the file is gone. Colours may be written out only in
+res/values*/colors*.xml and in the Kotlin theme packages. A drawable that is always
+tinted can take @android:color/white. A size behind @dimen is not seen.
+
+On sync/upstream-* branches the count comparison is skipped, because the baseline is
+rewritten in the same sync PR; string rules and upstream-res still run.
 """
 import argparse
 import html
@@ -29,7 +32,7 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parents[2]
 RES = "app/src/main/res"
 BASELINE = ".github/fork-resource-baseline.txt"
-COUNT_RULES = ("text-size", "font-size", "colour-literal")
+COUNT_RULES = ("text-size", "font-size", "colour-literal", "emoji-string")
 
 
 class Finding(NamedTuple):
@@ -123,18 +126,41 @@ def check_strings(path):
 
 # --- count rules ----------------------------------------------------------
 
+_HEX = r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})"
 _TEXT_SIZE_RE = re.compile(r'android:textSize="\s*[0-9.]+\s*(?:sp|dp|px)"')
-_HEX_RE = re.compile(r"#[0-9a-fA-F]{6,8}")
-_FONT_SIZE_RE = re.compile(r"fontSize\s*=")
-_COLOR_KT_RE = re.compile(r"Color\(0x")
+_HEX_RE = re.compile(r"""["'>]\s*%s\s*["'<]""" % _HEX)
+# In res/values*, only a style's or theme's <item> sets a size or colour; <color> names one.
+_STYLE_TEXT_SIZE_RE = re.compile(r'<item\b[^>]*\bname="android:textSize"[^>]*>\s*[0-9.]+\s*(?:sp|dp|px)\s*</item>')
+_STYLE_HEX_RE = re.compile(r"<item\b[^>]*>\s*%s\s*</item>" % _HEX)
+_FONT_SIZE_RE = re.compile(r"\bfontSize\s*=(?!=)|(?<!val )(?<!var )\btextSize\s*=(?!=)|\bset(?:TextView)?TextSize\(")
+# Transparent and Unspecified are no colour, and Color.red(c) only reads one, so they are not listed.
+_COLOUR_NAMES = "Black White Red Green Blue Yellow Cyan Magenta Gray DarkGray LightGray"
+_COLOR_CODE_RE = re.compile(
+    r"\bColor\(0x|\bset\w*Color\w*\(\s*0x|\bColor\.(?:parseColor|rgb|argb|hsv|HSVToColor)\("
+    r"|\bColor\.(?:%s|DKGRAY|LTGRAY)\b" % "|".join((_COLOUR_NAMES + " " + _COLOUR_NAMES.upper()).split())
+)
 
 
 def _read(path):
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+_NAMED_STRING_RE = re.compile(r'<(string|string-array|plurals)\s+name="([^"]+)"[^>]*>(.*?)</\1>', re.DOTALL)
+_STRING_USE_RE = re.compile(r"(?:\bR\.(?:string|array|plurals)\.|@(?:string|array|plurals)/)(\w+)")
+
+
+def emoji_strings(res):
+    """Names of upstream's strings whose English text holds an emoji or symbol."""
+    path = res / "values/strings.xml"
+    source = _COMMENT_RE.sub("", _read(path)) if path.exists() else ""
+    return {
+        m.group(2) for m in _NAMED_STRING_RE.finditer(source)
+        if any(_is_emoji_char(c) for c in _unescape(m.group(3)))
+    }
+
+
 def count_literals(root):
-    """Count size and colour literals per (rule, posix path relative to root)."""
+    """Count literals and uses of emoji strings per (rule, posix path relative to root)."""
     root = Path(root)
     counts = {}
 
@@ -148,13 +174,27 @@ def count_literals(root):
             text = _read(path)
             add("text-size", path, len(_TEXT_SIZE_RE.findall(text)))
             add("colour-literal", path, len(_HEX_RE.findall(text)))
+    for path in sorted([*res.glob("drawable*/*.xml"), *res.glob("color*/*.xml")]):
+        add("colour-literal", path, len(_HEX_RE.findall(_read(path))))
+    for path in sorted(res.glob("values*/*.xml")):
+        if path.name.startswith("colors"):
+            continue
+        text = _read(path)
+        add("text-size", path, len(_STYLE_TEXT_SIZE_RE.findall(text)))
+        add("colour-literal", path, len(_STYLE_HEX_RE.findall(text)))
     java = root / "app/src/main/java"
-    for path in sorted(java.rglob("*.kt")):
+    code = sorted([*java.rglob("*.kt"), *java.rglob("*.java")])
+    for path in code:
         if "theme" in path.relative_to(java).parts[:-1]:
             continue
         text = _read(path)
         add("font-size", path, len(_FONT_SIZE_RE.findall(text)))
-        add("colour-literal", path, len(_COLOR_KT_RE.findall(text)))
+        add("colour-literal", path, len(_COLOR_CODE_RE.findall(text)))
+    emoji = emoji_strings(res)
+    if emoji:
+        manifest = root / "app/src/main/AndroidManifest.xml"
+        for path in [*code, *sorted(res.rglob("*.xml")), *([manifest] if manifest.exists() else [])]:
+            add("emoji-string", path, sum(name in emoji for name in _STRING_USE_RE.findall(_read(path))))
     return counts
 
 

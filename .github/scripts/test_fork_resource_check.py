@@ -212,6 +212,93 @@ class CountLiteralsTest(unittest.TestCase):
         self.assertEqual(counts[("colour-literal", "app/src/main/java/com/x/A.kt")], 1)
         self.assertFalse(any("theme" in path for _, path in counts))
 
+    def counts(self, files):
+        """count_literals() over the given files (path below app/src/main -> text)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in files.items():
+                path = Path(tmp) / "app/src/main" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            return {(rule, path[len("app/src/main/"):]): n for (rule, path), n in frc.count_literals(tmp).items()}
+
+    # SPEC:ui-design:R07, SPEC:ui-design:R10
+    def test_counts_styles_drawables_and_colour_lists(self):
+        counts = self.counts({
+            "res/values/styles.xml":
+                '<style name="A"><item name="android:textSize">13sp</item>\n'
+                '<item name="android:textColor">#FFF</item></style>',
+            "res/drawable/a.xml": '<shape><solid android:color="#80000000"/></shape>',
+            "res/drawable-night/b.xml": '<vector android:tint="#fff"/>',
+            "res/color/c.xml": '<selector><item android:color="#1565C0"/></selector>',
+        })
+        self.assertEqual(counts, {
+            ("text-size", "res/values/styles.xml"): 1,
+            ("colour-literal", "res/values/styles.xml"): 1,
+            ("colour-literal", "res/drawable/a.xml"): 1,
+            ("colour-literal", "res/drawable-night/b.xml"): 1,
+            ("colour-literal", "res/color/c.xml"): 1,
+        })
+
+    # SPEC:ui-design:R07, SPEC:ui-design:R10
+    def test_does_not_count_resources_that_name_a_role(self):
+        self.assertEqual(self.counts({
+            "res/values/colors_fork.xml": '<color name="a">#0f8ecc</color>',
+            "res/values/styles.xml":
+                '<item name="android:textColor">?attr/colorOnSurface</item>\n'
+                '<item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>',
+            "res/drawable/a.xml": '<!-- see #1234 -->\n<vector android:tint="?attr/colorPrimary">'
+                                  '<path android:fillColor="@android:color/white"/></vector>',
+            "res/color/c.xml": '<selector><item android:color="@color/a"/></selector>',
+        }), {})
+
+    # SPEC:ui-design:R07, SPEC:ui-design:R10
+    def test_counts_colours_and_sizes_set_in_code(self):
+        counts = self.counts({
+            "java/com/x/A.java":
+                'v.setTextColor(Color.parseColor("#ff0000"));\n'
+                'v.setBackgroundColor(0xFF112233);\n'
+                'v.setTextColor(Color.RED);\n'
+                'v.setTextSize(13);\n',
+            "java/com/x/B.kt": "Surface(color = Color.White) { view.textSize = 13f }\n",
+        })
+        self.assertEqual(counts, {
+            ("colour-literal", "java/com/x/A.java"): 3,
+            ("font-size", "java/com/x/A.java"): 1,
+            ("colour-literal", "java/com/x/B.kt"): 1,
+            ("font-size", "java/com/x/B.kt"): 1,
+        })
+
+    # SPEC:ui-design:R07, SPEC:ui-design:R10
+    def test_does_not_count_roles_and_reads_in_code(self):
+        self.assertEqual(self.counts({
+            "java/com/x/A.java":
+                "v.setTextColor(ContextCompat.getColor(c, R.color.text_red));\n"
+                "int red = Color.red(colour);\n",
+            "java/com/x/B.kt":
+                "Surface(color = Color.Transparent) { Text(color = MaterialTheme.colorScheme.error) }\n"
+                "val textSize = style.fontSize\n",
+            "java/com/x/theme/mcu/C.java": "int c = Color.rgb(1, 2, 3);\n",
+        }), {})
+
+    # SPEC:ui-design:R11
+    def test_counts_uses_of_upstream_strings_with_emoji(self):
+        counts = self.counts({
+            "res/values/strings.xml":
+                '<resources><string name="warn">\u26a0 Careful</string><string name="warn_more">Careful</string>\n'
+                '<string-array name="steps"><item>One \u2192 two</item></string-array></resources>',
+            "java/com/x/A.kt": "Text(stringResource(R.string.warn)); Text(stringResource(R.string.warn_more))\n",
+            "java/com/x/B.java": "getResources().getStringArray(R.array.steps);\n",
+            "res/layout/a.xml": '<TextView android:text="@string/warn"/>',
+            "res/layout/b.xml": '<TextView android:text="@string/warn_more"/>',
+            "AndroidManifest.xml": '<activity android:label="@string/warn"/>',
+        })
+        self.assertEqual(counts, {
+            ("emoji-string", "java/com/x/A.kt"): 1,
+            ("emoji-string", "java/com/x/B.java"): 1,
+            ("emoji-string", "res/layout/a.xml"): 1,
+            ("emoji-string", "AndroidManifest.xml"): 1,
+        })
+
 
 if __name__ == "__main__":
     unittest.main()
