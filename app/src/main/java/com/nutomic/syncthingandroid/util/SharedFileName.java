@@ -24,6 +24,9 @@ public final class SharedFileName {
     /** Whatever follows the last dot counts as part of the name if it is longer than this. */
     private static final int MAX_EXTENSION_LENGTH = 32;
 
+    /** What Android calls a file it cannot identify. */
+    private static final String UNKNOWN_TYPE = "application/octet-stream";
+
     private static long sLastNumber = 0;
 
     private SharedFileName() {
@@ -90,7 +93,8 @@ public final class SharedFileName {
     }
 
     private static String addMissingExtension(String name, ContentResolver resolver, Uri uri) {
-        if (extensionDot(name) >= 0) {
+        int dot = extensionDot(name);
+        if (dot >= 0 && hasLetter(name, dot + 1)) {
             return name;
         }
         String type = null;
@@ -99,12 +103,26 @@ public final class SharedFileName {
         } catch (RuntimeException e) {
             Log.w(TAG, "No type for a shared file", e);
         }
+        if (dot >= 0 && UNKNOWN_TYPE.equals(type)) {
+            // "archive.7z.001": the number may well be the extension.
+            return name;
+        }
         String extension = type == null
                 ? null : MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
         if (extension == null) {
             return name;
         }
         return name.endsWith(".") ? name + extension : name + "." + extension;
+    }
+
+    /** False for the end of a version, a date or a time, as in "Report 3.5". */
+    private static boolean hasLetter(String name, int start) {
+        for (int i = start; i < name.length(); i++) {
+            if (Character.isLetter(name.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Index of the dot before the extension, or -1 if {@code name} has no extension. */

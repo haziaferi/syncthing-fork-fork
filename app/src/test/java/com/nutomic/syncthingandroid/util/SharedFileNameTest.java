@@ -195,6 +195,26 @@ public class SharedFileNameTest {
     }
 
     @Test
+    public void endingWithoutALetter_isNoExtension() {
+        provider.type = "image/jpeg";
+        for (String name : new String[]{"Report 3.5", "Scan 26.12.2026", "Photo at 10.15.32"}) {
+            provider.answerName(name);
+
+            assertWithMessage("display name <%s>", name).that(nameOf(CONTENT)).isEqualTo(name + ".jpg");
+        }
+    }
+
+    @Test
+    public void numberedPart_ofAnUnidentifiedFile_isKept() {
+        shadowOf(MimeTypeMap.getSingleton())
+                .addExtensionMimeTypeMapping("bin", "application/octet-stream");
+        provider.answerName("archive.7z.001");
+        provider.type = "application/octet-stream";
+
+        assertThat(nameOf(CONTENT)).isEqualTo("archive.7z.001");
+    }
+
+    @Test
     public void trailingDot_isNotDoubled() {
         provider.answerName("holiday.");
         provider.type = "image/jpeg";
@@ -280,6 +300,13 @@ public class SharedFileNameTest {
         provider.answerName(Strings.repeat("a", 251) + ".txt");
 
         assertThat(nameOf(CONTENT)).isEqualTo(Strings.repeat("a", 250) + ".txt");
+    }
+
+    @Test
+    public void longName_keepsTheNumberOfItsPart() {
+        provider.answerName(Strings.repeat("a", 300) + ".001");
+
+        assertThat(nameOf(CONTENT)).isEqualTo(Strings.repeat("a", 250) + ".001");
     }
 
     @Test
