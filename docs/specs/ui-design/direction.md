@@ -2,7 +2,7 @@
 
 The app-wide design pass reads this file first and never re-raises a note it records. The purpose profile is in `purpose-map.md`, beside it. The rules built on these rulings are in `SPEC.md`.
 
-Pass count: 2 (started 2026-11-25; the backup screen was critiqued by three independent passes plus a confirmation pass the same day, with working files in `build-logs/ui-critique-2026-11-25/`).
+Pass count: 2 (started 2026-11-25; the backup screen was critiqued by three independent passes plus a confirmation pass the same day; the working files are not in the repository).
 
 ## Rulings, 2026-11-25
 
@@ -54,15 +54,15 @@ Source: the launcher icon (`res/mipmap-xxxhdpi/ic_launcher.png`), blues around `
 |---|---|---|---|---|---|
 | surface | `#f6fafd` | — | `#0f1416` | — | the ground |
 | text | `#0b2230` | 15.6:1 | `#dfe8ee` | 14.9:1 | all body text |
-| primary | `#005b86` | 7.0:1 | `#39a8e7` | 7.0:1 | buttons, links, running state; white label on it 7.0:1 (light), surface label 7.0:1 (dark); moved on 2026-11-26 to `#004872` / `#68ccff` for 7:1 on dialog backgrounds (SPEC R05) |
+| primary | `#005b86` | 7.0:1 | `#39a8e7` | 7.0:1 | buttons, links, running state; white label on it 7.4:1 (light), surface label 7.0:1 (dark); moved on 2026-11-26 to `#004872` / `#68ccff` for 7:1 on dialog backgrounds (SPEC R05) |
 | muted | `#485861` | 7.0:1 | `#8ea2ae` | 7.0:1 | secondary text, the paused-by-rules state; moved on 2026-12-02 to `#3c4b54` / `#a8bdc9` for 7:1 on every container (SPEC R05, R36) |
-| warning | `#b78a00` | 3.0:1 | `#ffc107` | 11.4:1 | icons only in light mode; never text there; moved on 2026-12-02 to `#a47b00` (light) for 7:1 on every container (SPEC R05, R36) |
+| warning | `#b78a00` | 3.0:1 | `#ffc107` | 11.4:1 | icons only in light mode; never text there; moved on 2026-12-02 to `#a47b00` (light) for 3:1 on every container (SPEC R05, R36) |
 | error | `#b00014` | 7.0:1 | `#ff746a` | 7.0:1 | fault icon and fault text; moved on 2026-12-02 to `#970010` / `#ffa197` for 7:1 on every container (SPEC R05, R36) |
-| success | `#247a3c` | 5.1:1 | `#2e7d32` | 3.6:1 | icons only; moved on 2026-12-02 to `#277c3e` / `#38863b` for 7:1 on every container (SPEC R05, R36) |
-| brand mark | `#0f8ecc` | 3.6:1 | `#0f8ecc` | 4.9:1 | the logo only |
+| success | `#247a3c` | 5.1:1 | `#2e7d32` | 3.6:1 | icons only; moved on 2026-12-02 to `#277c3e` / `#38863b` for 3:1 on every container (SPEC R05, R36) |
+| brand mark | `#0f8ecc` | 3.5:1 | `#0f8ecc` | 5.1:1 | the logo only |
 
 Checks:
 - Colour-vision separation between the status roles (info/primary, muted, warning, error, success), worst pair CIEDE2000 after simulation: light 10.3 (error/success, deuteranopia), dark 14.3 (error/success, protanopia). The floor is 10. Tritanopia is not held to the floor (light info/success 7.4); the icon shape separates those states.
 - Harmony: split-complementary, template fit 0.80 (heuristic).
 - Screen fitness: all convention checks pass. The Sci-Fin project's outdoor and vivid-headroom rules are reported for information only. Under them, warning and secondary sit under 7:1 outdoors, and primary and accent sit near the gamut edge.
-- The full Material 3 scheme (containers, outline, surface steps) is generated from seed `#0f8ecc` with Material Color Utilities at contrast level 0.5, and the roles above are pinned over it. The generated containers are checked again when the scheme is built (implementation plan).
+- The full Material 3 scheme (containers, outline) is generated from seed `#0f8ecc` with Material Color Utilities at contrast level 0.5, and the roles above and, since 2026-12-02, the surface steps are pinned over it (SPEC R05). `BrandSchemeTest` and `ContainerContrastTest` check the result.
