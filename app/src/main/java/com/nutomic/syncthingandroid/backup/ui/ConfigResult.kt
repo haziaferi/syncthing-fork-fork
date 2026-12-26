@@ -42,6 +42,7 @@ object ConfigResults {
         ConfigArchive.Check.OK -> ConfigResult.Done
         ConfigArchive.Check.CANNOT_OPEN -> ConfigResult.WrongPassword
         ConfigArchive.Check.MISSING_ZIP -> ConfigResult.Failed(null)
+        ConfigArchive.Check.DAMAGED,
         ConfigArchive.Check.MISSING_REQUIRED_ENTRY,
         ConfigArchive.Check.NOT_ENCRYPTED_BUT_PASSWORD_SET -> ConfigResult.Failed(FailureReason.CHECK_FAILED)
     }

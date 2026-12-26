@@ -59,12 +59,16 @@ object AutoBackupStatus {
     }
 
     /**
-     * True when the failure is newer than [lastSuccess], or, for RETENTION_FAILED, as new (the
-     * writer records that run's success and the retention failure at one time).
+     * True when no backup has succeeded since the failure, whatever the clock said at either
+     * time: a last success recorded while the clock was ahead must not hide it. Otherwise, as for
+     * a failure an earlier version stored, true when the failure is newer than [lastSuccess], or,
+     * for RETENTION_FAILED, as new (the writer records that run's success and the retention
+     * failure at one time).
      */
     @JvmStatic
     fun isCurrent(lastSuccess: Long, failure: Failure): Boolean =
-        if (failure.reason == FailureReason.RETENTION_FAILED) failure.timeMillis >= lastSuccess
+        if (failure.afterSuccess == lastSuccess) true
+        else if (failure.reason == FailureReason.RETENTION_FAILED) failure.timeMillis >= lastSuccess
         else failure.timeMillis > lastSuccess
 
     /** Null unless the failure is current ([isCurrent]). */

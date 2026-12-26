@@ -67,10 +67,11 @@ public final class ConfigImporter {
         @Nullable
         public final AutoBackupPrefs.FailureReason reason;
 
+        /** An archive that was read, but is not a whole and usable backup. */
         ImportException(List<String> problems) {
             super(String.join("; ", problems));
             this.problems = Collections.unmodifiableList(new ArrayList<>(problems));
-            this.reason = null;
+            this.reason = AutoBackupPrefs.FailureReason.CHECK_FAILED;
         }
 
         ImportException(String problem) {
@@ -84,9 +85,9 @@ public final class ConfigImporter {
         }
     }
 
-    /** OUT_OF_SPACE for an archive that does not fit or a full disk while extracting, else null. */
+    /** OUT_OF_SPACE for an archive that does not fit or a full disk while copying or extracting it, else null. */
     @Nullable
-    static AutoBackupPrefs.FailureReason extractFailureReason(IOException e) {
+    public static AutoBackupPrefs.FailureReason extractFailureReason(IOException e) {
         boolean full = e instanceof ConfigArchive.NotEnoughSpaceException
                 || (e.getMessage() != null && e.getMessage().contains("ENOSPC"));
         return full ? AutoBackupPrefs.FailureReason.OUT_OF_SPACE : null;
@@ -96,12 +97,21 @@ public final class ConfigImporter {
     }
 
     /**
+     * The staging folder of a restore this process has yet to commit, or null. Finishing an
+     * earlier rollback in the meantime must not delete it. One that a restore gave up on before
+     * its commit stays until the next restore or the next start of the app.
+     */
+    @Nullable
+    private static volatile File sStagingInUse;
+
+    /**
      * Extracts the archive into a fresh {@code filesDir/import-staging} and checks it.
      * Live files are never touched. On failure the staging folder is removed and every
      * problem found is reported at once.
      */
     public static Staged stage(File zip, String password, File filesDir) throws ImportException {
         File stagingDir = new File(filesDir, STAGING_DIR);
+        sStagingInUse = stagingDir;
         deleteQuietly(stagingDir);
         if (!stagingDir.mkdirs()) {
             throw new ImportException("Cannot create staging folder " + stagingDir);
@@ -110,7 +120,10 @@ public final class ConfigImporter {
             ConfigArchive.extractAll(zip, password, stagingDir);
         } catch (IOException e) {
             deleteQuietly(stagingDir);
-            throw new ImportException("Cannot extract the archive: " + e.getMessage(), extractFailureReason(e));
+            // The phone is not full, so the archive is damaged: the password was checked before.
+            AutoBackupPrefs.FailureReason full = extractFailureReason(e);
+            throw new ImportException("Cannot extract the archive: " + e.getMessage(),
+                    full != null ? full : AutoBackupPrefs.FailureReason.CHECK_FAILED);
         }
 
         List<String> problems = new ArrayList<>();
@@ -237,6 +250,7 @@ public final class ConfigImporter {
      */
     public static void commit(Staged staged, File filesDir, SharedPreferences prefs, Mover mover,
                               String keepPassword) throws ImportException {
+        sStagingInUse = null;
         Map<String, ?> prefsBefore = new HashMap<>(prefs.getAll());
         File rollbackDir = new File(filesDir, ROLLBACK_DIR);
         if (new File(rollbackDir, COMMIT_MARKER).exists()) {
@@ -244,18 +258,37 @@ public final class ConfigImporter {
             deleteQuietly(staged.dir);
             throw new ImportException("An earlier import could not be rolled back completely; see the log");
         }
+        // With a staged file gone, the live one would be moved aside and nothing take its place.
+        for (String name : itemsToReplace(staged)) {
+            boolean expected = staged.hasIndex || !name.equals(Constants.INDEX_DB_FOLDER);
+            if (expected && !new File(staged.dir, name).exists()) {
+                deleteQuietly(staged.dir);
+                throw new ImportException("The extracted " + name + " is gone");
+            }
+        }
         deleteQuietly(rollbackDir);
         try {
+            // The previous config and keys are deleted once the swap is done, so the new ones must
+            // be on disk before it starts. Not the index: it can be GBs, and can be rebuilt.
+            for (String name : itemsToReplace(staged)) {
+                if (!name.equals(Constants.INDEX_DB_FOLDER)) {
+                    ConfigArchive.syncToDisk(new File(staged.dir, name));
+                }
+            }
             if (!rollbackDir.mkdirs()) {
                 throw new IOException("Cannot create " + rollbackDir);
             }
             // The marker is written last, so it never exists without the prefs snapshot.
-            ConfigArchive.writePrefs(prefsBefore, new File(rollbackDir, PREFS_SNAPSHOT));
-            writeEmpty(new File(rollbackDir, COMMIT_MARKER));
+            File snapshot = new File(rollbackDir, PREFS_SNAPSHOT);
+            ConfigArchive.writePrefs(prefsBefore, snapshot);
+            ConfigArchive.syncToDisk(snapshot);
+            File marker = new File(rollbackDir, COMMIT_MARKER);
+            writeEmpty(marker);
+            ConfigArchive.syncToDisk(marker);
         } catch (IOException e) {
             deleteQuietly(rollbackDir);
             deleteQuietly(staged.dir);
-            throw new ImportException("Cannot prepare the rollback folder: " + e.getMessage());
+            throw new ImportException("Cannot prepare the swap: " + e.getMessage(), extractFailureReason(e));
         }
 
         List<String> moved = new ArrayList<>();
@@ -358,7 +391,10 @@ public final class ConfigImporter {
      */
     public static boolean recoverInterruptedImport(File filesDir, SharedPreferences prefs) {
         File rollbackDir = new File(filesDir, ROLLBACK_DIR);
-        deleteQuietly(new File(filesDir, STAGING_DIR));
+        File stagingDir = new File(filesDir, STAGING_DIR);
+        if (!stagingDir.equals(sStagingInUse)) {
+            deleteQuietly(stagingDir);
+        }
         deleteQuietly(new File(filesDir, TRASH_DIR));
         if (!new File(rollbackDir, COMMIT_MARKER).exists()) {
             deleteQuietly(rollbackDir);

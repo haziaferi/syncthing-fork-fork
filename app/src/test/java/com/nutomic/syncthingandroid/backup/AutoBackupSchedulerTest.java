@@ -90,6 +90,88 @@ public class AutoBackupSchedulerTest {
         }
     }
 
+    /** A restore reports each of its settings as a change, and Android limits calls to schedule(). */
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void changesInOneBurst_scheduleTheJobOnce() {
+        changeAt(0);
+        JobInfo first = pendingBackup(jobs);
+        now[0] += 500;
+        AutoBackupScheduler.onPreferenceChanged(context, prefs, Constants.PREF_RUN_ON_WIFI, clock);
+        assertThat(pendingBackup(jobs)).isSameInstanceAs(first);
+
+        // A change after the burst still moves the job on.
+        now[0] += 1000;
+        AutoBackupScheduler.onPreferenceChanged(context, prefs, Constants.PREF_RUN_ON_WIFI, clock);
+        assertThat(pendingBackup(jobs)).isNotSameInstanceAs(first);
+        assertThat(pendingBackup(jobs).getMinLatencyMillis()).isEqualTo(AutoBackupScheduler.DEBOUNCE_MS);
+    }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void changeWithNoJobLeft_schedulesIt() {
+        changeAt(0);
+        jobs.cancelAll();
+        now[0] += 500;
+        AutoBackupScheduler.onPreferenceChanged(context, prefs, Constants.PREF_RUN_ON_WIFI, clock);
+        assertThat(pendingBackup(jobs)).isNotNull();
+    }
+
+    /** Force-stopping the app cancels its jobs; the waiting change stays recorded. */
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void appStart_waitingChangeWithoutAJob_schedulesIt() {
+        changeAt(0);
+        jobs.cancelAll();
+        now[0] = T0 + 55 * MINUTE;
+
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+
+        JobInfo job = pendingBackup(jobs);
+        assertThat(job).isNotNull();
+        assertThat(job.getMinLatencyMillis()).isEqualTo(5 * MINUTE);
+    }
+
+    // SPEC:auto-config-backup:R13 (the job itself may be what started the app)
+    @Test
+    public void appStart_jobStillThere_leavesItAlone() {
+        changeAt(0);
+        JobInfo job = pendingBackup(jobs);
+        now[0] = T0 + 5 * MINUTE;
+
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+
+        assertThat(pendingBackup(jobs)).isSameInstanceAs(job);
+    }
+
+    // SPEC:auto-config-backup:R13 (a failure does not count as a change)
+    @Test
+    public void appStart_afterAFailedRun_doesNotRetry() {
+        changeAt(0);
+        jobs.cancelAll();
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+        assertThat(pendingBackup(jobs)).isNull();
+
+        // That run wrote its backup; the change waiting now came after it.
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.RETENTION_FAILED);
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+        assertThat(pendingBackup(jobs)).isNotNull();
+    }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void appStart_nothingWaitingOrFeatureOff_schedulesNothing() {
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+        assertThat(pendingBackup(jobs)).isNull();
+
+        changeAt(0);
+        jobs.cancelAll();
+        prefs.edit().putBoolean(AutoBackupPrefs.KEY_ENABLED, false).commit();
+        AutoBackupScheduler.rescheduleAfterForceStop(context, clock);
+        assertThat(pendingBackup(jobs)).isNull();
+    }
+
     @Test
     public void delayMillis_neverNegative() {
         assertThat(AutoBackupScheduler.delayMillis(T0, T0)).isEqualTo(AutoBackupScheduler.DEBOUNCE_MS);
@@ -213,6 +295,17 @@ public class AutoBackupSchedulerTest {
 
         assertThat(AutoBackupScheduler.backupAfterFix(context, clock, false)).isFalse();
         assertThat(pendingBackup(jobs)).isNull();
+    }
+
+    /** The clock was a month ahead when the last backup succeeded, and is right again. */
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void backupAfterFix_lastSuccessInTheFuture_schedulesAtOnce() {
+        AutoBackupPrefs.recordSuccess(prefs, T0 + 30 * 24 * 60 * MINUTE, "hash");
+        AutoBackupPrefs.recordFailure(prefs, T0, AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+
+        assertThat(AutoBackupScheduler.backupAfterFix(context, clock, true)).isTrue();
+        assertThat(pendingBackup(jobs)).isNotNull();
     }
 
     // SPEC:auto-config-backup:R13 ("returning from a fix" row: only while the failure is current)

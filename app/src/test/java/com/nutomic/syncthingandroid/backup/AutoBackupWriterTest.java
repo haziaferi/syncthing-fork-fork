@@ -8,8 +8,10 @@ import android.content.SharedPreferences;
 import androidx.preference.PreferenceManager;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.nutomic.syncthingandroid.backup.ui.AutoBackupStatus;
 import com.nutomic.syncthingandroid.service.Constants;
 import com.nutomic.syncthingandroid.util.ConfigArchive;
+import com.nutomic.syncthingandroid.util.ConfigArchiveTest;
 import com.nutomic.syncthingandroid.util.ConfigImporter;
 import com.nutomic.syncthingandroid.util.ConfigImporterTest;
 
@@ -46,7 +48,7 @@ public class AutoBackupWriterTest {
     private static final long T0 = 1763900000000L;
     private static final long MINUTE = 60 * 1000L;
 
-    private static final AutoBackupWriter.ZipWriter REAL = ConfigArchive::writeZip;
+    private static final AutoBackupWriter.ZipWriter REAL = ConfigArchive::writeZipDirect;
 
     /** Writes the real archive, then cuts it to half its length. */
     private static final AutoBackupWriter.ZipWriter TRUNCATING = (target, paths, password) -> {
@@ -245,6 +247,24 @@ public class AutoBackupWriterTest {
         assertNoTmp(defaultFolder);
     }
 
+    // SPEC:auto-config-backup:R10
+    @Test
+    public void run_damagedKeyOrSettings_keepsExistingBackups() throws Exception {
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+        Map<String, byte[]> before = contents(defaultFolder);
+        for (String entry : new String[]{Constants.PRIVATE_KEY_FILE, Constants.SHARED_PREFS_FILE}) {
+            changeSetting(entry);
+
+            assertThat(run((target, paths, password) -> {
+                ConfigArchive.writeZipDirect(target, paths, password);
+                ConfigArchiveTest.damageEntry(target, entry);
+            })).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+
+            assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.CHECK_FAILED);
+            assertSameContents(before, defaultFolder);
+        }
+    }
+
     // SPEC:auto-config-backup:R11
     @Test
     public void run_withSixBackups_leavesFiveAndOwnFilesOnly() throws Exception {
@@ -351,6 +371,44 @@ public class AutoBackupWriterTest {
         assertThat(BackupFolder.list(defaultFolder)).hasSize(1);
     }
 
+    // SPEC:ui-design:R30 (the row shows while the last backup failed, not after a run that found it done)
+    @Test
+    public void run_unchangedContentAfterAFixedFailure_clearsTheFailure() {
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+        now[0] += MINUTE;
+        assertThat(writer(false, REAL).run()).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS);
+
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.SKIPPED_UNCHANGED);
+
+        assertThat(AutoBackupPrefs.lastFailure(prefs)).isNull();
+    }
+
+    // SPEC:ui-design:R30 (a skipped run removes no old backup)
+    @Test
+    public void run_unchangedContent_keepsARetentionFailure() {
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+        AutoBackupPrefs.recordFailure(prefs, now[0], AutoBackupPrefs.FailureReason.RETENTION_FAILED);
+
+        assertThat(run(REAL)).isEqualTo(AutoBackupWriter.Outcome.SKIPPED_UNCHANGED);
+
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.RETENTION_FAILED);
+    }
+
+    // SPEC:auto-config-backup:R13 (out of space while writing)
+    @Test
+    public void run_fullPhoneAtTheSettingsCopy_isOutOfSpace() throws Exception {
+        // Nothing can be created in it, and it says the phone has nothing free.
+        File full = new File(tmp.newFile("full").getPath()) {
+            @Override public long getUsableSpace() { return 0; }
+        };
+        AutoBackupWriter onAFullPhone = new AutoBackupWriter(full, storage, prefs, clock, true, REAL);
+
+        assertThat(onAFullPhone.run()).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+    }
+
     // SPEC:auto-config-backup:R13 (a failure records its reason and leaves the backups untouched)
     @Test
     public void run_failureRows_recordReasonAndKeepBackups() throws Exception {
@@ -410,6 +468,56 @@ public class AutoBackupWriterTest {
         assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
         assertThat(AutoBackupPrefs.isEnabled(prefs)).isFalse();
         assertThat(BackupFolder.list(defaultFolder)).isEmpty();
+    }
+
+    /** The user removes the password while a run that started with it is still writing. */
+    // SPEC:auto-config-backup:R19
+    @Test
+    public void run_passwordRemovedMeanwhile_keepsThatFailure() {
+        assertThat(run((target, paths, password) -> {
+            ConfigArchive.writeZipDirect(target, paths, password);
+            now[0] += 1000;
+            prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "").commit();
+            AutoBackupScheduler.onPreferenceChanged(ApplicationProvider.getApplicationContext(), prefs,
+                    Constants.PREF_BACKUP_PASSWORD, clock);
+        })).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+
+        assertThat(AutoBackupPrefs.isEnabled(prefs)).isFalse();
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
+        assertThat(AutoBackupStatus.isCurrent(prefs.getLong(AutoBackupPrefs.KEY_LAST_SUCCESS, 0L),
+                AutoBackupPrefs.lastFailure(prefs))).isTrue();
+    }
+
+    // SPEC:auto-config-backup:R19 (as above, when that run then fails)
+    @Test
+    public void run_passwordRemovedMeanwhileThenFails_keepsThatFailure() {
+        assertThat(run((target, paths, password) -> {
+            prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "").commit();
+            AutoBackupScheduler.onPreferenceChanged(ApplicationProvider.getApplicationContext(), prefs,
+                    Constants.PREF_BACKUP_PASSWORD, clock);
+            throw new IOException("write failed: ENOSPC");
+        })).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
+
+        // With a password set again, a failure is recorded as before.
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "pw").commit();
+        assertThat(run((target, paths, password) -> {
+            throw new IOException("write failed: ENOSPC");
+        })).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+    }
+
+    // SPEC:auto-config-backup:R19 (as above, when the run finds its content already backed up)
+    @Test
+    public void clearFixedFailure_noPasswordSet_keepsPasswordRemoved() {
+        AutoBackupPrefs.recordFailure(prefs, now[0], AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "").commit();
+        AutoBackupPrefs.clearFixedFailure(prefs);
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
+
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "pw").commit();
+        AutoBackupPrefs.clearFixedFailure(prefs);
+        assertThat(AutoBackupPrefs.lastFailure(prefs)).isNull();
     }
 
     // SPEC:auto-config-backup:R19

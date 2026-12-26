@@ -73,6 +73,8 @@ class ConfigResultTest {
         assertThat(ConfigResults.fromCheck(ConfigArchive.Check.CANNOT_OPEN))
             .isEqualTo(ConfigResult.WrongPassword)
         assertThat(ConfigResults.fromCheck(ConfigArchive.Check.OK)).isEqualTo(ConfigResult.Done)
+        assertThat(ConfigResults.fromCheck(ConfigArchive.Check.DAMAGED))
+            .isEqualTo(ConfigResult.Failed(FailureReason.CHECK_FAILED))
         assertThat(ConfigResults.fromCheck(ConfigArchive.Check.MISSING_REQUIRED_ENTRY))
             .isEqualTo(ConfigResult.Failed(FailureReason.CHECK_FAILED))
         assertThat(ConfigResults.fromCheck(ConfigArchive.Check.NOT_ENCRYPTED_BUT_PASSWORD_SET))
