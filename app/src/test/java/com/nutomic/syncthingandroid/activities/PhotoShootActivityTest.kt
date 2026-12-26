@@ -20,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.SyncthingApp
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.status.GlanceSurfaces
@@ -191,5 +192,21 @@ class PhotoShootActivityTest {
 
         assertThat(camera.visibility).isEqualTo(View.GONE)
         assertThat(storage.visibility).isEqualTo(View.GONE)
+    }
+
+    // SPEC:ui-design:R44
+    @Test
+    fun accessAllowedInSettings_theNextDenialCountsAsTheFirst() {
+        val permissions = arrayOf(Manifest.permission.CAMERA, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val controller = open()
+        permissions.forEach { PermissionPrompt.blockedAfterDenial(controller.get(), it) }
+
+        controller.pause().stop()
+        shadowOf(app).grantPermissions(*permissions)
+        controller.restart().start().resume()
+
+        // Android takes both back and the user closes its new prompt.
+        shadowOf(app).denyPermissions(*permissions)
+        assertThat(permissions.filter { PermissionPrompt.blockedAfterDenial(controller.get(), it) }).isEmpty()
     }
 }
