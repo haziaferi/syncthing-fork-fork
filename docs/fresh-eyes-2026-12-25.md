@@ -6,7 +6,7 @@ How it was done: reviewers who had not seen the project read it by area, and a s
 
 ## Fixed
 
-Each pull request waits for the owner's approval.
+Each pull request is merged only with the owner's approval.
 
 | Pull request | What it fixes |
 |---|---|
@@ -19,7 +19,7 @@ Each pull request waits for the owner's approval.
 | [PR 54](https://github.com/haziaferi/syncthing-fork-fork/pull/54) | A restore after a failed one could delete the configuration and device keys; a failed export destroyed the old file; backups were not read back in full |
 | [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55) | The app accepted certificates other than Syncthing's own; phone-to-phone transfer could copy the private key; an unrelated option opened the Web GUI to the network |
 | [PR 56](https://github.com/haziaferi/syncthing-fork-fork/pull/56) | "Wi-Fi only" could sync over mobile data behind a VPN; a crash when Android refuses to describe a network; an unread Wi-Fi name kept Syncthing stopped |
-| [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57) (draft, for a decision) | At night, the run state in the toolbar was a coloured dot that could hardly be seen on light blue, and some toolbar and status bar icons were white on it; three Settings rows were written with capitals, unlike the rest |
+| [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57) | At night, the run state in the toolbar was a coloured dot that could hardly be seen, and some toolbar and status bar icons were white on light blue; the menu on the Log screen could not be read; "Running anyway" and "Paused by you" had the same icon; three Settings rows were written with capitals, unlike the rest. Changes ui-design R06, R11 and R41 |
 | [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58) | Dialogs that could not be scrolled at large text; back arrows announced as "Main Menu"; the Wi-Fi networks row asking for the wrong thing; a crash on an unknown theme or power source in a restored file |
 
 Three more came out of this audit and have their own descriptions: [PR 60](https://github.com/haziaferi/syncthing-fork-fork/pull/60) (onboarding no longer locks people out, and the Wi-Fi list asks for location all the time; decisions 7 and 8 below), [PR 61](https://github.com/haziaferi/syncthing-fork-fork/pull/61) (storage refused for good) and [PR 62](https://github.com/haziaferi/syncthing-fork-fork/pull/62) (two buttons that did nothing).
@@ -28,12 +28,9 @@ On 2026-12-26 each pull request was checked again as it will be after the ones b
 
 ### Merge order
 
-All are squash merges. The owner approved these ten, and they were merged on 2026-12-26 in this order: [PR 51](https://github.com/haziaferi/syncthing-fork-fork/pull/51), [PR 48](https://github.com/haziaferi/syncthing-fork-fork/pull/48), [PR 49](https://github.com/haziaferi/syncthing-fork-fork/pull/49), [PR 50](https://github.com/haziaferi/syncthing-fork-fork/pull/50), [PR 52](https://github.com/haziaferi/syncthing-fork-fork/pull/52), [PR 53](https://github.com/haziaferi/syncthing-fork-fork/pull/53), [PR 54](https://github.com/haziaferi/syncthing-fork-fork/pull/54), [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55), [PR 56](https://github.com/haziaferi/syncthing-fork-fork/pull/56) and [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58).
+All are squash merges. The owner approved these eleven, and they were merged on 2026-12-26 in this order: [PR 51](https://github.com/haziaferi/syncthing-fork-fork/pull/51), [PR 48](https://github.com/haziaferi/syncthing-fork-fork/pull/48), [PR 49](https://github.com/haziaferi/syncthing-fork-fork/pull/49), [PR 50](https://github.com/haziaferi/syncthing-fork-fork/pull/50), [PR 52](https://github.com/haziaferi/syncthing-fork-fork/pull/52), [PR 53](https://github.com/haziaferi/syncthing-fork-fork/pull/53), [PR 54](https://github.com/haziaferi/syncthing-fork-fork/pull/54), [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55), [PR 56](https://github.com/haziaferi/syncthing-fork-fork/pull/56), [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58) and [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57).
 
-Still open:
-
-1. [PR 60](https://github.com/haziaferi/syncthing-fork-fork/pull/60), then [PR 61](https://github.com/haziaferi/syncthing-fork-fork/pull/61), then [PR 62](https://github.com/haziaferi/syncthing-fork-fork/pull/62): each is built on the one before, and PR 60 on PR 52, PR 56 and PR 58. Merge `main` into each first: keeping an older version of a file there would undo fixes of PR 58.
-2. [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57), if wanted, after PR 51 and PR 48. Merge `main` into it, rewrite the resource baseline with `--write-baseline` (only `widget_toolbar.xml` may change, from 4 to 1), and add `primary_dark` to the sentence about `UpstreamColourOverrideTest` in `CLAUDE.md`.
+Still open: [PR 60](https://github.com/haziaferi/syncthing-fork-fork/pull/60), then [PR 61](https://github.com/haziaferi/syncthing-fork-fork/pull/61), then [PR 62](https://github.com/haziaferi/syncthing-fork-fork/pull/62): each is built on the one before, and PR 60 on PR 52, PR 56 and PR 58. Merge `main` into each first: keeping an older version of a file there would undo fixes of PR 58.
 
 All fixes were also built and tested as one app: every unit test passes and lint has 0 errors. A second review looked for faults that only the combination causes and found none in the app. The combined run first failed five screen tests because of what one test left behind for the next; the test helpers in [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55) and [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58) now clear it.
 
@@ -197,7 +194,7 @@ The same phones with all fixes in one build:
 | Sharing a file into the app opens the save dialog with the right name (nothing was saved) | passes | passes |
 | Export, export again, restore that export: Syncthing restarts, same keys, no temporary file left | passes | not run: no backup password is set there |
 | Leaving the app with Exit during a 2.5-minute export and opening it again: Syncthing waits, then starts by itself when the export ends ([PR 53](https://github.com/haziaferi/syncthing-fork-fork/pull/53)) | passes | not run |
-| Toolbar icon and status bar can be read ([PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57)) | by day | by night |
+| Toolbar icon and status bar can be read ([PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57), before its last changes) | by day | by night |
 
 After the shutdown, Status still says "stopped because of an error" (decision 19).
 
