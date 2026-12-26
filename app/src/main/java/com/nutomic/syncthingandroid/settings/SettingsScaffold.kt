@@ -29,7 +29,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.util.isTelevision
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,7 +97,7 @@ fun SettingsScaffold(
                         IconButton(onClick = { navigator.navigateBack() }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(id = R.string.back)
+                                contentDescription = stringResource(androidx.appcompat.R.string.abc_action_bar_up_description)
                             )
                         }
                     },

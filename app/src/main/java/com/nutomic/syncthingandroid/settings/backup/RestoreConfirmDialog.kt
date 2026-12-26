@@ -2,7 +2,9 @@ package com.nutomic.syncthingandroid.settings.backup
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -38,7 +40,8 @@ fun RestoreConfirmDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.fork_backup_restore_confirm_title)) },
         text = {
-            Column {
+            // Scrolls: at 200% text or in landscape the fields do not fit (SPEC:ui-design:R36).
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(model.body)
                 if (model.showPassword) {
                     OutlinedTextField(

@@ -156,7 +156,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 ### D-R08 · Metered, roaming and Wi-Fi name
 
-**Rule:** Metered, roaming and the Wi-Fi name are read from the network that counts (R07), as the table says. A missing location permission still hides the name and gives the existing "location unavailable" reason.
+**Rule:** Metered, roaming and the Wi-Fi name are read from the network that counts (R07), as the table says. A missing location permission still hides the name and gives the existing "location unavailable" reason; location that is on but allowed only while the app is open has its own reason (ui-design R21). Coming back to the Run conditions screen reads a hidden name again, as opening the app does.
 
 **Why:** `isActiveNetworkMetered()` describes the default network, which is not the Wi-Fi when a VPN or mobile data carries the traffic (#350, #345).
 
@@ -172,7 +172,7 @@ The app learns about network changes from the `CONNECTIVITY_ACTION` broadcast an
 
 **Acceptance:** Unit tests: an unmetered Wi-Fi with a metered default network runs under "unmetered Wi-Fi only"; a metered Wi-Fi does not; a whitelisted name runs, and a hidden name gives the location reason; Ethernet runs with the Wi-Fi list on, for the whole app and for a folder's or device's own list.
 
-**Since:** 2026-12-06 · owner · Ethernet runs with the Wi-Fi list on when it carries the traffic
+**Since:** 2026-12-26 · builder · location allowed only while the app is open has its own reason
 
 ## 4. Acting on the decision
 

@@ -270,6 +270,19 @@ public class RemoteCompletion {
     }
 
     /**
+     * Fork: counts the folder as complete on every device that shares it, as a paused folder does.
+     */
+    public void setFolderComplete(final String folderId) {
+        synchronized(mDeviceFolderMapLock) {
+            for (Map.Entry<Connection, HashMap<String, RemoteCompletionInfo>> device : mDeviceFolderMap.values()) {
+                if (device.getValue().containsKey(folderId)) {
+                    device.getValue().put(folderId, new RemoteCompletionInfo());
+                }
+            }
+        }
+    }
+
+    /**
      * Returns remote device status.
      */
     public final Connection getDeviceStatus(final String deviceId) {

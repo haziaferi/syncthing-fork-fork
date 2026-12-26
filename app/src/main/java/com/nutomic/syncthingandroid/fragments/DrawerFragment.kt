@@ -132,7 +132,7 @@ class DrawerFragment : Fragment(), OnServiceStateChangeListener {
 
 
 @Composable
-private fun DrawerContent(
+internal fun DrawerContent(
     stServiceRunning: Boolean,
     focusRequested: MutableState<Boolean>,
 ) {
@@ -206,7 +206,7 @@ private fun DrawerContent(
                 item {
                     DrawerItem(
                         icon = { Icon(Icons.Outlined.ImportExport, null) },
-                        label = { Text(stringResource(R.string.category_backup)) },
+                        label = { Text(stringResource(R.string.fork_settings_backup_title)) },
                         onClick = {
                             val intent = Intent(activity, SettingsActivity::class.java).apply {
                                 putExtra(SettingsActivity.EXTRA_START_DESTINATION, "ImportExport")

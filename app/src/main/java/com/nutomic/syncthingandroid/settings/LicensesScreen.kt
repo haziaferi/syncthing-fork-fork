@@ -56,7 +56,7 @@ fun LicensesScreen() {
                         IconButton(onClick = { navigator.navigateBack() }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(id = R.string.back)
+                                contentDescription = stringResource(androidx.appcompat.R.string.abc_action_bar_up_description)
                             )
                         }
                     },

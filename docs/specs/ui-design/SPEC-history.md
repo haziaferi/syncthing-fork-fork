@@ -102,3 +102,6 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-09 · R44 · added · explain before asking again after a denial; offer the app's settings once Android blocks the prompt · owner
 - 2026-12-09 · R27 · changed · each shortcut has a short label for launchers that cut past about 10 characters; the words stay as long labels · owner
 - 2026-12-09 · R36 · changed · a state icon drawn beside its word has no content description, so TalkBack reads the word once · owner
+- 2026-12-26 · R44 · changed · notifications and local network access never block onboarding, and what won't work without them is said once; the Wi-Fi networks row also asks for location all the time · builder
+- 2026-12-26 · R21 · changed · a hidden Wi-Fi name has its own reason when location is allowed only while the app is open · builder
+- 2026-12-26 · R44 · changed · onboarding's storage page offers the app's settings once Android 6 to 10 no longer asks, without waiting for a second denial; storage stays required · builder
