@@ -104,15 +104,19 @@ class OnboardingActivity : ThemedAppCompatActivity() {
     }
 
     private val coarseLocationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
         refreshPermissionState()
-        if (isGranted) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_COARSE_LOCATION request interrupted.")
+        } else if (results[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
             Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
             Log.i(TAG, "User granted ACCESS_COARSE_LOCATION permission.")
             advanceIfCurrentPage(OnboardingPage.LOCATION_PERMISSION)
         } else {
             Log.i(TAG, "User denied ACCESS_COARSE_LOCATION permission.")
+            offerSettingsIfBlocked(Manifest.permission.ACCESS_COARSE_LOCATION, PermissionPrompt.Use.LOCATION_WIFI)
         }
     }
 
@@ -120,29 +124,40 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         refreshPermissionState()
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_FINE_LOCATION request interrupted.")
+            return@registerForActivityResult
+        }
         if (results[Manifest.permission.ACCESS_FINE_LOCATION] != true) {
             Log.i(TAG, "User denied ACCESS_FINE_LOCATION permission.")
+            offerPreciseLocationSettingsIfBlocked()
             return@registerForActivityResult
         }
         Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
         Log.i(TAG, "User granted ACCESS_FINE_LOCATION permission.")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            backgroundLocationPermissionLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            backgroundLocationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
         } else {
             advanceIfCurrentPage(OnboardingPage.LOCATION_PERMISSION)
         }
     }
 
     private val backgroundLocationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
         refreshPermissionState()
-        if (isGranted) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_BACKGROUND_LOCATION request interrupted.")
+        } else if (results[Manifest.permission.ACCESS_BACKGROUND_LOCATION] == true) {
             Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
             Log.i(TAG, "User granted ACCESS_BACKGROUND_LOCATION permission.")
             advanceIfCurrentPage(OnboardingPage.LOCATION_PERMISSION)
         } else {
             Log.i(TAG, "User denied ACCESS_BACKGROUND_LOCATION permission.")
+            offerSettingsIfBlocked(
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION, PermissionPrompt.Use.BACKGROUND_LOCATION_ONBOARDING)
         }
     }
 
@@ -150,12 +165,21 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         refreshPermissionState()
-        if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_FINE_LOCATION request interrupted.")
+        } else if (results[Manifest.permission.ACCESS_FINE_LOCATION] != true) {
+            Log.i(TAG, "User denied ACCESS_FINE_LOCATION permission.")
+            offerPreciseLocationSettingsIfBlocked()
+        } else if (results[Manifest.permission.ACCESS_BACKGROUND_LOCATION] != true && offerSettingsIfBlocked(
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION, PermissionPrompt.Use.BACKGROUND_LOCATION_ONBOARDING)
+        ) {
+            // Fork: only while the app is open, as before the request, and Android no longer asks for more.
+            Log.i(TAG, "User denied ACCESS_BACKGROUND_LOCATION permission.")
+        } else {
             Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
             Log.i(TAG, "User granted ACCESS_FINE_LOCATION permission.")
             advanceIfCurrentPage(OnboardingPage.LOCATION_PERMISSION)
-        } else {
-            Log.i(TAG, "User denied ACCESS_FINE_LOCATION permission.")
         }
     }
 
@@ -180,6 +204,9 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         // Fork: these two are optional (SPEC:ui-design:R44). ShortcutActivity.onboardingDone() has the same check.
         PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.ACCESS_LOCAL_NETWORK)
         PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.POST_NOTIFICATIONS)
+        // Fork: location is optional too, and Android can take it back and then ask anew.
+        PermissionPrompt.forgetDenialIfGranted(this, foregroundLocationPermission)
+        PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         val localNetworkDecided = haveLocalNetworkPermission ||
                 PermissionPrompt.declined(this, Manifest.permission.ACCESS_LOCAL_NETWORK)
         val notificationsDecided = haveNotificationPermission ||
@@ -302,6 +329,12 @@ class OnboardingActivity : ThemedAppCompatActivity() {
             uiState.hasLocalNetworkPermission
         ) {
             advance()
+        } else if (currentPage == OnboardingPage.LOCATION_PERMISSION &&
+            !oldState.hasLocationPermission &&
+            uiState.hasLocationPermission
+        ) {
+            // Fork: allowed on Android's settings page (SPEC:ui-design:R44).
+            advance()
         }
     }
 
@@ -385,11 +418,28 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         }
     }
 
-    /** Fork: once Android no longer asks, the Grant button would do nothing (SPEC:ui-design:R44). */
-    private fun offerSettingsIfBlocked(permission: String, use: PermissionPrompt.Use) {
-        if (PermissionPrompt.blockedAfterDenial(this, permission)) {
+    /**
+     * Fork: once Android no longer asks, the Grant button would do nothing (SPEC:ui-design:R44).
+     * Returns whether that is so. Call once per refusal.
+     */
+    private fun offerSettingsIfBlocked(permission: String, use: PermissionPrompt.Use): Boolean {
+        val blocked = PermissionPrompt.blockedAfterDenial(this, permission)
+        if (blocked) {
             PermissionPrompt.blockedDialog(this, use, null)
         }
+        return blocked
+    }
+
+    /** Fork: precise location was refused; says which one is off when approximate location is allowed. */
+    private fun offerPreciseLocationSettingsIfBlocked() {
+        val approximateOnly = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        offerSettingsIfBlocked(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            if (approximateOnly) PermissionPrompt.Use.PRECISE_LOCATION_WIFI else PermissionPrompt.Use.LOCATION_WIFI,
+        )
     }
 
     private fun advance() {
@@ -429,16 +479,17 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         return pm.isIgnoringBatteryOptimizations(packageName)
     }
 
+    /** Fork: from Android 10 only precise location shows the Wi-Fi network's name. */
+    private val foregroundLocationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        Manifest.permission.ACCESS_FINE_LOCATION
+    } else {
+        Manifest.permission.ACCESS_COARSE_LOCATION
+    }
+
     private fun haveLocationPermission(): Boolean {
-        // Fork: from Android 10 only precise location shows the Wi-Fi network's name.
-        val foregroundPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            Manifest.permission.ACCESS_FINE_LOCATION
-        } else {
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        }
         val foregroundLocationGranted = ContextCompat.checkSelfPermission(
             this,
-            foregroundPermission
+            foregroundLocationPermission
         ) == PackageManager.PERMISSION_GRANTED
 
         val backgroundLocationGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -491,7 +542,7 @@ class OnboardingActivity : ThemedAppCompatActivity() {
                 )
             }
             else -> {
-                coarseLocationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                coarseLocationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION))
             }
         }
     }
