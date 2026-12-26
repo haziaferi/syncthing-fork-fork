@@ -77,6 +77,11 @@
         <item name="alertDialogTheme">@style/Theme.SyncthingFork.Dialog</item>
 
         <item name="android:fitsSystemWindows">true</item>
+
+        <!-- The status bar is surface, as on the Compose screens, with dark icons by day and white ones
+             at night (spec R36). Material's default is colorPrimary with white icons, 1.8:1 at night. -->
+        <item name="colorPrimaryDark">@color/fork_surface</item>
+        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
     </style>
 
     <style name="Theme.SyncthingFork.Dialog" parent="Theme.Material3.DayNight.Dialog.Alert">

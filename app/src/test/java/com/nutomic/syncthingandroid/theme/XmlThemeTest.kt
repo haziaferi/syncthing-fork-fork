@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.theme
 import android.content.Context
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -127,4 +128,36 @@ class XmlThemeTest {
             }
         }
     }
+
+    /**
+     * What can lie behind the status bar: Android 14 and older paint it in statusBarColor; from
+     * Android 15 it is clear, and the main screen's drawer layout paints colorPrimaryDark there,
+     * the other XML screens show their root, and the rest the window's background. Its icons are
+     * white, or the system's 60% black when the theme asks for dark ones.
+     */
+    private fun checkStatusBarIcons() {
+        val theme = ContextThemeWrapper(context, R.style.Theme_SyncthingFork).theme
+        val a = theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowLightStatusBar))
+        val icons = if (a.getBoolean(0, false)) 0x99000000.toInt() else 0xffffffff.toInt()
+        a.recycle()
+        val grounds = mapOf(
+            "statusBarColor" to resolve(theme, android.R.attr.statusBarColor),
+            "colorPrimaryDark" to resolve(theme, android.R.attr.colorPrimaryDark),
+            "XML root" to context.getColor(R.color.primary_dark),
+            "window background" to resolve(theme, android.R.attr.colorBackground),
+        )
+        for ((name, ground) in grounds) {
+            assertWithMessage("status bar icons on $name")
+                .that(Contrast.ratio(ColorUtils.compositeColors(icons, ground), ground)).isAtLeast(3.0)
+        }
+    }
+
+    // SPEC:ui-design:R36
+    @Test
+    fun statusBarIcons_readable() = checkStatusBarIcons()
+
+    // SPEC:ui-design:R36
+    @Config(qualifiers = "night")
+    @Test
+    fun statusBarIcons_readable_night() = checkStatusBarIcons()
 }

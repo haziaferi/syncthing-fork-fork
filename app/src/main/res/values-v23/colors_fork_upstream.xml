@@ -17,6 +17,9 @@
     <color name="accent">@color/fork_primary</color>
     <color name="primary">@color/fork_primary</color>
 
+    <!-- Root background of eight XML screens, which shows behind the status bar from Android 15 (R10). -->
+    <color name="primary_dark">@color/fork_surface</color>
+
     <!-- Camera intro background: upstream's #5e7c8b at a lower lightness, white text 7.7:1. -->
     <color name="bg_screen4">#3e5663</color>
     <!-- Camera intro buttons at night: the light-mode grey, so their black labels stay 14.6:1. -->
