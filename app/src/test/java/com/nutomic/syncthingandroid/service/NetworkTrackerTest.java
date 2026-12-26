@@ -250,6 +250,17 @@ public class NetworkTrackerTest {
         assertThat(countedTransport()).isEqualTo(Transport.WIFI);
     }
 
+    // SPEC:run-conditions:R07 — a Wi-Fi that carries the traffic counts, validated or not, also
+    // beneath a VPN and beside mobile data with internet.
+    @Test
+    public void vpnOverWifiWithoutInternet_besideMobileData_countsAsWifi() {
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        shadowOf(cm).setNetworkCapabilities(ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI),
+                caps(NetworkCapabilities.TRANSPORT_WIFI));
+        assertThat(defaultKinds()).containsExactly(Transport.WIFI);
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
     // SPEC:run-conditions:R08 — of two Wi-Fi networks a VPN can run over, the validated one counts.
     @Test
     public void vpnOverWifi_withTwoWifi_marksTheValidatedOne() {

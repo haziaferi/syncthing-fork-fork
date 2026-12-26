@@ -8,6 +8,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.SyncStatusObserver;
 import android.content.res.Resources;
+import android.location.LocationManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -198,6 +199,11 @@ public class RunConditionMonitor {
         // Screen on: re-check in case a network callback was missed (spec R04).
         ReceiverManager.registerReceiver(mContext, new ScreenOnReceiver(), new IntentFilter(Intent.ACTION_SCREEN_ON));
 
+        // Location turned on, for example from the quick settings: no network callback follows, but
+        // the Wi-Fi name can be read now (spec R08).
+        ReceiverManager.registerReceiver(mContext, new LocationModeReceiver(),
+                new IntentFilter(LocationManager.MODE_CHANGED_ACTION));
+
         // BatteryReceiver
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_POWER_CONNECTED);
@@ -327,6 +333,15 @@ public class RunConditionMonitor {
         }
     }
 
+    private class LocationModeReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (LocationManager.MODE_CHANGED_ACTION.equals(intent.getAction())) {
+                recheck();
+            }
+        }
+    }
+
     private class PowerSaveModeChangedReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -434,9 +449,9 @@ public class RunConditionMonitor {
     }
 
     /**
-     * Re-evaluates when no network callback asked for it: on screen on, after 15 minutes, when the
-     * app opens or location was just allowed. First asks Android again for a Wi-Fi name it hid;
-     * once the name is there, the callback re-evaluates again (spec R04, R08).
+     * Re-evaluates when no network callback asked for it: on screen on, after 15 minutes, on return
+     * to the app, or when location was turned on or just allowed. First asks Android again for a
+     * Wi-Fi name it hid; once the name is there, the callback re-evaluates again (spec R04, R08).
      */
     public void recheck() {
         if (mShutdown) {
