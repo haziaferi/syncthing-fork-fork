@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
@@ -264,7 +266,8 @@ fun PortraitDialogContent(
     val containerHeightDp = windowInfo.containerDpSize.height
     val qrMaxHeight = minOf(containerHeightDp * 0.30f, 280.dp)
 
-    Column {
+    // Fork: at large text the ID and the buttons are taller than the dialog (SPEC:ui-design:R36).
+    Column(Modifier.verticalScroll(rememberScrollState())) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = Color.White,
@@ -308,7 +311,8 @@ fun LandscapeDialogContent(
             )
         }
         Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
+        // Fork: scrolls for the same reason as in portrait.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,

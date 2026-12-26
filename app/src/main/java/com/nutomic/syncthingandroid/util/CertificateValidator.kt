@@ -19,11 +19,12 @@ import javax.net.ssl.X509TrustManager
  * Validates a user-supplied HTTPS certificate (+ private key) that is about to replace the local
  * Syncthing Web GUI certificate.
  *
- * The decisive check is [Check.TRUST]: it mirrors [com.nutomic.syncthingandroid.http.SyncthingTrustManager]
- * exactly (self-signed pin OR a chain that validates against the Android OS trust store via
- * [Util.getOsTrustManager]). If that passes, the app will be able to talk to Syncthing once the cert
- * is installed. The private-key match is best-effort: Syncthing's own `tls.LoadX509KeyPair` at the
- * post-replace restart is the authoritative arbiter, with automatic rollback on failure.
+ * [Check.TRUST] passes a self-signed certificate, or a chain that validates against the Android OS
+ * trust store via [Util.getOsTrustManager]. It is stricter than the app's own connection, which
+ * accepts exactly the certificate that is installed, whoever signed it (see
+ * [com.nutomic.syncthingandroid.http.SyncthingTrustManager]). The private-key match is best-effort:
+ * Syncthing's own `tls.LoadX509KeyPair` at the post-replace restart is the authoritative arbiter,
+ * with automatic rollback on failure.
  */
 object CertificateValidator {
 
@@ -167,7 +168,6 @@ object CertificateValidator {
         leaf: X509Certificate,
         osTrustManager: X509TrustManager?,
     ): CheckResult {
-        // Self-signed pin path — mirrors SyncthingTrustManager.verifyAgainstPinnedCert.
         if (isSelfSigned(leaf)) {
             return CheckResult(Check.TRUST, Status.PASS, "Self-signed — the app will pin this certificate.")
         }

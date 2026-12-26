@@ -69,8 +69,8 @@
     <string name="fork_reason_location_unavailable_long">Esegui Syncthing solo sulle reti Wi-Fi selezionate e Android nasconde il nome del Wi-Fi mentre la posizione è disattivata.</string>
     <string name="fork_reason_on_flight_mode_short">Modalità aereo</string>
     <string name="fork_reason_on_flight_mode_long">In esecuzione in modalità aereo, che hai consentito.</string>
-    <string name="fork_reason_monitor_not_loaded_short">Condizioni di esecuzione non caricate</string>
-    <string name="fork_reason_monitor_not_loaded_long">Le condizioni di esecuzione non si sono caricate. Riavvia l\'app; se succede di nuovo, segnalalo.</string>
+    <string name="fork_reason_monitor_not_loaded_short">Condizioni di funzionamento non caricate</string>
+    <string name="fork_reason_monitor_not_loaded_long">Le condizioni di funzionamento non si sono caricate. Riavvia l\'app; se succede di nuovo, segnalalo.</string>
     <string name="fork_duration_under_a_minute">meno di un minuto</string>
     <plurals name="fork_duration_minutes">
         <item quantity="one">%d minuto</item>

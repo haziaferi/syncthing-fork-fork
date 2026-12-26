@@ -40,21 +40,6 @@ public class RemoteCompletion {
     }
 
     /**
-     * Removes a folder from the cache model.
-     */
-    private void removeFolder(String folderId) {
-        synchronized(mDeviceFolderMapLock) {
-            for (Map.Entry<Connection, HashMap<String, RemoteCompletionInfo>> folderMapEntry : mDeviceFolderMap.values()) {
-                HashMap<String, RemoteCompletionInfo> folderMap = folderMapEntry.getValue();
-                if (folderMap.containsKey(folderId)) {
-                    folderMap.remove(folderId);
-                    break;
-                }
-            }
-        }
-    }
-
-    /**
      * Updates device and folder information in the cache model
      * after a config update.
      */
@@ -97,14 +82,15 @@ public class RemoteCompletion {
             }
 
             // Handle folders that were removed from the config.
-            List<String> removedFolders = new ArrayList<>();
+            // Fork: also those no longer shared with the device, Syncthing sends no completion for them.
             Boolean folderFound;
             for (Map.Entry<String, Map.Entry<Connection, HashMap<String, RemoteCompletionInfo>>> device : mDeviceFolderMap.entrySet()) {
+                List<String> removedFolders = new ArrayList<>();
                 //                            Map.Entry   HashMap    String
                 for (String folderId : device.getValue().getValue().keySet()) {
                     folderFound = false;
                     for (Folder folder : newFolders) {
-                        if (folder.id.equals(folderId)) {
+                        if (folder.id.equals(folderId) && folder.getDevice(device.getKey()) != null) {
                             folderFound = true;
                             break;
                         }
@@ -113,10 +99,10 @@ public class RemoteCompletion {
                         removedFolders.add(folderId);
                     }
                 }
-            }
-            for (String folderId : removedFolders) {
-                LogV("updateFromConfig: Remove folder '" + folderId + "' from cache model");
-                removeFolder(folderId);
+                for (String folderId : removedFolders) {
+                    LogV("updateFromConfig: Remove folder '" + folderId + "' from cache model");
+                    device.getValue().getValue().remove(folderId);
+                }
             }
 
             // Handle folders that were added to the config.
@@ -266,6 +252,19 @@ public class RemoteCompletion {
                     getShortenedDeviceId(deviceId) + "\".");
             // Add folder or update existing folder entry.
             mDeviceFolderMap.get(deviceId).getValue().put(folderId, completionInfo);
+        }
+    }
+
+    /**
+     * Fork: counts the folder as complete on every device that shares it, as a paused folder does.
+     */
+    public void setFolderComplete(final String folderId) {
+        synchronized(mDeviceFolderMapLock) {
+            for (Map.Entry<Connection, HashMap<String, RemoteCompletionInfo>> device : mDeviceFolderMap.values()) {
+                if (device.getValue().containsKey(folderId)) {
+                    device.getValue().put(folderId, new RemoteCompletionInfo());
+                }
+            }
         }
     }
 

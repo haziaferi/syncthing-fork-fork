@@ -224,6 +224,18 @@ class BackupOverdueTest {
         assertThat(manager.getNotification(BackupOverdue.NOTIFICATION_ID)).isNull()
     }
 
+    /** The clock was ahead when the last backup succeeded, and is right again. */
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun check_lastSuccessInTheFuture_countsFromTheFirstChange() {
+        makeDue()
+        prefs.edit().putLong(AutoBackupPrefs.KEY_LAST_SUCCESS, now + 30 * day).commit()
+
+        BackupOverdue.check(context, clock)
+
+        assertThat(manager().getNotification(BackupOverdue.NOTIFICATION_ID)).isNotNull()
+    }
+
     // SPEC:ui-design:R34
     @Test
     fun check_currentFailure_reasonAndFixAction() {

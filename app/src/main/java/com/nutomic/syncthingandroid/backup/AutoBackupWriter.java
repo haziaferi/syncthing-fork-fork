@@ -12,7 +12,6 @@ import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.model.UnzipParameters;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -127,7 +126,10 @@ public final class AutoBackupWriter {
                 backedUp.keySet().removeAll(AutoBackupPrefs.STATUS_KEYS);
                 ConfigArchive.writePrefs(backedUp, prefsCopy);
             } catch (IOException e) {
-                throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE,
+                // The app's own storage, not the backup folder; a folder that cannot be created
+                // names no cause, so look at what is free as well.
+                boolean full = isOutOfSpace(e) || filesDir.getUsableSpace() < MIN_FREE_BYTES;
+                throw new StepFailed(full ? FailureReason.OUT_OF_SPACE : FailureReason.FOLDER_NOT_WRITABLE,
                         "cannot write the settings copy: " + e.getMessage());
             }
             // 5. Skip when nothing changed and a backup of this device still exists (R12, R13).
@@ -142,6 +144,7 @@ public final class AutoBackupWriter {
             if (hash.equals(prefs.getString(AutoBackupPrefs.KEY_LAST_HASH, null))
                     && !BackupFolder.list(folder, tag).isEmpty()) {
                 Log.d(TAG, "Content unchanged, skipping the backup");
+                AutoBackupPrefs.clearFixedFailure(prefs);
                 return Outcome.SKIPPED_UNCHANGED;
             }
             // 6. Free space.
@@ -176,9 +179,10 @@ public final class AutoBackupWriter {
             // 9. Keep it (R10 step 3), once its bytes are on disk: a power cut after an unsynced
             // rename can leave an empty .zip that retention then prefers to a good one.
             try {
-                syncToDisk(tmp);
+                ConfigArchive.syncToDisk(tmp);
             } catch (IOException e) {
-                throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE, "cannot sync " + tmp + ": " + e.getMessage());
+                throw new StepFailed(isOutOfSpace(e) ? FailureReason.OUT_OF_SPACE : FailureReason.FOLDER_NOT_WRITABLE,
+                        "cannot sync " + tmp + ": " + e.getMessage());
             }
             if (!tmp.renameTo(target)) {
                 throw new StepFailed(FailureReason.FOLDER_NOT_WRITABLE, "cannot rename " + tmp + " to " + target);
@@ -209,12 +213,6 @@ public final class AutoBackupWriter {
         }
     }
 
-    static void syncToDisk(File file) throws IOException {
-        try (FileOutputStream out = new FileOutputStream(file, true)) {
-            out.getFD().sync();
-        }
-    }
-
     /** config.xml and the device keys, then the HTTPS pair only when both files exist. */
     private List<File> includedFiles() {
         List<File> files = new ArrayList<>();
@@ -230,7 +228,10 @@ public final class AutoBackupWriter {
         return files;
     }
 
-    /** The archive opens with the password, holds the required entries, and its config parses. */
+    /**
+     * The archive opens with the password, holds the required entries, every file in it reads
+     * back whole, and its config parses.
+     */
     private static void check(File archive, String password, File workDir) throws StepFailed {
         ConfigArchive.Check result = ConfigArchive.check(archive, password, Arrays.asList(REQUIRED_ENTRIES), workDir);
         if (result != ConfigArchive.Check.OK) {
@@ -238,12 +239,14 @@ public final class AutoBackupWriter {
         }
         File checkDir = new File(workDir, "check");
         try {
+            ConfigArchive.readAll(archive, password);
             UnzipParameters unzip = new UnzipParameters();
             unzip.setExtractSymbolicLinks(false);
             new ZipFile(archive, password.toCharArray())
                     .extractFile(Constants.CONFIG_FILE, checkDir.getAbsolutePath(), unzip);
         } catch (IOException e) {
-            throw new StepFailed(FailureReason.CHECK_FAILED, "cannot extract config.xml: " + e.getMessage());
+            throw new StepFailed(isOutOfSpace(e) ? FailureReason.OUT_OF_SPACE : FailureReason.CHECK_FAILED,
+                    "cannot read the archive back: " + e.getMessage());
         }
         List<String> problems = ConfigImporter.configProblems(new File(checkDir, Constants.CONFIG_FILE));
         if (!problems.isEmpty()) {

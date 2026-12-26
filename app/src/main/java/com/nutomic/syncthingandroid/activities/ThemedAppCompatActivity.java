@@ -1,6 +1,5 @@
 package com.nutomic.syncthingandroid.activities;
 
-import android.content.SharedPreferences;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -8,7 +7,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.view.WindowCompat;
 import androidx.preference.PreferenceManager;
 
-import com.nutomic.syncthingandroid.service.Constants;
+import com.nutomic.syncthingandroid.backup.ui.RestoreOutcome;
 
 /**
  * Provides a themed instance of AppCompatActivity.
@@ -20,13 +19,9 @@ public abstract class ThemedAppCompatActivity extends AppCompatActivity {
         // Opt-in to edge-to-edge
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
-        // Load theme.
-        SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
-        Integer prefAppTheme = Integer.parseInt(sharedPreferences.getString(
-                Constants.PREF_APP_THEME, 
-                Integer.toString(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM))
-        );
-        AppCompatDelegate.setDefaultNightMode(prefAppTheme);
+        // Load theme. Fork: a restored configuration can hold anything here, of any type.
+        AppCompatDelegate.setDefaultNightMode(
+                RestoreOutcome.themeMode(PreferenceManager.getDefaultSharedPreferences(this)));
         super.onCreate(savedInstanceState);
     }
 }

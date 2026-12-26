@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
@@ -15,7 +14,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import com.nutomic.syncthingandroid.R
-import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.StateAction
 
@@ -34,9 +32,6 @@ class RunStateWidget : AppWidgetProvider() {
     }
 
     companion object {
-        /** Past the notification's and the state button's request codes (StateActionReceiver). */
-        private const val REQUEST_OPEN_APP = 10
-
         /** Draws the current run state on the widgets [ids]. */
         @JvmStatic
         fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -132,17 +127,12 @@ class RunStateWidget : AppWidgetProvider() {
         }
 
         /** Status, or with the app exited the app itself (SPEC:ui-design:R25). */
-        private fun textIntent(context: Context, model: WidgetModel): PendingIntent {
-            if (!model.opensApp) {
-                return StateActionReceiver.pendingIntent(context, StateAction.OPEN_STATUS)
+        private fun textIntent(context: Context, model: WidgetModel): PendingIntent =
+            if (model.opensApp) {
+                StateActionReceiver.launchPendingIntent(context)
+            } else {
+                StateActionReceiver.pendingIntent(context, StateAction.OPEN_STATUS)
             }
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                ?: Intent(context, MainActivity::class.java)
-            return PendingIntent.getActivity(
-                context, REQUEST_OPEN_APP, launch,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        }
 
         /**
          * Light and dark colours from the app's colour choice (SPEC:ui-design:R04); the system

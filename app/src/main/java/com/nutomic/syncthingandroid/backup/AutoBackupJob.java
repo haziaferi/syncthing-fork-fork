@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.backup;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Environment;
+import android.util.Log;
 
 import androidx.preference.PreferenceManager;
 
@@ -13,6 +14,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** One run of the automatic backup job. Runs off the main thread. */
 public final class AutoBackupJob {
+
+    private static final String TAG = "AutoBackupJob";
 
     public enum Result { DISABLED, DEFERRED, WRITTEN, SKIPPED_UNCHANGED, FAILED }
 
@@ -46,7 +49,7 @@ public final class AutoBackupJob {
             AutoBackupScheduler.restorePendingChange(context, clock.nowMillis(), clock);
             return Result.DEFERRED;
         }
-        long pendingSince;
+        long pendingSince = 0L;
         AutoBackupWriter.Outcome outcome;
         try {
             File filesDir = context.getFilesDir();
@@ -68,6 +71,11 @@ public final class AutoBackupJob {
                     haveStorageAccess,
                     zipWriter,
                     () -> AutoBackupGate.generation() != generation || AutoBackupGate.isBlocked(filesDir)).run();
+        } catch (RuntimeException e) {
+            // Without this the change would be forgotten and the status keep saying "Up to date".
+            Log.e(TAG, "The backup crashed", e);
+            AutoBackupPrefs.recordFailure(prefs, clock.nowMillis(), AutoBackupPrefs.FailureReason.CHECK_FAILED);
+            outcome = AutoBackupWriter.Outcome.FAILED;
         } finally {
             sRunning.set(false);
         }

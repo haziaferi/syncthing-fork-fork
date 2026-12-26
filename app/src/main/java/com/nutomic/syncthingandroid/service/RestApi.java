@@ -128,6 +128,14 @@ public class RestApi {
     private Config mConfig;
 
     /**
+     * The config as Syncthing sent it or as last posted. Holds the settings mConfig does not know,
+     * see {@link ConfigMerge}. Locked like mConfig.
+     */
+    private String mConfigJson;
+
+    private final VersioningCleanup mVersioningCleanup;
+
+    /**
      * Results cached from systemInfo
      */
     private String mLocalDeviceId;
@@ -195,6 +203,7 @@ public class RestApi {
         mLocalCompletion = new LocalCompletion(ENABLE_VERBOSE_LOG);
         mRemoteCompletion = new RemoteCompletion(ENABLE_VERBOSE_LOG);
         mGson = getGson();
+        mVersioningCleanup = new VersioningCleanup(context);
     }
 
     public interface OnApiAvailableListener {
@@ -246,6 +255,16 @@ public class RestApi {
                 asyncQueryConfigComplete &&
                 asyncQuerySystemStatusComplete) {
             LogV("Reading config from REST completed. Syncthing version is " + mVersion);
+
+            // Syncthing may have stopped before the last forced cleanup was undone. Repair that
+            // first, so that no other change posts the forced interval again.
+            synchronized (mConfigLock) {
+                if (mVersioningCleanup.restore(mConfig.folders)) {
+                    LogV("Repaired versioning cleanup intervals");
+                    sendConfig();
+                }
+            }
+
             // Tell SyncthingService it can transition to State.ACTIVE.
             mOnApiAvailableListener.onApiAvailable();
 
@@ -267,16 +286,25 @@ public class RestApi {
         }
 
         // Temporarily lower cleanupIntervalS for every folder to force cleanup after startup.
-        setVersioningCleanupIntervalS(2);
+        synchronized (mConfigLock) {
+            if (!mVersioningCleanup.force(mConfig.folders)) {
+                return;
+            }
+            LogV("Forcing versioning cleanup");
+            sendConfig();
+        }
         final Handler resetCleanupIntervalHandler = new Handler(Looper.getMainLooper());
         resetCleanupIntervalHandler.postDelayed(new Runnable() {
             @Override
             public void run() {
                 if (hasShutdown) {
-                    LogV("Skipping setVersioningCleanupIntervalS(3600) due to hasShutdown == true");
+                    LogV("Skipping restore of versioning cleanup intervals due to hasShutdown == true");
                     return;
                 }
-                setVersioningCleanupIntervalS(3600);
+                synchronized (mConfigLock) {
+                    mVersioningCleanup.restore(mConfig.folders);
+                    sendConfig();
+                }
             }
         }, 10000); 
     }
@@ -289,6 +317,7 @@ public class RestApi {
         Boolean configParseSuccess;
         synchronized(mConfigLock) {
             mConfig = mGson.fromJson(configResult, Config.class);
+            mConfigJson = configResult;
             configParseSuccess = mConfig != null;
         }
         if (!configParseSuccess) {
@@ -395,6 +424,8 @@ public class RestApi {
         final List<Folder> tmpFolders = getFolders();
         mLocalCompletion.updateFromConfig(tmpFolders);
         mRemoteCompletion.updateFromConfig(getDevices(true), tmpFolders);
+        // Fork: a removed folder or device takes its percentage with it.
+        onTotalSyncCompletionChange();
 
         // Perform first query for remote device status by forcing a cache miss.
         getRemoteDeviceStatus("");
@@ -608,7 +639,8 @@ public class RestApi {
     public void sendConfig(@Nullable ApiRequest.OnSuccessListener listener) {
         String jsonConfig;
         synchronized (mConfigLock) {
-            jsonConfig = mGson.toJson(mConfig);
+            jsonConfig = new ConfigMerge(mGson).merge(mConfigJson, mConfig);
+            mConfigJson = jsonConfig;
         }
         // LogVMultipleLines("sendConfig: config=" + jsonToPrettyFormat(jsonConfig));
         new PostRequest(mContext, mUrl, PostRequest.URI_SYSTEM_CONFIG, mApiKey,
@@ -682,6 +714,8 @@ public class RestApi {
     }
 
     public void updateFolder(Folder newFolder) {
+        // The edit screens read config.xml, which may have held the forced interval then.
+        mVersioningCleanup.restore(Collections.singletonList(newFolder));
         synchronized (mConfigLock) {
             removeFolderInternal(newFolder.id);
             mConfig.folders.add(newFolder);
@@ -1344,6 +1378,11 @@ public class RestApi {
     public void updateLocalFolderPause(final String folderId, final Boolean newPaused) {
         // Clear status cache when pausing or resuming the folder.
         mLocalCompletion.setFolderStatus(folderId, newPaused, new FolderStatus());
+        if (newPaused) {
+            // Fork: no completion event may follow for a folder that was idle here.
+            mRemoteCompletion.setFolderComplete(folderId);
+        }
+        onTotalSyncCompletionChange();
     }
 
     public void updateLocalFolderState(final String folderId, final String newState) {
@@ -1525,17 +1564,6 @@ public class RestApi {
         }
     }
 
-    private void setVersioningCleanupIntervalS (Integer cleanupIntervalS) {
-        synchronized (mConfigLock) {
-            for (Folder folder : mConfig.folders) {
-                folder.versioning.cleanupIntervalS = cleanupIntervalS;
-            }
-            LogV("Set VersioningCleanupIntervalS to " + cleanupIntervalS);
-            sendConfig();
-        }
-        return;
-    }
-
     private void onTotalSyncCompletionChange() {
         // LogV("onTotalSyncCompletionChange fired.");
         if (mNotificationHandler == null) {
@@ -1548,13 +1576,8 @@ public class RestApi {
                 (totalSyncCompletion == mLastTotalSyncCompletion)) {
             return;
         }
+        // Fork: SyncthingService redraws the notification when the run state changes.
         LiveRunState.onCompletion(totalSyncCompletion, onlineDeviceCount);
-        mNotificationHandler.updatePersistentNotification(
-                (SyncthingService) mContext,
-                false,                                              // Do not persist previous notification text.
-                onlineDeviceCount,
-                totalSyncCompletion
-        );
         mLastOnlineDeviceCount = onlineDeviceCount;
         mLastTotalSyncCompletion = totalSyncCompletion;
     }
