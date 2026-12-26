@@ -96,7 +96,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 | app settings | `Constants.getSharedPrefsFile()` name | always, written by `ConfigArchive.writePrefs` |
 | `index-v2/` | not included | never |
 
-**Evidence:** `SyncthingService.exportConfigGated()` lists the manual export's files, `index-v2` included. `ConfigImporter.stage()` treats the index as optional on import. Read 2026-12-25.
+**Evidence:** The manual export (`SyncthingService.exportConfigResult()`) includes `index-v2`. `ConfigImporter.stage()` treats the index as optional on import. Read 2026-12-25.
 
 **Acceptance:** A unit test opens a fresh automatic backup and finds exactly the entries of this table for a device with and without the HTTPS pair, and no `index-v2/` entry.
 
