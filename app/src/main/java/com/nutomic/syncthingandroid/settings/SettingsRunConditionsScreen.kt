@@ -218,7 +218,7 @@ fun SettingsRunConditionsScreen() {
         item {
             ListPreference(
                 title = { Text(stringResource(R.string.power_source_title)) },
-                summary = { Text(powerSourceNames[powerSourceValues.indexOf(powerSource)]) },
+                summary = { Text(powerSourceNames[ListValues.indexOrFirst(powerSourceValues, powerSource)]) },
                 value = powerSource,
                 onValueChange = {
                     powerSource = it
