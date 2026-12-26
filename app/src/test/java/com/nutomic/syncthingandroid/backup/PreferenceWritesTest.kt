@@ -99,6 +99,15 @@ class PreferenceWritesTest {
         val block = """prefs.edit(commit = true) { putInt(PREF_E, 1); remove("plain_key") }"""
         assertThat(PreferenceWrites.keys(block, "Some")).containsExactly("Some.PREF_E", "\"plain_key\"")
 
+        val scoped = """
+            prefs.edit().apply { putInt(PREF_F, 1); remove(PREF_G) }.apply()
+            with(prefs.edit()) { putBoolean(PREF_H, true); apply() }
+        """
+        assertThat(PreferenceWrites.keys(scoped, "Some")).containsExactly("Some.PREF_F", "Some.PREF_G", "Some.PREF_H")
+
+        val typed = "fun store(e: SharedPreferences.Editor, key: String) { e.putInt(key, 1) }"
+        assertThat(PreferenceWrites.keys(typed, "Some")).containsExactly("Some.key")
+
         val unknown = PreferenceWrites.keys("""prefs.edit().putInt("new_counter", 1).apply();""", "Some")
         assertThat(unknown.filterNot { isRuntime(it) || it in notRuntime }).containsExactly("\"new_counter\"")
     }
@@ -115,7 +124,8 @@ private object PreferenceWrites {
         for (edit in Regex("""\.edit\s*(?=[({])""").findAll(text)) {
             var at = edit.range.last + 1
             if (text[at] == '(') at = closing(text, at) + 1
-            val block = Regex("""\s*\{""").matchAt(text, at)
+            // edit { }, edit().apply { } and the like, or with(prefs.edit()) { }
+            val block = Regex("""(?:\s*\.\s*(?:apply|also|let|run)|\s*\))?\s*\{""").matchAt(text, at)
             if (block == null) {
                 keys += chained(text, at)
             } else {
@@ -124,7 +134,7 @@ private object PreferenceWrites {
                     .mapTo(keys) { firstArgument(body, it.range.last + 1) }
             }
         }
-        val editors = Regex("""SharedPreferences\.Editor\s+(\w+)|(\w+)\s*=\s*[\w.()]+\.edit\(\)""")
+        val editors = Regex("""SharedPreferences\.Editor\s+(\w+)|(\w+)\s*(?::\s*SharedPreferences\.Editor\b|=\s*[\w.()]+\.edit\(\))""")
             .findAll(text).map { it.groupValues[1] + it.groupValues[2] }.toSet()
         for (name in editors) {
             for (use in Regex("""\b$name\b(?=\s*\.)""").findAll(text)) keys += chained(text, use.range.last + 1)
