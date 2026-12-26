@@ -328,6 +328,9 @@ public class SyncthingService extends Service {
         LiveRunState.onServiceState(mCurrentState);
         LiveRunState.addListener(mRunStateListener);
         BackupOverdue.check(this, Clock.SYSTEM);
+        if (haveStorageAccess() && !AutoBackupGate.isBlocked(getFilesDir())) {
+            ConfigArchive.deleteUnfinishedExport(getBackupZipFile());
+        }
     }
 
     /** Redraws the notification when the run state changes; only posts, as mStateLock may be held. */
@@ -1131,7 +1134,10 @@ public class SyncthingService extends Service {
 
         // Compress files to zip file.
         try {
-            ConfigArchive.writeZip(targetZip, includePaths, zipEncryptionPassword);
+            // Without the settings copy, the previous export is the better one to keep.
+            if (failSuccess) {
+                ConfigArchive.writeZip(targetZip, includePaths, zipEncryptionPassword);
+            }
 
             if (sharedPreferencesFile.exists()) {
                 sharedPreferencesFile.delete();
@@ -1204,7 +1210,7 @@ public class SyncthingService extends Service {
             copy = RestoreSources.privateCopy(zip, new File(getCacheDir(), RESTORE_COPY_DIR));
         } catch (IOException e) {
             Log.e(TAG, "importConfig: cannot copy the backup into the app's cache, " + e.getMessage());
-            return new ConfigResult.Failed(null);
+            return new ConfigResult.Failed(ConfigImporter.extractFailureReason(e));
         }
         // No copy for a missing file: the check reports it on the original path.
         File source = copy != null ? copy : zip;

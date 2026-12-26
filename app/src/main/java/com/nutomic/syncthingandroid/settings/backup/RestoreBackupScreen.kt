@@ -13,6 +13,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,6 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.preference.PreferenceManager
 import me.zhanghai.compose.preference.Preference
@@ -79,6 +83,7 @@ fun RestoreBackupScreen() {
     val activity = LocalActivity.current
     val scope = LocalActivityScope.current
     val uiScope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val service = LocalSyncthingService.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val root = remember { Environment.getExternalStorageDirectory() }
@@ -96,6 +101,15 @@ fun RestoreBackupScreen() {
         entries = withContext(Dispatchers.IO) {
             RestoreSources.list(prefs, root, RestoreSources.ownTag(context.filesDir))
         }
+    }
+
+    // Back from a file manager, where the empty list asks the user to copy backups (spec R31).
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) reload++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     /**
