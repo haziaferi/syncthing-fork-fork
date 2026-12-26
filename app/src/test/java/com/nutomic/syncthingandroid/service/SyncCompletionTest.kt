@@ -1,11 +1,14 @@
 package com.nutomic.syncthingandroid.service
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.android.volley.RequestQueue
 import com.android.volley.toolbox.NoCache
 import com.google.common.truth.Truth.assertThat
+import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.SyncthingApp
 import com.nutomic.syncthingandroid.http.ApiRequest
 import com.nutomic.syncthingandroid.runstate.LiveRunState
@@ -20,6 +23,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowEnvironment
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
@@ -117,5 +121,23 @@ class SyncCompletionTest {
         val manager = ApplicationProvider.getApplicationContext<Context>()
             .getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         assertThat(shadowOf(manager).allNotifications).isEmpty()
+    }
+
+    /** The other half: with the API's own draw gone, only the service's listener shows a new percentage. */
+    // SPEC:ui-design:R24
+    @Test
+    fun percentageChange_theServiceRedrawsTheNotification() {
+        ShadowEnvironment.addExternalDir("sdcard") // the service checks storage access
+        val service = Robolectric.buildService(FakeService::class.java).create().get()
+        LiveRunState.onServiceState(SyncthingService.State.ACTIVE)
+
+        LiveRunState.onCompletion(42, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val manager = service.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val titles = shadowOf(manager).allNotifications
+            .map { it.extras.getCharSequence(Notification.EXTRA_TITLE).toString() }
+        assertThat(titles).containsExactly(service.getString(R.string.fork_notification_progress,
+            service.getString(R.string.fork_state_syncing), 42))
     }
 }
