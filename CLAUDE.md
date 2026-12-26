@@ -40,14 +40,20 @@ unchanged, so upstream syncs stay clean.
   `ThemeOverlay.Syncthing.Toolbar` style from `res/values-night/themes_fork.xml` and keep the
   rest of that file: that style exists only to keep the night toolbar text at 7:1
   (SPEC:ui-design:R36).
-- `res/values-v23/` and `res/values-night-v23/` hold fork overrides of upstream colours and of
-  `Theme.Syncthing.GreyButton`. With minSdk 23 they always apply: `values-v23` outranks
+- `res/values-v23/` and `res/values-night-v23/` hold fork overrides of upstream colours, of
+  `Theme.Syncthing.GreyButton` and, where only the capitals change, of upstream strings
+  (SPEC:ui-design:R41). With minSdk 23 they always apply: `values-v23` outranks
   upstream's `values`, and `values-night-v23` outranks its `values-night`, which itself outranks
   `values-v23`. If an upstream sync adds a resource of the same name in those two folders, the
   build fails with "Duplicate resources": keep upstream's, then check the colour still clears
   SPEC:ui-design:R36 (`UpstreamColourOverrideTest`, which also expects the text colours,
-  `accent` and `primary` to equal the fork's tokens: change that expectation for a colour you
-  kept). If upstream renames or drops one of the overridden names, delete the fork's override too.
+  `accent`, `primary` and `primary_dark` to equal the fork's tokens: change that expectation
+  for a colour you kept). For a string, keep the fork's override in `values-v23/strings_fork.xml`
+  only while it differs from upstream's in capitals alone. If upstream renames or drops one of
+  the overridden names, delete the fork's override too.
+- In a sync conflict in `widget_toolbar.xml` or the toolbar menus, keep the fork's `forkRunState`
+  view, `app:popupTheme`, its `fork_btn_add_…` icons and the tint lines; `ToolbarContrastTest`
+  checks them.
 
 ### Which merge method
 
