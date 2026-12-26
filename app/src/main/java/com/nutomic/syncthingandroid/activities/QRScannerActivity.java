@@ -33,8 +33,11 @@ public class QRScannerActivity extends ThemedAppCompatActivity implements Barcod
 
     private DecoratedBarcodeView barcodeView;
     private TextView cancleButton;
-    /** A permission dialog or Android's prompt is open; every way out finishes or grants. */
+    /** A permission dialog or Android's prompt is open; every way out finishes, grants or clears it. */
     private boolean mPrompting = false;
+    /** Android's prompt is open. Unlike a dialog it stays open when the phone turns. */
+    private boolean mCameraRequested = false;
+    private static final String STATE_CAMERA_REQUESTED = "camera_requested";
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -48,7 +51,18 @@ public class QRScannerActivity extends ThemedAppCompatActivity implements Barcod
             finish();
         });
 
+        if (savedInstanceState != null) {
+            mCameraRequested = savedInstanceState.getBoolean(STATE_CAMERA_REQUESTED);
+            mPrompting = mCameraRequested;
+        }
+
         // onResume, which always follows, checks the permission; asking here too asked twice.
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_CAMERA_REQUESTED, mCameraRequested);
     }
 
     @Override
@@ -66,11 +80,14 @@ public class QRScannerActivity extends ThemedAppCompatActivity implements Barcod
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         if (requestCode == RC_HANDLE_CAMERA_PERM) {
-            if (grantResults.length !=0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            mCameraRequested = false;
+            if (grantResults.length == 0) {
+                // The prompt was interrupted, which is no refusal: the next onResume asks again.
+                mPrompting = false;
+            } else if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 mPrompting = false;
                 startScanner();
-            } else if (grantResults.length != 0
-                    && PermissionPrompt.blockedAfterDenial(this, Manifest.permission.CAMERA)) {
+            } else if (PermissionPrompt.blockedAfterDenial(this, Manifest.permission.CAMERA)) {
                 // Android will not prompt again: offer the app's settings (SPEC:ui-design:R44).
                 PermissionPrompt.blockedDialog(this, PermissionPrompt.Use.CAMERA_QR, this::finish);
             } else {
@@ -115,6 +132,7 @@ public class QRScannerActivity extends ThemedAppCompatActivity implements Barcod
     }
 
     private void requestCamera() {
+        mCameraRequested = true;
         ActivityCompat.requestPermissions(this,
                 new String[]{Manifest.permission.CAMERA}, RC_HANDLE_CAMERA_PERM);
     }

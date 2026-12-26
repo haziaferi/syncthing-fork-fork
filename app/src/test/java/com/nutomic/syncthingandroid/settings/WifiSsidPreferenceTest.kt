@@ -97,4 +97,14 @@ class WifiSsidPreferenceTest {
         assertThat(ShadowToast.shownToastCount()).isEqualTo(1)
         assertThat(ComposeTree.words(ShadowDialog.getLatestDialog().window!!)).contains("Home")
     }
+
+    /** Android can take the grant back later, and then prompts as if for the first time (R44). */
+    @Test
+    fun permissionGranted_forgetsAnEarlierRefusal() {
+        val denials = app.getSharedPreferences("permission_prompt", Context.MODE_PRIVATE)
+        val denied = "denied_" + Manifest.permission.ACCESS_FINE_LOCATION
+        denials.edit().putBoolean(denied, true).commit()
+        show(known = emptySet())
+        assertThat(denials.contains(denied)).isFalse()
+    }
 }

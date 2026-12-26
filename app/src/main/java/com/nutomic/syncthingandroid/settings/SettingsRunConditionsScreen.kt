@@ -399,6 +399,7 @@ internal fun WifiSsidPreference(
     }
 
     LaunchedEffect(isPermissionGranted) {
+        PermissionPrompt.forgetDenialIfGranted(context, permission)
         refreshSsids()
     }
 
