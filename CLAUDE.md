@@ -46,8 +46,9 @@ unchanged, so upstream syncs stay clean.
   `values-v23`. If an upstream sync adds a resource of the same name in those two folders, the
   build fails with "Duplicate resources": keep upstream's, then check the colour still clears
   SPEC:ui-design:R36 (`UpstreamColourOverrideTest`, which also expects the text colours,
-  `accent` and `primary` to equal the fork's tokens: change that expectation for a colour you
-  kept). If upstream renames or drops one of the overridden names, delete the fork's override too.
+  `accent`, `primary` and `primary_dark` to equal the fork's tokens: change that expectation
+  for a colour you kept). If upstream renames or drops one of the overridden names, delete the
+  fork's override too.
 
 ### Which merge method
 
