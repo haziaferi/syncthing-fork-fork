@@ -328,8 +328,9 @@ public class ShareActivity extends SyncthingActivity
                     Log.e(TAG, String.format("Can't find input file \"%s\" to copy",
                             entry.getKey()), e);
                     isError = true;
-                } catch (IOException e) {
-                    Log.e(TAG, String.format("IO exception during file \"%s\" sharing",
+                } catch (IOException | RuntimeException e) {
+                    // The provider is another app's code: it may refuse, or give no stream.
+                    Log.e(TAG, String.format("Exception during file \"%s\" sharing",
                             entry.getKey()), e);
                     isError = true;
                 } finally {

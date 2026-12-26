@@ -2,14 +2,20 @@ package com.nutomic.syncthingandroid.activities;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.robolectric.Shadows.shadowOf;
+
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -19,19 +25,24 @@ import com.nutomic.syncthingandroid.DaggerDaggerComponent;
 import com.nutomic.syncthingandroid.R;
 import com.nutomic.syncthingandroid.SyncthingApp;
 import com.nutomic.syncthingandroid.SyncthingModule;
+import com.nutomic.syncthingandroid.model.Folder;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowContentResolver;
+import org.robolectric.shadows.ShadowPausedAsyncTask;
+import org.robolectric.shadows.ShadowToast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 
-/** The share screen offers the name that SharedFileName gives. */
+/** The share screen offers the name that SharedFileName gives, and says so if it can't copy the file. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = ShareActivityNameTest.InjectingApp.class, sdk = 37)
 public class ShareActivityNameTest {
@@ -50,12 +61,14 @@ public class ShareActivityNameTest {
         }
     }
 
+    @Rule
+    public final TemporaryFolder synced = new TemporaryFolder();
+
     private NamingProvider provider;
 
     @Before
     public void setUp() {
-        provider = new NamingProvider();
-        ShadowContentResolver.registerProviderInternal(AUTHORITY, provider);
+        provider = Robolectric.buildContentProvider(NamingProvider.class).create(AUTHORITY).get();
     }
 
     @Test
@@ -92,7 +105,41 @@ public class ShareActivityNameTest {
         assertThat(names[0]).isNotEqualTo(names[1]);
     }
 
+    @Test
+    public void share_providerRefuses_saysThatSharingFailed() {
+        provider.refuses = true;
+
+        assertSharingFails("content://" + AUTHORITY + "/media/holiday.png");
+    }
+
+    @Test
+    public void share_addressWithoutAPath_andNoStream_saysThatSharingFailed() {
+        assertSharingFails("content://" + AUTHORITY);
+    }
+
+    /** Taps Share with a folder chosen; a crash in the copy reaches the test. */
+    private void assertSharingFails(String address) {
+        ShadowPausedAsyncTask.overrideExecutor(Runnable::run);
+        ShareActivity activity = open(address);
+        Folder folder = new Folder();
+        folder.id = "photos";
+        folder.path = synced.getRoot().getPath();
+        ((Spinner) activity.findViewById(R.id.folders)).setAdapter(new ArrayAdapter<>(
+                activity, android.R.layout.simple_spinner_item, Collections.singletonList(folder)));
+
+        activity.findViewById(R.id.share_button).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+
+        assertThat(ShadowToast.getTextOfLatestToast())
+                .isEqualTo(activity.getString(R.string.copy_exception));
+        assertThat(synced.getRoot().list()).isEmpty();
+    }
+
     private static String offeredNames(String... addresses) {
+        return ((TextView) open(addresses).findViewById(R.id.name)).getText().toString();
+    }
+
+    private static ShareActivity open(String... addresses) {
         ArrayList<Uri> uris = new ArrayList<>();
         for (String address : Arrays.asList(addresses)) {
             uris.add(Uri.parse(address));
@@ -105,8 +152,7 @@ public class ShareActivityNameTest {
             intent.setAction(Intent.ACTION_SEND_MULTIPLE)
                     .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
         }
-        ShareActivity activity = Robolectric.buildActivity(ShareActivity.class, intent).create().get();
-        return ((TextView) activity.findViewById(R.id.name)).getText().toString();
+        return Robolectric.buildActivity(ShareActivity.class, intent).create().get();
     }
 
     private static final class NamingProvider extends ContentProvider {
@@ -134,6 +180,15 @@ public class ShareActivityNameTest {
 
         @Override
         public String getType(Uri uri) {
+            return null;
+        }
+
+        /** Null as from a provider that cannot find the file but throws nothing. */
+        @Override
+        public AssetFileDescriptor openAssetFile(Uri uri, String mode) {
+            if (refuses) {
+                throw new SecurityException("no grant");
+            }
             return null;
         }
 
