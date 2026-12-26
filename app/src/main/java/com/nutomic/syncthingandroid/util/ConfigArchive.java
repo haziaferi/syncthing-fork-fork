@@ -187,6 +187,17 @@ public final class ConfigArchive {
         }
     }
 
+    /**
+     * Deletes what {@link #writeZip} left beside {@code targetZip} when the app was ended in the
+     * middle of it. Only for a time when no export runs.
+     */
+    public static void deleteUnfinishedExport(File targetZip) {
+        File tmp = new File(targetZip.getPath() + EXPORT_TMP_SUFFIX);
+        if (tmp.isFile() && !tmp.delete()) {
+            Log.w(TAG, "Cannot delete " + tmp);
+        }
+    }
+
     /** Renames {@code from} over {@code to} in one step. */
     private static void replace(File from, File to) throws IOException {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

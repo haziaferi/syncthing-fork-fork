@@ -309,6 +309,9 @@ public class SyncthingService extends Service {
         LiveRunState.onServiceState(mCurrentState);
         LiveRunState.addListener(mRunStateListener);
         BackupOverdue.check(this, Clock.SYSTEM);
+        if (haveStorageAccess() && !AutoBackupGate.isBlocked(getFilesDir())) {
+            ConfigArchive.deleteUnfinishedExport(getBackupZipFile());
+        }
     }
 
     /** Redraws the notification when the run state changes; only posts, as mStateLock may be held. */
