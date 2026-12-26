@@ -20,11 +20,13 @@ import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.util.LocalActivityScope
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * A restored configuration can hold a theme or power source this build does not know, because the
@@ -47,8 +49,15 @@ class UnknownListValueTest {
     private val prefs: SharedPreferences
         get() = PreferenceManager.getDefaultSharedPreferences(ApplicationProvider.getApplicationContext<Application>())
 
+    /** A change of theme makes AppCompat recreate every open screen, also those other tests left open. */
+    @Before
+    fun forgetScreensOfOtherTests() = ReflectionHelpers
+        .getStaticField<MutableCollection<*>>(AppCompatDelegate::class.java, "sActivityDelegates").clear()
+
+    /** Puts back what every other test starts with; AppCompat's own setter refuses this value. */
     @After
-    fun resetNightMode() = AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_UNSPECIFIED)
+    fun resetNightMode() = ReflectionHelpers.setStaticField(
+        AppCompatDelegate::class.java, "sDefaultNightMode", AppCompatDelegate.MODE_NIGHT_UNSPECIFIED)
 
     private fun words(content: @Composable () -> Unit): List<String> {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
