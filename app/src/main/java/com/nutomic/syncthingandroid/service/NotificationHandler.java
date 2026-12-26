@@ -264,7 +264,8 @@ public class NotificationHandler {
      * by {@link EventProcessor}.
      */
     public int getNotificationIdFromText(String text) {
-        return 1000 + text.hashCode() % 1000;
+        // Fork: half of all hash codes are negative, and ids below 1000 are the app's own.
+        return 1000 + Math.abs(text.hashCode() % 1000);
     }
 
     /**
@@ -349,7 +350,8 @@ public class NotificationHandler {
                 .putExtra(SyncthingService.EXTRA_DEVICE_NAME, deviceName)
                 .putExtra(SyncthingService.EXTRA_DEVICE_ADDRESS, deviceAddress);
         intentIgnore.setAction(SyncthingService.ACTION_IGNORE_DEVICE);
-        PendingIntent piIgnore = PendingIntent.getService(mContext, 0,
+        // Fork: its own request code, as "accept" has: extras do not tell pending intents apart.
+        PendingIntent piIgnore = PendingIntent.getService(mContext, notificationId,
             intentIgnore, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         // Show notification.
@@ -394,7 +396,8 @@ public class NotificationHandler {
                 .putExtra(SyncthingService.EXTRA_FOLDER_ID, folderId)
                 .putExtra(SyncthingService.EXTRA_FOLDER_LABEL, folderLabel);
         intentIgnore.setAction(SyncthingService.ACTION_IGNORE_FOLDER);
-        PendingIntent piIgnore = PendingIntent.getService(mContext, 0,
+        // Fork: its own request code, as "accept" has: extras do not tell pending intents apart.
+        PendingIntent piIgnore = PendingIntent.getService(mContext, notificationId,
             intentIgnore, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         // Show notification.

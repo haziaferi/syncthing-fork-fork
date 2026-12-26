@@ -43,7 +43,7 @@ internal fun WebGuiScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
+                            contentDescription = stringResource(androidx.appcompat.R.string.abc_action_bar_up_description),
                         )
                     }
                 },

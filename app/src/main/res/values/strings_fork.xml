@@ -67,6 +67,8 @@
     <string name="fork_reason_not_on_whitelisted_wifi_long">This Wi-Fi isn\'t one of your selected Wi-Fi networks.</string>
     <string name="fork_reason_location_unavailable_short">Can\'t read the Wi-Fi name</string>
     <string name="fork_reason_location_unavailable_long">You run Syncthing on selected Wi-Fi networks only, and Android hides the Wi-Fi name while location is off.</string>
+    <string name="fork_reason_location_while_open_short">Location allowed only while the app is open</string>
+    <string name="fork_reason_location_while_open_long">You run Syncthing on selected Wi-Fi networks only, and Android hides the Wi-Fi name while the app isn\'t open. To change that, allow location all the time.</string>
     <string name="fork_reason_on_flight_mode_short">Flight mode</string>
     <string name="fork_reason_on_flight_mode_long">Running in flight mode, which you allowed.</string>
     <string name="fork_reason_monitor_not_loaded_short">Run conditions not loaded</string>
@@ -256,4 +258,19 @@
     <string name="fork_perm_storage_off_body">Turn on storage access for Syncthing-Fork in Android settings.</string>
     <string name="fork_perm_not_now">Not now</string>
     <string name="fork_perm_open_settings">Open settings</string>
+    <!-- Used only where Android doesn't give its own name for this choice. -->
+    <string name="fork_perm_all_the_time">Allow all the time</string>
+    <string name="fork_perm_background_title">Allow location all the time?</string>
+    <string name="fork_perm_background_body">With location allowed only while the app is open, Android hides the Wi-Fi network\'s name once you leave the app, and Syncthing pauses. To keep it running on the networks you chose, select \"%1$s\" next. Syncthing-Fork uses location only to read that name.</string>
+    <string name="fork_perm_background_off_title">Location is allowed only while the app is open</string>
+    <string name="fork_perm_background_off_body">Android hides the Wi-Fi network\'s name once you leave the app, and Syncthing pauses. In Android settings, set location for Syncthing-Fork to \"%1$s\".</string>
+    <string name="fork_perm_notifications_page_desc">Lets Syncthing-Fork tell you when a device wants to connect, a folder is shared with you or something goes wrong.</string>
+    <string name="fork_perm_notifications_without_title">Continue without notifications?</string>
+    <string name="fork_perm_notifications_without_body">Syncthing still runs, but Syncthing-Fork can\'t tell you when a device wants to connect, a folder is shared with you or something goes wrong. Connection and folder requests then show only in the Web GUI.</string>
+    <string name="fork_perm_notifications_off_title">Notifications are off</string>
+    <string name="fork_perm_notifications_off_body">Turn on notifications for Syncthing-Fork in Android settings.</string>
+    <string name="fork_perm_local_network_without_title">Continue without local network access?</string>
+    <string name="fork_perm_local_network_without_body">Syncthing can\'t find or reach devices on your own network directly. It can still sync with them over the internet, which is usually slower.</string>
+    <string name="fork_perm_local_network_off_title">Local network access is off</string>
+    <string name="fork_perm_local_network_off_body">In Android settings, turn on \"Nearby devices\" for Syncthing-Fork. It includes access to the local network.</string>
 </resources>

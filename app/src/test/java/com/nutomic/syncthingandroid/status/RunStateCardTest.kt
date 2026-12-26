@@ -83,6 +83,17 @@ class RunStateCardTest {
         assertThat(res.getString(m.reasonAction!!)).isEqualTo("Turn on location")
     }
 
+    // SPEC:ui-design:R21
+    @Test
+    fun locationOnlyWhileOpen_info_warning_openSettings() {
+        val decision = Decision(false, listOf(Reason.LOCATION_ONLY_WHILE_OPEN), false, 0)
+        val m = RunStateCards.of(res, snapshot(RunState.PAUSED_BY_RULES, decision))
+        assertThat(m.icon).isEqualTo(Icons.Outlined.Info)
+        assertThat(m.colourRole).isEqualTo(StateColour.WARNING)
+        assertThat(m.oneLine).isEqualTo("Paused by your rules · Location allowed only while the app is open")
+        assertThat(res.getString(m.reasonAction!!)).isEqualTo("Open settings")
+    }
+
     // SPEC:ui-design:R23
     @Test
     fun pausedByYou_noDecision_showsYourChoice() {
@@ -189,5 +200,20 @@ class RunStateCardTest {
         val m = RunStateCards.forObject(res, snapshot(RunState.SYNCING, onWifi), onWifi)
         assertThat(m.word).isEqualTo("Syncing")
         assertThat(m.oneLine).isEqualTo("Syncing · On Wi-Fi")
+    }
+
+    // SPEC:ui-design:R43: "Run anyway" starts the app, but a folder's own conditions still pause it.
+    @Test
+    fun forObject_objectPaused_whileRunningAnyway() {
+        val m = RunStateCards.forObject(res, snapshot(RunState.RUNNING_ANYWAY, onWifi), onMobileDataNotAllowed)
+        assertThat(m.oneLine).isEqualTo("Paused by your rules · On mobile data")
+        assertThat(m.colourRole).isEqualTo(StateColour.MUTED)
+    }
+
+    // SPEC:ui-design:R43
+    @Test
+    fun forObject_objectMayRun_whileRunningAnyway_keepsYourChoice() {
+        val m = RunStateCards.forObject(res, snapshot(RunState.RUNNING_ANYWAY, onMobileDataNotAllowed), onWifi)
+        assertThat(m.oneLine).isEqualTo("Running anyway · You chose Run anyway")
     }
 }

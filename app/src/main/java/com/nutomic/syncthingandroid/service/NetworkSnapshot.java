@@ -50,9 +50,10 @@ public final class NetworkSnapshot {
     }
 
     /**
-     * The kind of the network that carries internet traffic. When a VPN is the default network,
-     * no physical network is marked default; the one Android would route the VPN over is then
-     * taken by the order Ethernet, validated Wi-Fi, mobile, Wi-Fi without internet, other.
+     * The kind of the network that carries internet traffic. When a VPN is the default network and
+     * does not show which one it runs over, no physical network is marked default; the one Android
+     * would route the VPN over is then taken by the order Ethernet, validated Wi-Fi, mobile, Wi-Fi
+     * without internet, other.
      */
     private static Transport defaultTransport(List<NetworkState> physical) {
         if (physical.isEmpty()) {

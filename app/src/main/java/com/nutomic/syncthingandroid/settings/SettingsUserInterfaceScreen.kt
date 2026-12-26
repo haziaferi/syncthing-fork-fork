@@ -64,7 +64,7 @@ fun SettingsUserInterfaceScreen() {
         item {
             ListPreference(
                 title = { Text(stringResource(R.string.preference_app_theme_title)) },
-                summary = { Text(themeNames[themeValues.indexOf(theme)]) },
+                summary = { Text(themeNames[ListValues.indexOrFirst(themeValues, theme)]) },
                 value = theme,
                 onValueChange = { newTheme ->
                     val newThemeInt = newTheme.toIntOrNull()

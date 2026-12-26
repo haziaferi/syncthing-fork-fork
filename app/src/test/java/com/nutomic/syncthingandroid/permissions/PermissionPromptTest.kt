@@ -12,7 +12,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowApplicationPackageManager
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [37])
@@ -48,6 +52,59 @@ class PermissionPromptTest {
         assertThat(PermissionPrompt.blockedAfterDenial(activity, camera)).isTrue()
         // Each permission keeps its own record.
         assertThat(PermissionPrompt.blockedAfterDenial(activity, Manifest.permission.ACCESS_FINE_LOCATION)).isFalse()
+    }
+
+    /** From Android 11 this request has no prompt to close: with no rationale left, it is blocked for good. */
+    // SPEC:ui-design:R44
+    @Test
+    fun blockedAfterDenial_locationAllTheTime_alreadyOnTheFirst() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isTrue()
+
+        shadowOf(app.packageManager).setShouldShowRequestPermissionRationale(background, true)
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isFalse()
+    }
+
+    /** Android 10 shows a prompt, which can be closed without an answer. */
+    // SPEC:ui-design:R44
+    @Test
+    @Config(sdk = [29])
+    fun blockedAfterDenial_locationAllTheTime_android10_notOnTheFirst() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isFalse()
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isTrue()
+    }
+
+    /** Android can take a granted permission back (an unused app, "ask every time") and prompts anew. */
+    // SPEC:ui-design:R44
+    @Test
+    fun deniedThenGranted_theNextDenialCountsAsTheFirst() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val camera = Manifest.permission.CAMERA
+        PermissionPrompt.blockedAfterDenial(activity, camera)
+        shadowOf(app).grantPermissions(camera)
+        assertThat(PermissionPrompt.step(activity, camera)).isEqualTo(Step.GO)
+
+        shadowOf(app).denyPermissions(camera)
+        assertThat(PermissionPrompt.step(activity, camera)).isEqualTo(Step.ASK)
+
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, camera)).isFalse()
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, camera)).isTrue()
+    }
+
+    @Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
+    class PhoneWithItsOwnWords : ShadowApplicationPackageManager() {
+        @Implementation(minSdk = 30)
+        fun getBackgroundPermissionOptionLabel(): CharSequence = "Permit always"
+    }
+
+    // SPEC:ui-design:R44
+    @Test
+    @Config(shadows = [PhoneWithItsOwnWords::class])
+    fun allTheTimeLabel_isThisPhonesOwn() {
+        assertThat(PermissionPrompt.allTheTimeLabel(app)).isEqualTo("Permit always")
     }
 
     // SPEC:ui-design:R44
@@ -86,6 +143,38 @@ class PermissionPromptTest {
         assertThat(s(Use.STORAGE.blockedTitle)).isEqualTo("Storage access is off")
         assertThat(s(Use.STORAGE.blockedBody))
             .isEqualTo("Turn on storage access for Syncthing-Fork in Android settings.")
+        val always = PermissionPrompt.allTheTimeLabel(app)
+        assertThat(always).isEqualTo("Allow all the time")
+        assertThat(s(Use.BACKGROUND_LOCATION_WIFI.explainTitle)).isEqualTo("Allow location all the time?")
+        assertThat(app.getString(Use.BACKGROUND_LOCATION_WIFI.explainBody, always)).isEqualTo(
+            "With location allowed only while the app is open, Android hides the Wi-Fi network's name once you " +
+                "leave the app, and Syncthing pauses. To keep it running on the networks you chose, select " +
+                "\"Allow all the time\" next. Syncthing-Fork uses location only to read that name."
+        )
+        assertThat(s(Use.BACKGROUND_LOCATION_WIFI.blockedTitle))
+            .isEqualTo("Location is allowed only while the app is open")
+        assertThat(app.getString(Use.BACKGROUND_LOCATION_WIFI.blockedBody, always)).isEqualTo(
+            "Android hides the Wi-Fi network's name once you leave the app, and Syncthing pauses. " +
+                "In Android settings, set location for Syncthing-Fork to \"Allow all the time\"."
+        )
+        assertThat(s(Use.NOTIFICATIONS.explainTitle)).isEqualTo("Continue without notifications?")
+        assertThat(s(Use.NOTIFICATIONS.explainBody)).isEqualTo(
+            "Syncthing still runs, but Syncthing-Fork can't tell you when a device wants to connect, a folder " +
+                "is shared with you or something goes wrong. Connection and folder requests then show only in the Web GUI."
+        )
+        assertThat(s(Use.NOTIFICATIONS.blockedTitle)).isEqualTo("Notifications are off")
+        assertThat(s(Use.NOTIFICATIONS.blockedBody))
+            .isEqualTo("Turn on notifications for Syncthing-Fork in Android settings.")
+        assertThat(s(Use.LOCAL_NETWORK.explainTitle)).isEqualTo("Continue without local network access?")
+        assertThat(s(Use.LOCAL_NETWORK.explainBody)).isEqualTo(
+            "Syncthing can't find or reach devices on your own network directly. " +
+                "It can still sync with them over the internet, which is usually slower."
+        )
+        assertThat(s(Use.LOCAL_NETWORK.blockedTitle)).isEqualTo("Local network access is off")
+        assertThat(s(Use.LOCAL_NETWORK.blockedBody)).isEqualTo(
+            "In Android settings, turn on \"Nearby devices\" for Syncthing-Fork. " +
+                "It includes access to the local network."
+        )
     }
 
     // SPEC:ui-design:R44

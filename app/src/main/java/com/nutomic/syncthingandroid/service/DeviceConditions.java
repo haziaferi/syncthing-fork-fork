@@ -36,6 +36,8 @@ public final class DeviceConditions {
     public final boolean roaming;
     public final boolean wifiInfoAvailable;
     @Nullable public final String wifiSsid;
+    /** Location is on and allowed, but only while the app is open: Android then hides {@link #wifiSsid}. */
+    public final boolean locationOnlyWhileOpen;
 
     private DeviceConditions(Builder b) {
         charging = b.charging;
@@ -50,6 +52,7 @@ public final class DeviceConditions {
         roaming = b.roaming;
         wifiInfoAvailable = b.wifiInfoAvailable;
         wifiSsid = b.wifiSsid;
+        locationOnlyWhileOpen = b.locationOnlyWhileOpen;
     }
 
     /** At least one physical network is connected. */
@@ -71,7 +74,8 @@ public final class DeviceConditions {
                 ", ethernet=" + ethernetConnected +
                 ", mobile=" + mobileConnected +
                 ", roaming=" + roaming +
-                ", wifiInfoAvailable=" + wifiInfoAvailable + "}";
+                ", wifiInfoAvailable=" + wifiInfoAvailable +
+                ", locationOnlyWhileOpen=" + locationOnlyWhileOpen + "}";
     }
 
     public static final class Builder {
@@ -87,6 +91,7 @@ public final class DeviceConditions {
         private boolean roaming = false;
         private boolean wifiInfoAvailable = false;
         private String wifiSsid = null;
+        private boolean locationOnlyWhileOpen = false;
 
         public Builder charging(boolean v) { charging = v; return this; }
         public Builder powerSaving(boolean v) { powerSaving = v; return this; }
@@ -100,6 +105,7 @@ public final class DeviceConditions {
         public Builder roaming(boolean v) { roaming = v; return this; }
         public Builder wifiInfoAvailable(boolean v) { wifiInfoAvailable = v; return this; }
         public Builder wifiSsid(@Nullable String v) { wifiSsid = v; return this; }
+        public Builder locationOnlyWhileOpen(boolean v) { locationOnlyWhileOpen = v; return this; }
 
         public DeviceConditions build() {
             return new DeviceConditions(this);

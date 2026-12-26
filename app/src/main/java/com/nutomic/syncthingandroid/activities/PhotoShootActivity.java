@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.os.BundleCompat;
 
 import com.nutomic.syncthingandroid.R;
 import com.nutomic.syncthingandroid.SyncthingApp;
@@ -53,6 +54,10 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
 
     private Uri lastPhotoURI = null;
 
+    // Fork: what survives a rotation, or Android stopping the app, while the camera is open.
+    private static final String STATE_LAST_PHOTO_URI = "last_photo_uri";
+    private static final String STATE_INTRO_SHOWN = "intro_shown";
+
     @Inject
     SharedPreferences mPreferences;
 
@@ -60,6 +65,12 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ((SyncthingApp) getApplication()).component().inject(this);
+
+        boolean introShown = false;
+        if (savedInstanceState != null) {
+            lastPhotoURI = BundleCompat.getParcelable(savedInstanceState, STATE_LAST_PHOTO_URI, Uri.class);
+            introShown = savedInstanceState.getBoolean(STATE_INTRO_SHOWN);
+        }
 
         // Check if required camera hardware is present.
         if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
@@ -75,7 +86,11 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
         Boolean prefEnableSyncthingCamera = mPreferences.getBoolean(Constants.PREF_ENABLE_SYNCTHING_CAMERA, false);
         Boolean haveRequiredPermissions = PermissionUtil.haveStoragePermission(this) && haveCameraPermission();
         Log.v(TAG, "prefEnableSyncthingCamera=" + Boolean.toString(prefEnableSyncthingCamera) + ", haveRequiredPermissions=" + Boolean.toString(haveRequiredPermissions));
-        if (haveRequiredPermissions && prefEnableSyncthingCamera) {
+        if (haveRequiredPermissions && prefEnableSyncthingCamera && !introShown) {
+            if (lastPhotoURI != null) {
+                // Fork: the camera is still open; its result comes to onActivityResult.
+                return;
+            }
             // Take a shortcut and offer to take a picture instantly.
             Log.v(TAG, "User completed intro and consented before. Warp to take a picture.");
             openCameraIntent();
@@ -139,6 +154,24 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
         });
 
         updateButtons();
+    }
+
+    /** Fork: access can also be allowed in Android settings, where both buttons can lead. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.CAMERA);
+        PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        if (mBtnGo != null) {
+            updateButtons();
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putParcelable(STATE_LAST_PHOTO_URI, lastPhotoURI);
+        outState.putBoolean(STATE_INTRO_SHOWN, mBtnGo != null);
     }
 
     private void openCameraIntent() {
@@ -226,6 +259,10 @@ public class PhotoShootActivity extends ThemedAppCompatActivity {
                     lastPhotoURI = null;
                 }
                 Toast.makeText(this, R.string.photo_shoot_take_picture_failure, Toast.LENGTH_SHORT).show();
+                // Fork: without the intro there is nothing on this screen to go back to.
+                if (mBtnGo == null) {
+                    finish();
+                }
                 return;
             }
 
