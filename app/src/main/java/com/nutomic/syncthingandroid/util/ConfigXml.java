@@ -510,6 +510,11 @@ public class ConfigXml {
             folder.order = getContentOrDefault(r.getElementsByTagName("order").item(0), folder.order);
             folder.paused = getContentOrDefault(r.getElementsByTagName("paused").item(0), folder.paused);
             folder.ignoreDelete = getContentOrDefault(r.getElementsByTagName("ignoreDelete").item(0), folder.ignoreDelete);
+            folder.pullerMaxPendingKiB = getContentOrDefault(r.getElementsByTagName("pullerMaxPendingKiB").item(0), folder.pullerMaxPendingKiB);
+            folder.scanProgressIntervalS = getContentOrDefault(r.getElementsByTagName("scanProgressIntervalS").item(0), folder.scanProgressIntervalS);
+            folder.pullerPauseS = getContentOrDefault(r.getElementsByTagName("pullerPauseS").item(0), folder.pullerPauseS);
+            folder.disableSparseFiles = getContentOrDefault(r.getElementsByTagName("disableSparseFiles").item(0), folder.disableSparseFiles);
+            folder.markerName = getContentOrDefault(r.getElementsByTagName("markerName").item(0), folder.markerName);
             folder.copyOwnershipFromParent = getContentOrDefault(r.getElementsByTagName("copyOwnershipFromParent").item(0), folder.copyOwnershipFromParent);
             folder.modTimeWindowS = getContentOrDefault(r.getElementsByTagName("modTimeWindowS").item(0), folder.modTimeWindowS);
             folder.blockPullOrder = getContentOrDefault(r.getElementsByTagName("blockPullOrder").item(0), folder.blockPullOrder);
