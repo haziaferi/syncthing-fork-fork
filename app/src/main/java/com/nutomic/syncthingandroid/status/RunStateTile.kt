@@ -1,6 +1,7 @@
 package com.nutomic.syncthingandroid.status
 
 import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -54,10 +55,13 @@ class RunStateTile : TileService() {
     }
 
     private fun act() {
-        val model = TileModels.of(resources, LiveRunState.current())
+        val s = LiveRunState.current()
+        val model = TileModels.of(resources, s)
         val action = model.action
         if (action != null) {
             StateButtons.perform(action, this)
+        } else if (!s.serviceRunning) {
+            open(StateActionReceiver.launchPendingIntent(this), StateActionReceiver.launchIntent(this))
         } else if (model.opensApp) {
             openStatus()
         }
@@ -75,15 +79,19 @@ class RunStateTile : TileService() {
         tile.updateTile()
     }
 
+    private fun openStatus() = open(
+        StateActionReceiver.pendingIntent(this, StateAction.OPEN_STATUS),
+        Intent(this, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_STATUS, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+
     // Below API 34 the PendingIntent overload does not exist, so the Intent one is the only one.
     @SuppressLint("StartActivityAndCollapseDeprecated")
-    private fun openStatus() {
+    private fun open(pending: PendingIntent, intent: Intent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startActivityAndCollapse(StateActionReceiver.pendingIntent(this, StateAction.OPEN_STATUS))
+            startActivityAndCollapse(pending)
         } else {
-            val intent = Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_OPEN_STATUS, true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
         }

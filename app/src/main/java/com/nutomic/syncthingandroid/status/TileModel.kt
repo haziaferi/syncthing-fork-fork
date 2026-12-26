@@ -13,7 +13,8 @@ import com.nutomic.syncthingandroid.runstate.StateButtons
 
 /**
  * What the Quick Settings tile shows and does (SPEC:ui-design:R25). [state] is a
- * `Tile.STATE_*` value. A tap performs [action], or opens the app on Status when [opensApp].
+ * `Tile.STATE_*` value. A tap performs [action], or opens the app when [opensApp]: on Status, or
+ * with the app exited as its launcher icon does.
  */
 data class TileModel(
     val label: String,
