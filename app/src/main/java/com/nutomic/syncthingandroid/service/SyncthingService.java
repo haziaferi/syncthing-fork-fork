@@ -513,7 +513,7 @@ public class SyncthingService extends Service {
                 return;
             }
             if (mImportInProgress || (mCurrentState == State.STARTING && waitedMs < STARTING_WAIT_MS)) {
-                resetLater(reset, startId, waitedMs + 1000);
+                resetLater(reset, startId, mImportInProgress ? 0 : waitedMs + 1000);
                 return;
             }
             if (mCurrentState == State.STARTING) {

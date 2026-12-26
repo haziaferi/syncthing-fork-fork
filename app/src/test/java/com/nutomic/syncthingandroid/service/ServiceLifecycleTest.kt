@@ -327,6 +327,21 @@ class ServiceLifecycleTest {
         assertThat(service.currentState).isEqualTo(State.DISABLED)
     }
 
+    @Test
+    fun resetDatabase_afterALongExport_stillWaitsForTheNextStart() {
+        decide(true, State.DISABLED)
+        set("mImportInProgress", true)
+        service.onStartCommand(Intent(SyncthingService.ACTION_RESET_DATABASE), 0, 1)
+        advance(90)
+
+        // The export ends and starts Syncthing, whose minute only begins now.
+        set("mImportInProgress", false)
+        enter(State.STARTING)
+        advance(5)
+
+        assertThat(service.currentState).isEqualTo(State.STARTING)
+    }
+
     // SPEC:run-conditions:R09
     @Test
     fun restoreThatGivesUp_carriesOutAStopDecidedMeanwhile() {
