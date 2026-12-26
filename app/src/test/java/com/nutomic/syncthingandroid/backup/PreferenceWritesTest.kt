@@ -26,6 +26,7 @@ class PreferenceWritesTest {
         "Constants.PREF_ENABLE_SYNCTHING_CAMERA" to "the user's consent to the camera folder",
         "Constants.PREF_LOCAL_DEVICE_ID" to "cached when first needed; not in R22's table, so it counts",
         "Constants.PREF_WEBUI_PASSWORD" to "set with a new config.xml; not in R22's table, so it counts",
+        "PermissionPrompt.DENIED_KEY_PREFIX" to "in a preferences file of its own",
         "PermissionPrompt.key" to "in a preferences file of its own",
         "RecentChangesActivity.PREF_SHOW_EXACT_TIMES" to "the user's choice on that screen",
         "SyncConditionsActivity.mPrefSelectedWhitelistSsid" to "the user's run conditions",
@@ -34,6 +35,7 @@ class PreferenceWritesTest {
         "SyncConditionsActivity.mPrefSyncOnPowerSource" to "the user's run conditions",
         "SyncConditionsActivity.mPrefSyncOnWhitelistedWifi" to "the user's run conditions",
         "SyncConditionsActivity.mPrefSyncOnWifi" to "the user's run conditions",
+        "folder.id" to "VersioningCleanup's own preferences file, one interval per folder",
     )
 
     private val sources = File("src/main/java").walkTopDown()
