@@ -105,3 +105,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-25 · spec · changed · brand mark ratios (R05) corrected to 3.5:1 and 5.1:1 · builder
 - 2026-12-25 · spec · changed · facts in 14 rules: "today" replaced by the date or the state it described; 38 translations, not 43 (R41) · builder
 - 2026-12-26 · spec · changed · facts in 11 rules and the maps: counts, dates, one ratio, names in place of line numbers, notes that are not in the repository · builder
+- 2026-12-26 · R06 · changed · on a bar filled with primary the state icon takes the bar's icon colour: the role colours have about 1.1:1 there · owner
+- 2026-12-26 · R41 · changed · where only capitals change, upstream's string name may be overridden in `values-v23`, so its translations stay · owner

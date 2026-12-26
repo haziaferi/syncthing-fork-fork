@@ -30,11 +30,11 @@ class SettingsRootEntriesTest {
     @Test
     fun entries_haveTheR15TitlesAndSummaries() {
         assertThat(RootEntry.entries.map { it.title }).containsExactly(
-            R.string.fork_settings_run_conditions_title,
+            R.string.run_conditions_title,
             R.string.fork_settings_backup_title,
-            R.string.fork_settings_ui_title,
+            R.string.category_user_interface,
             R.string.category_behaviour,
-            R.string.fork_settings_syncthing_options_title,
+            R.string.category_syncthing_options,
             R.string.category_debug,
             R.string.category_experimental,
             R.string.category_about,
@@ -91,5 +91,33 @@ class SettingsRootEntriesTest {
             "Condizioni di funzionamento", "Backup e ripristino", "Interfaccia utente", "Comportamento",
             "Opzioni di Syncthing", "Risoluzione problemi", "Sperimentale", "Info",
         ).inOrder()
+    }
+
+    /** The screen a row opens and the text that names its path use upstream's name for it. */
+    private fun checkRowsMatchTheirScreens() {
+        val screens = mapOf(
+            RootEntry.RUN_CONDITIONS to R.string.run_conditions_title,
+            RootEntry.USER_INTERFACE to R.string.category_user_interface,
+            RootEntry.SYNCTHING_OPTIONS to R.string.category_syncthing_options,
+        )
+        for ((entry, screen) in screens) {
+            assertWithMessage("$entry").that(context.getString(entry.title)).isEqualTo(context.getString(screen))
+        }
+    }
+
+    // SPEC:ui-design:R15
+    @Test
+    @Config(qualifiers = "en")
+    fun rows_matchTheirScreens() = checkRowsMatchTheirScreens()
+
+    // SPEC:ui-design:R15
+    @Test
+    @Config(qualifiers = "de")
+    fun rows_matchTheirScreens_andKeepUpstreamsTranslation() {
+        checkRowsMatchTheirScreens()
+        assertThat(context.getString(RootEntry.RUN_CONDITIONS.title)).isEqualTo("Ausf\u00fchrungsbedingungen")
+        assertWithMessage("the hint about local discovery names the row")
+            .that(context.getString(R.string.local_discovery_disabled))
+            .contains(context.getString(RootEntry.SYNCTHING_OPTIONS.title))
     }
 }
