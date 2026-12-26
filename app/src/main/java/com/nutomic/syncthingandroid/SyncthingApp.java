@@ -7,6 +7,7 @@ import android.util.Log;
 import androidx.preference.PreferenceManager;
 
 import com.nutomic.syncthingandroid.backup.AutoBackupScheduler;
+import com.nutomic.syncthingandroid.backup.Clock;
 import com.nutomic.syncthingandroid.status.GlanceSurfaces;
 import com.nutomic.syncthingandroid.util.ConfigImporter;
 import com.nutomic.syncthingandroid.util.RecentTasksController;
@@ -33,6 +34,7 @@ public class SyncthingApp extends Application {
 
         // Settings changes trigger the automatic config backup (spec R13).
         AutoBackupScheduler.register(this);
+        AutoBackupScheduler.rescheduleAfterForceStop(this, Clock.SYSTEM);
 
         DaggerDaggerComponent.builder()
                 .syncthingModule(new SyncthingModule(this))
