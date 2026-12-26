@@ -388,8 +388,13 @@ internal fun WifiSsidPreference(
             updatedSelection = specifiedSsids - toRemoveSelected
         }
 
-        knownSsids = updatedKnown
-        specifiedSsids = updatedSelection
+        // Only a real change: the late report of a needless save could undo the next one.
+        if (updatedKnown != knownSsids) {
+            knownSsids = updatedKnown
+        }
+        if (updatedSelection != specifiedSsids) {
+            specifiedSsids = updatedSelection
+        }
         return updatedKnown
     }
 
