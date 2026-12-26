@@ -71,7 +71,7 @@ public class AutoBackupSchedulerTest {
 
         JobInfo job = pendingBackup(jobs);
         assertThat(job).isNotNull();
-        assertThat(job.getMinLatencyMillis()).isEqualTo(AutoBackupScheduler.DEBOUNCE_MS);
+        assertThat(job.getMinLatencyMillis()).isEqualTo(10 * MINUTE);
         assertThat(job.isPersisted()).isTrue();
     }
 
