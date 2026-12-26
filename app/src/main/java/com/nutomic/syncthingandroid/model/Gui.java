@@ -33,15 +33,23 @@ public class Gui {
         if (address == null) {
             return "";
         }
-        String[] split = address.split(":");
-        return split.length < 1 ? "" : split[0];
+        int separator = getPortSeparator();
+        return separator < 0 ? address : address.substring(0, separator);
     }
 
     public String getBindPort() {
         if (address == null) {
             return "";
         }
-        String[] split = address.split(":");
-        return split.length < 2 ? "" : split[1];
+        int separator = getPortSeparator();
+        return separator < 0 ? "" : address.substring(separator + 1);
+    }
+
+    /**
+     * Index of the colon before the port, or -1. An IPv6 host such as [::1] has colons of its own.
+     */
+    private int getPortSeparator() {
+        int colon = address.lastIndexOf(':');
+        return colon > address.lastIndexOf(']') ? colon : -1;
     }
 }
