@@ -147,11 +147,25 @@ public class RestApiConfigTest {
         JsonObject expected = JsonParser.parseString(syncthing.config).getAsJsonObject();
         start(9);
         assertThat(cleanupIntervals(nextPost())).containsExactly(2, 2);
-        // A folder opened for editing now shows its own interval.
-        assertThat(api.getFolderByID("docs").versioning.cleanupIntervalS).isEqualTo(86400);
 
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
         assertThat(nextPost()).isEqualTo(expected);
+    }
+
+    @Test
+    public void folderOpenedDuringTheForcedCleanup_isSavedWithItsOwnInterval() throws Exception {
+        start(9);
+        nextPost();
+        // The folder and device screens read config.xml, which holds the forced interval now.
+        Folder docs = api.getFolderByID("docs");
+        assertThat(docs.versioning.cleanupIntervalS).isEqualTo(2);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+        nextPost();
+
+        docs.label = "Papers";
+        api.updateFolder(docs);
+        // An edited folder moves to the end: photos, docs.
+        assertThat(cleanupIntervals(nextPost())).containsExactly(0, 86400).inOrder();
     }
 
     @Test

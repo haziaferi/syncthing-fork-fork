@@ -671,8 +671,6 @@ public class RestApi {
         synchronized (mConfigLock) {
             folders = deepCopy(mConfig.folders, new TypeToken<List<Folder>>(){}.getType());
         }
-        // A copy that is edited and saved later must not bring the forced interval back.
-        mVersioningCleanup.restore(folders);
         for (Folder folder : folders) {
             if (folder.path.startsWith("~/")) {
                 folder.path = folder.path.replaceFirst("^~", FileUtils.getSyncthingTildeAbsolutePath());
@@ -714,6 +712,8 @@ public class RestApi {
     }
 
     public void updateFolder(Folder newFolder) {
+        // The edit screens read config.xml, which may have held the forced interval then.
+        mVersioningCleanup.restore(Collections.singletonList(newFolder));
         synchronized (mConfigLock) {
             removeFolderInternal(newFolder.id);
             mConfig.folders.add(newFolder);
