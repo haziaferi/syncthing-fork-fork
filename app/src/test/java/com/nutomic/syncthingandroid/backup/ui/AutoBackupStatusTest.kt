@@ -136,6 +136,36 @@ class AutoBackupStatusTest {
         assertThat(AutoBackupStatus.failureRow(0, null)).isNull()
     }
 
+    /** The clock was ahead when the last backup succeeded, and is right again. */
+    // SPEC:ui-design:R30
+    @Test
+    fun failureRow_shownWhenTheLastSuccessLiesInTheFuture() {
+        val ahead = at(28, 9, 0)
+        AutoBackupPrefs.recordSuccess(prefs, ahead, "hash")
+        val f = failure(at(21, 10, 2), FailureReason.NO_STORAGE_ACCESS)
+        assertThat(AutoBackupStatus.failureRow(ahead, f)).isNotNull()
+        assertThat(summary(true, ahead, true, f)).isEqualTo("Last backup 28 Nov 2026, 09:00")
+    }
+
+    /** The clock was ahead when the backup failed; the next one succeeds at the right time. */
+    // SPEC:ui-design:R30
+    @Test
+    fun success_clearsAFailureFromTheFuture() {
+        failure(at(28, 9, 0), FailureReason.NO_STORAGE_ACCESS)
+        AutoBackupPrefs.recordSuccess(prefs, at(21, 10, 2), "hash")
+        val left = AutoBackupPrefs.lastFailure(prefs)
+        assertThat(AutoBackupStatus.failureRow(at(21, 10, 2), left)).isNull()
+    }
+
+    // SPEC:ui-design:R30
+    @Test
+    fun failureRow_storedByAnEarlierVersion_followsTheTimes() {
+        prefs.edit().putString(AutoBackupPrefs.KEY_LAST_FAILURE, "${at(21, 10, 2)};OUT_OF_SPACE").commit()
+        val f = AutoBackupPrefs.lastFailure(prefs)
+        assertThat(AutoBackupStatus.failureRow(at(22, 8, 0), f)).isNull()
+        assertThat(AutoBackupStatus.failureRow(at(20, 8, 0), f)).isNotNull()
+    }
+
     // SPEC:ui-design:R30
     @Test
     fun failureRow_shownWhenPasswordRemovedWhileOff() {

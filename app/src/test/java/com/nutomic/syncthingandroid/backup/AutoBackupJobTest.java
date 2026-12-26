@@ -192,6 +192,30 @@ public class AutoBackupJobTest {
         assertThat(firstChangeAt()).isEqualTo(0L);
     }
 
+    // SPEC:auto-config-backup:R13
+    @Test
+    public void crashedRun_recordsAFailureAndKeepsThePendingChange() {
+        long pendingSince = T0 - 5 * 60 * 1000L;
+        now[0] = pendingSince;
+        AutoBackupScheduler.noteChange(context, clock);
+        now[0] = T0;
+        jobs.cancelAll();
+
+        assertThat(AutoBackupJob.execute(context, clock, (target, paths, password) -> {
+            throw new IllegalStateException("crash");
+        }, true)).isEqualTo(AutoBackupJob.Result.FAILED);
+
+        assertThat(firstChangeAt()).isEqualTo(pendingSince);
+        AutoBackupPrefs.Failure failure = AutoBackupPrefs.lastFailure(prefs);
+        assertThat(failure).isNotNull();
+        assertThat(failure.reason).isEqualTo(AutoBackupPrefs.FailureReason.CHECK_FAILED);
+        assertThat(failure.timeMillis).isEqualTo(T0);
+        // Like any failure it is not retried on its own, and the next run is not blocked.
+        assertThat(AutoBackupSchedulerTest.pendingBackup(jobs)).isNull();
+        assertThat(AutoBackupJob.execute(context, clock, ConfigArchive::writeZipDirect, true))
+                .isEqualTo(AutoBackupJob.Result.WRITTEN);
+    }
+
     @Test
     public void featureOff_returnsDisabledAndCancels() {
         AutoBackupScheduler.noteChange(context, clock);

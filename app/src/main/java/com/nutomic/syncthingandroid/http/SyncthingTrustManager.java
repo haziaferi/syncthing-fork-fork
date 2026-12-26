@@ -1,48 +1,38 @@
 package com.nutomic.syncthingandroid.http;
 
 import android.annotation.SuppressLint;
-import android.util.Log;
 
-import com.nutomic.syncthingandroid.util.Util;
+import com.google.common.base.Charsets;
+import com.google.common.io.Files;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.InputStream;
-import java.security.InvalidKeyException;
-import java.security.NoSuchAlgorithmException;
-import java.security.NoSuchProviderException;
-import java.security.SignatureException;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.Arrays;
 
 import javax.net.ssl.X509TrustManager;
 
 /*
- * TrustManager checking against the local Syncthing instance's https public key.
+ * TrustManager checking against the local Syncthing instance's configured https certificate.
  *
  * Based on http://stackoverflow.com/questions/16719959#16759793
  *
- * The local Syncthing instance ships a self-signed certificate by default, which is verified by
- * pinning against the public key stored in https-cert.pem. A user may instead replace the HTTPS
- * certificate with one signed by a CA they trust at the Android OS level (see
- * https://github.com/researchxxl/syncthing-android/issues/222); for that case we fall back to the
- * OS trust store when the self-signed pin does not match.
- *
- * Security scope: this trust manager is only ever wired into the loopback-pinned connection to the
- * local Syncthing instance (see ApiRequest#forceLoopbackHost). Because that connection cannot leave
- * the device, falling back to the OS trust store — which trusts user-installed CAs — does not open a
- * network MITM surface. Do not reuse this trust manager for any routable/remote connection.
+ * Syncthing serves the certificate in https-cert.pem: the self-signed one it generated, or one the
+ * user put there (see https://github.com/researchxxl/syncthing-android/issues/222). The app accepts
+ * exactly that certificate. That the connection stays on the phone proves nothing, because any app
+ * can listen on the port while Syncthing is not running. So do not fall back to the Android trust
+ * store, and do not accept other certificates signed by the same key.
  */
-class SyncthingTrustManager implements X509TrustManager {
+public class SyncthingTrustManager implements X509TrustManager {
 
-    private static final String TAG = "SyncthingTrustManager";
+    private static final String PEM_CERTIFICATE = "-----BEGIN CERTIFICATE-----";
 
     private final File mHttpsCertPath;
 
-    SyncthingTrustManager(File httpsCertPath) {
+    public SyncthingTrustManager(File httpsCertPath) {
         mHttpsCertPath = httpsCertPath;
     }
 
@@ -53,52 +43,42 @@ class SyncthingTrustManager implements X509TrustManager {
     }
 
     /**
-     * Verifies certs against the public key of the local syncthing instance (self-signed pin).
-     * If that fails, falls back to the Android OS trust store, which validates CA-signed
-     * certificates against the system and user-installed certificate authorities.
+     * Compares the server's own (leaf) certificate byte for byte with the one in https-cert.pem. The
+     * handshake proves that the server has its key. Any intermediates after it do not matter.
      */
     @Override
     public void checkServerTrusted(X509Certificate[] certs,
                                    String authType) throws CertificateException {
-        try {
-            verifyAgainstPinnedCert(certs);
-        } catch (CertificateException pinFailure) {
-            // The presented certificate is not the pinned self-signed certificate. This is expected
-            // when the user replaced the HTTPS certificate with a CA-signed one, so fall back to the
-            // Android OS trust store instead of failing the connection outright. Logged at debug
-            // level to avoid spamming logcat with the wrapped BAD_SIGNATURE on every request.
-            Log.d(TAG, "Pinned certificate did not match, trying Android OS trust store.");
-            X509TrustManager osTrustManager = Util.getOsTrustManager();
-            if (osTrustManager == null) {
-                throw pinFailure;
-            }
-            osTrustManager.checkServerTrusted(certs, authType);
+        if (certs == null || certs.length == 0) {
+            throw new CertificateException("Certificate not present!");
+        }
+        if (!Arrays.equals(certs[0].getEncoded(), readPinnedCertificate().getEncoded())) {
+            throw new CertificateException("Presented certificate does not match the pinned certificate!");
         }
     }
 
     /**
-     * Verifies that every presented certificate is signed by the public key of the certificate
-     * pinned in {@link #mHttpsCertPath} (the certificate the local syncthing instance generated).
+     * Returns the first certificate in https-cert.pem, which is the one Syncthing serves as its own.
+     * Read on every handshake, because Syncthing writes a new certificate to the file before it
+     * starts to serve it. Like Syncthing, skips text before the certificate: older Android versions
+     * cannot parse the file from there.
      */
-    private void verifyAgainstPinnedCert(X509Certificate[] certs) throws CertificateException {
-        InputStream is = null;
+    private X509Certificate readPinnedCertificate() throws CertificateException {
         try {
-            is = new FileInputStream(mHttpsCertPath);
-            CertificateFactory cf = CertificateFactory.getInstance("X.509");
-            X509Certificate ca = (X509Certificate) cf.generateCertificate(is);
-            for (X509Certificate cert : certs) {
-                cert.verify(ca.getPublicKey());
+            String pem = Files.asCharSource(mHttpsCertPath, Charsets.ISO_8859_1).read();
+            int start = pem.indexOf(PEM_CERTIFICATE);
+            if (start < 0) {
+                throw new CertificateException("No certificate in " + mHttpsCertPath.getName());
             }
-        } catch (FileNotFoundException | NoSuchAlgorithmException | InvalidKeyException |
-                NoSuchProviderException | SignatureException e) {
+            X509Certificate pinned = (X509Certificate) CertificateFactory.getInstance("X.509")
+                    .generateCertificate(new ByteArrayInputStream(
+                            pem.substring(start).getBytes(Charsets.ISO_8859_1)));
+            if (pinned == null) {
+                throw new CertificateException("Could not read " + mHttpsCertPath.getName());
+            }
+            return pinned;
+        } catch (IOException e) {
             throw new CertificateException("Untrusted Certificate!", e);
-        } finally {
-            try {
-                if (is != null)
-                    is.close();
-            } catch (IOException e) {
-                Log.w(TAG, e);
-            }
         }
     }
 

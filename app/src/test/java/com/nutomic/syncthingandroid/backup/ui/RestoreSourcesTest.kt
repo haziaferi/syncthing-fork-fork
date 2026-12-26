@@ -12,8 +12,10 @@ import com.nutomic.syncthingandroid.backup.DeviceTagTest
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason
 import com.nutomic.syncthingandroid.util.ConfigArchive
+import com.nutomic.syncthingandroid.util.ConfigArchiveTest
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.model.ZipParameters
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -283,6 +285,18 @@ class RestoreSourcesTest {
         assertThat(dir.listFiles()!!.toList()).containsExactly(copy)
     }
 
+    // SPEC:ui-design:R32
+    @Test
+    fun privateCopy_largerThanTheFreeSpace_isRefusedBeforeItIsWritten() {
+        val zip = backup(at(20, 10, 0), "pw")
+        val dir = tmp.newFolder("cache")
+        assertThrows(ConfigArchive.NotEnoughSpaceException::class.java) {
+            RestoreSources.privateCopy(zip, dir, zip.length() - 1)
+        }
+        assertThat(dir.list()).isEmpty()
+        assertThat(RestoreSources.privateCopy(zip, dir, zip.length())).isNotNull()
+    }
+
     // SPEC:auto-config-backup:R17
     @Test
     fun encryptedFile_opensWithTheGivenPassword() {
@@ -309,6 +323,23 @@ class RestoreSourcesTest {
     @Test
     fun needsPassword_falseWhenItOpens() {
         val zip = backup(at(20, 10, 0), "same")
+        assertThat(RestoreSources.needsPassword(zip, "same", tmp.newFolder("scratch"), false)).isFalse()
+    }
+
+    // SPEC:ui-design:R31
+    @Test
+    fun needsPassword_falseWhenItOpensOnAFullPhone() {
+        val zip = backup(at(20, 10, 0), "same")
+        // Nothing can be written there, as with no storage left.
+        val unusable = File(tmp.newFile("not-a-folder"), "scratch")
+        assertThat(RestoreSources.needsPassword(zip, "same", unusable, false)).isFalse()
+    }
+
+    // SPEC:ui-design:R31 (another password would not open a damaged backup)
+    @Test
+    fun needsPassword_falseWhenDamaged() {
+        val zip = backup(at(20, 10, 0), "same")
+        ConfigArchiveTest.damageEntry(zip, Constants.PUBLIC_KEY_FILE)
         assertThat(RestoreSources.needsPassword(zip, "same", tmp.newFolder("scratch"), false)).isFalse()
     }
 
