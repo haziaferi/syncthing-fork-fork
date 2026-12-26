@@ -327,7 +327,7 @@ fun SettingsRunConditionsScreen() {
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun WifiSsidPreference(
+internal fun WifiSsidPreference(
     enabled: Boolean,
     setPendingEvaluation: () -> Unit,
 ) {
@@ -373,9 +373,9 @@ private fun WifiSsidPreference(
 
     val permissionState = permissionsState.permissions.first { it.permission == permission }
     val isPermissionGranted = permissionState.status == PermissionStatus.Granted
-    val isLocationEnabled = LocationManagerCompat.isLocationEnabled(locationManager)
 
-    LaunchedEffect(isPermissionGranted) {
+    /** Adds the current network to the known ones, drops selected ones that are not known, returns the known ones. */
+    fun refreshSsids(): Set<String> {
         val currentSsid = getCurrentWifiSsid(context)
         var updatedKnown = knownSsids
         var updatedSelection = specifiedSsids
@@ -390,6 +390,11 @@ private fun WifiSsidPreference(
 
         knownSsids = updatedKnown
         specifiedSsids = updatedSelection
+        return updatedKnown
+    }
+
+    LaunchedEffect(isPermissionGranted) {
+        refreshSsids()
     }
 
     val specifiedSsidSummary = if (specifiedSsids.isNotEmpty())
@@ -402,27 +407,28 @@ private fun WifiSsidPreference(
         title = { Text(stringResource(R.string.specify_wifi_ssid_whitelist)) },
         summary = { Text(specifiedSsidSummary) },
         onClick = {
-            if (isPermissionGranted && isLocationEnabled) {
-                showSelectionAlert = true
-            } else if (!isPermissionGranted) {
+            if (!isPermissionGranted) {
                 val step = PermissionPrompt.step(false, permissionState.status.shouldShowRationale)
                 if (step == PermissionPrompt.Step.EXPLAIN) {
                     showExplain = true
                 } else {
                     permissionsState.launchMultiplePermissionRequest()
                 }
-            } else if (knownSsids.isEmpty()) {
+            } else if (!LocationManagerCompat.isLocationEnabled(locationManager)) {
+                // Read now, not at composition: the quick settings can change it without a recomposition.
+                Toast.makeText(
+                    context,
+                    R.string.sync_only_wifi_ssids_wifi_turn_on_location,
+                    Toast.LENGTH_LONG
+                ).show()
+            } else if (refreshSsids().isEmpty()) {
                 Toast.makeText(
                     context,
                     R.string.sync_only_wifi_ssids_wifi_turn_on_wifi,
                     Toast.LENGTH_LONG
                 ).show()
             } else {
-                Toast.makeText(
-                    context,
-                    R.string.sync_only_wifi_ssids_wifi_turn_on_location,
-                    Toast.LENGTH_LONG
-                ).show()
+                showSelectionAlert = true
             }
         }
     )
