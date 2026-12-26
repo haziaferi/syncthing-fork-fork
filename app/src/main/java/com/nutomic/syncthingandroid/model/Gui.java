@@ -1,5 +1,7 @@
 package com.nutomic.syncthingandroid.model;
 
+import com.google.gson.annotations.SerializedName;
+
 /**
  * Sources:
  * - https://github.com/syncthing/syncthing/tree/master/lib/config
@@ -27,6 +29,7 @@ public class Gui {
     // omitEmpty
     public boolean insecureAdminAccess = false;
     public boolean insecureAllowFrameLoading = false;
+    @SerializedName("insecureSkipHostcheck")
     public boolean insecureSkipHostCheck = false;
 
     public String getBindAddress() {
