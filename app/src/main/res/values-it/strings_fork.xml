@@ -67,10 +67,12 @@
     <string name="fork_reason_not_on_whitelisted_wifi_long">Questo Wi-Fi non è tra le reti Wi-Fi che hai selezionato.</string>
     <string name="fork_reason_location_unavailable_short">Nome del Wi-Fi non leggibile</string>
     <string name="fork_reason_location_unavailable_long">Esegui Syncthing solo sulle reti Wi-Fi selezionate e Android nasconde il nome del Wi-Fi mentre la posizione è disattivata.</string>
+    <string name="fork_reason_location_while_open_short">Posizione consentita solo con l\'app aperta</string>
+    <string name="fork_reason_location_while_open_long">Esegui Syncthing solo sulle reti Wi-Fi selezionate e Android nasconde il nome del Wi-Fi quando l\'app non è aperta. Per evitarlo, consenti sempre la posizione.</string>
     <string name="fork_reason_on_flight_mode_short">Modalità aereo</string>
     <string name="fork_reason_on_flight_mode_long">In esecuzione in modalità aereo, che hai consentito.</string>
-    <string name="fork_reason_monitor_not_loaded_short">Condizioni di esecuzione non caricate</string>
-    <string name="fork_reason_monitor_not_loaded_long">Le condizioni di esecuzione non si sono caricate. Riavvia l\'app; se succede di nuovo, segnalalo.</string>
+    <string name="fork_reason_monitor_not_loaded_short">Condizioni di funzionamento non caricate</string>
+    <string name="fork_reason_monitor_not_loaded_long">Le condizioni di funzionamento non si sono caricate. Riavvia l\'app; se succede di nuovo, segnalalo.</string>
     <string name="fork_duration_under_a_minute">meno di un minuto</string>
     <plurals name="fork_duration_minutes">
         <item quantity="one">%d minuto</item>
@@ -255,4 +257,20 @@
     <string name="fork_perm_storage_off_body">Attiva l\'accesso alla memoria per Syncthing-Fork nelle impostazioni di Android.</string>
     <string name="fork_perm_not_now">Non ora</string>
     <string name="fork_perm_open_settings">Apri impostazioni</string>
+    <!-- Usato solo dove Android non fornisce il proprio nome per questa scelta. -->
+    <string name="fork_perm_all_the_time">Consenti sempre</string>
+    <string name="fork_perm_background_title">Consentire sempre la posizione?</string>
+    <string name="fork_perm_background_body">Se la posizione è consentita solo con l\'app aperta, Android nasconde il nome della rete Wi-Fi quando esci dall\'app e Syncthing va in pausa. Per farlo funzionare sulle reti che hai scelto, seleziona \"%1$s\" nel prossimo passaggio. Syncthing-Fork usa la posizione solo per leggere quel nome.</string>
+    <string name="fork_perm_background_off_title">La posizione è consentita solo con l\'app aperta</string>
+    <string name="fork_perm_background_off_body">Android nasconde il nome della rete Wi-Fi quando esci dall\'app e Syncthing va in pausa. Nelle impostazioni di Android, imposta la posizione per Syncthing-Fork su \"%1$s\".</string>
+    <string name="fork_perm_background_onboarding_off_body">Android nasconde il nome della rete Wi-Fi quando esci dall\'app. Se esegui Syncthing solo sulle reti Wi-Fi selezionate, in quel momento va in pausa. Nelle impostazioni di Android, imposta la posizione per Syncthing-Fork su \"%1$s\".</string>
+    <string name="fork_perm_notifications_page_desc">Permette a Syncthing-Fork di avvisarti quando un dispositivo vuole connettersi, una cartella viene condivisa con te o qualcosa va storto.</string>
+    <string name="fork_perm_notifications_without_title">Continuare senza notifiche?</string>
+    <string name="fork_perm_notifications_without_body">Syncthing funziona comunque, ma Syncthing-Fork non può avvisarti quando un dispositivo vuole connettersi, una cartella viene condivisa con te o qualcosa va storto. In questo caso le richieste di connessione e di condivisione compaiono solo nell\'Interfaccia Web.</string>
+    <string name="fork_perm_notifications_off_title">Le notifiche sono disattivate</string>
+    <string name="fork_perm_notifications_off_body">Attiva le notifiche per Syncthing-Fork nelle impostazioni di Android.</string>
+    <string name="fork_perm_local_network_without_title">Continuare senza accesso alla rete locale?</string>
+    <string name="fork_perm_local_network_without_body">Syncthing non può trovare né raggiungere direttamente i dispositivi sulla tua rete. Può comunque sincronizzarsi con loro tramite Internet, di solito più lentamente.</string>
+    <string name="fork_perm_local_network_off_title">L\'accesso alla rete locale è disattivato</string>
+    <string name="fork_perm_local_network_off_body">Nelle impostazioni di Android, attiva \"Dispositivi nelle vicinanze\" per Syncthing-Fork. Comprende l\'accesso alla rete locale.</string>
 </resources>

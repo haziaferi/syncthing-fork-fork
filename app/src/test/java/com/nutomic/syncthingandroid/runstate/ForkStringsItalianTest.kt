@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.service.RunConditionEvaluator.Decision
 import com.nutomic.syncthingandroid.service.RunConditionEvaluator.Reason
 import java.io.File
@@ -84,5 +85,19 @@ class ForkStringsItalianTest {
                 .that(RunReasons.longText(res, Reason.NOT_WITHIN_TIME_FRAME, d))
                 .isEqualTo("Esegui Syncthing secondo una pianificazione. L'ultima esecuzione è stata $duration fa.")
         }
+    }
+
+    /** The reason names the screen by its title, so the user finds it. */
+    // SPEC:ui-design:R18
+    @Test
+    @Config(qualifiers = "it")
+    fun italianRunConditions_haveOneName() {
+        val res = ApplicationProvider.getApplicationContext<Context>().resources
+        val screen = res.getString(R.string.run_conditions_title)
+        assertThat(screen).isEqualTo("Condizioni di funzionamento")
+        val decision = Decision(false, listOf(Reason.MONITOR_NOT_LOADED), false, 0)
+        assertThat(RunReasons.shortText(res, Reason.MONITOR_NOT_LOADED)).startsWith(screen)
+        assertThat(RunReasons.longText(res, Reason.MONITOR_NOT_LOADED, decision))
+            .startsWith("Le " + screen.replaceFirstChar { it.lowercase() })
     }
 }

@@ -24,6 +24,7 @@ import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.SyncthingApp
 import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.activities.ThemedAppCompatActivity
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import com.nutomic.syncthingandroid.webgui.WebGuiActivity
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.SyncthingRunnable.ExecutableNotFoundException
@@ -69,71 +70,94 @@ class OnboardingActivity : ThemedAppCompatActivity() {
     private var uiState by mutableStateOf(OnboardingUiState())
 
     private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
         refreshPermissionState()
-        if (isGranted) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "POST_NOTIFICATIONS request interrupted.")
+        } else if (results[Manifest.permission.POST_NOTIFICATIONS] == true) {
             Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
             Log.i(TAG, "User granted POST_NOTIFICATIONS permission.")
             advanceIfCurrentPage(OnboardingPage.NOTIFICATION_PERMISSION)
         } else {
             Log.i(TAG, "User denied POST_NOTIFICATIONS permission.")
+            offerSettingsIfBlocked(Manifest.permission.POST_NOTIFICATIONS, PermissionPrompt.Use.NOTIFICATIONS)
         }
     }
 
     private val localNetworkPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
         refreshPermissionState()
-        if (isGranted) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_LOCAL_NETWORK request interrupted.")
+        } else if (results[Manifest.permission.ACCESS_LOCAL_NETWORK] == true) {
             Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
             Log.i(TAG, "User granted ACCESS_LOCAL_NETWORK permission.")
             advanceIfCurrentPage(OnboardingPage.LOCAL_NETWORK_PERMISSION)
         } else {
             Log.i(TAG, "User denied ACCESS_LOCAL_NETWORK permission.")
+            offerSettingsIfBlocked(Manifest.permission.ACCESS_LOCAL_NETWORK, PermissionPrompt.Use.LOCAL_NETWORK)
         }
     }
 
     private val coarseLocationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
         refreshPermissionState()
-        if (isGranted) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_COARSE_LOCATION request interrupted.")
+        } else if (results[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
             Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
             Log.i(TAG, "User granted ACCESS_COARSE_LOCATION permission.")
             advanceIfCurrentPage(OnboardingPage.LOCATION_PERMISSION)
         } else {
             Log.i(TAG, "User denied ACCESS_COARSE_LOCATION permission.")
+            offerSettingsIfBlocked(Manifest.permission.ACCESS_COARSE_LOCATION, PermissionPrompt.Use.LOCATION_WIFI)
         }
     }
 
     private val fineLocationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
         refreshPermissionState()
-        if (!isGranted) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_FINE_LOCATION request interrupted.")
+            return@registerForActivityResult
+        }
+        if (results[Manifest.permission.ACCESS_FINE_LOCATION] != true) {
             Log.i(TAG, "User denied ACCESS_FINE_LOCATION permission.")
+            offerPreciseLocationSettingsIfBlocked()
             return@registerForActivityResult
         }
         Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
         Log.i(TAG, "User granted ACCESS_FINE_LOCATION permission.")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            backgroundLocationPermissionLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            backgroundLocationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
         } else {
             advanceIfCurrentPage(OnboardingPage.LOCATION_PERMISSION)
         }
     }
 
     private val backgroundLocationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
         refreshPermissionState()
-        if (isGranted) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_BACKGROUND_LOCATION request interrupted.")
+        } else if (results[Manifest.permission.ACCESS_BACKGROUND_LOCATION] == true) {
             Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
             Log.i(TAG, "User granted ACCESS_BACKGROUND_LOCATION permission.")
             advanceIfCurrentPage(OnboardingPage.LOCATION_PERMISSION)
         } else {
             Log.i(TAG, "User denied ACCESS_BACKGROUND_LOCATION permission.")
+            offerSettingsIfBlocked(
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION, PermissionPrompt.Use.BACKGROUND_LOCATION_ONBOARDING)
         }
     }
 
@@ -141,12 +165,21 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         refreshPermissionState()
-        if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+        if (results.isEmpty()) {
+            // Fork: the prompt was interrupted, which is no refusal.
+            Log.i(TAG, "ACCESS_FINE_LOCATION request interrupted.")
+        } else if (results[Manifest.permission.ACCESS_FINE_LOCATION] != true) {
+            Log.i(TAG, "User denied ACCESS_FINE_LOCATION permission.")
+            offerPreciseLocationSettingsIfBlocked()
+        } else if (results[Manifest.permission.ACCESS_BACKGROUND_LOCATION] != true && offerSettingsIfBlocked(
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION, PermissionPrompt.Use.BACKGROUND_LOCATION_ONBOARDING)
+        ) {
+            // Fork: only while the app is open, as before the request, and Android no longer asks for more.
+            Log.i(TAG, "User denied ACCESS_BACKGROUND_LOCATION permission.")
+        } else {
             Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
             Log.i(TAG, "User granted ACCESS_FINE_LOCATION permission.")
             advanceIfCurrentPage(OnboardingPage.LOCATION_PERMISSION)
-        } else {
-            Log.i(TAG, "User denied ACCESS_FINE_LOCATION permission.")
         }
     }
 
@@ -168,14 +201,25 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         val haveNotificationPermission = haveNotificationPermission()
         val haveConfig = checkForParseableConfig()
 
+        // Fork: these two are optional (SPEC:ui-design:R44). ShortcutActivity.onboardingDone() has the same check.
+        PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.ACCESS_LOCAL_NETWORK)
+        PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.POST_NOTIFICATIONS)
+        // Fork: location is optional too, and Android can take it back and then ask anew.
+        PermissionPrompt.forgetDenialIfGranted(this, foregroundLocationPermission)
+        PermissionPrompt.forgetDenialIfGranted(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        val localNetworkDecided = haveLocalNetworkPermission ||
+                PermissionPrompt.declined(this, Manifest.permission.ACCESS_LOCAL_NETWORK)
+        val notificationsDecided = haveNotificationPermission ||
+                PermissionPrompt.declined(this, Manifest.permission.POST_NOTIFICATIONS)
+
         // On recreation (e.g. rotation) restore the entire previous UI state so nothing resets,
         // including the page set, which is decided once and must stay stable for the whole flow.
         val savedState = restoreUiState(savedInstanceState)
 
         if (savedState == null) {
             val shouldSkipToMain = haveStoragePermission &&
-                    haveLocalNetworkPermission &&
-                    haveNotificationPermission &&
+                    localNetworkDecided &&
+                    notificationsDecided &&
                     haveConfig
             if (shouldSkipToMain) {
                 // minimum requirements met, go to main
@@ -200,8 +244,8 @@ class OnboardingActivity : ThemedAppCompatActivity() {
                 OnboardingPage.STORAGE_PERMISSION.takeUnless { haveStoragePermission },
                 OnboardingPage.BATTERY_OPTIMIZATION.takeUnless { haveIgnoreDozePermission },
                 OnboardingPage.LOCATION_PERMISSION.takeUnless { haveLocationPermission },
-                OnboardingPage.LOCAL_NETWORK_PERMISSION.takeUnless { haveLocalNetworkPermission },
-                OnboardingPage.NOTIFICATION_PERMISSION.takeUnless { haveNotificationPermission },
+                OnboardingPage.LOCAL_NETWORK_PERMISSION.takeUnless { localNetworkDecided },
+                OnboardingPage.NOTIFICATION_PERMISSION.takeUnless { notificationsDecided },
                 OnboardingPage.KEY_GENERATION.takeUnless { haveConfig },
             ),
             hasStoragePermission = haveStoragePermission,
@@ -231,7 +275,7 @@ class OnboardingActivity : ThemedAppCompatActivity() {
                     OnboardingScreen(
                         uiState = uiState,
                         onBack = ::handleBack,
-                        onContinue = ::advance,
+                        onContinue = ::continueFromPage,
                         onFinishOnboarding = ::startApp,
                         onGrantLocationPermission = ::requestLocationPermission,
                         onGrantLocalNetworkPermission = ::requestLocalNetworkPermission,
@@ -285,6 +329,12 @@ class OnboardingActivity : ThemedAppCompatActivity() {
             uiState.hasLocalNetworkPermission
         ) {
             advance()
+        } else if (currentPage == OnboardingPage.LOCATION_PERMISSION &&
+            !oldState.hasLocationPermission &&
+            uiState.hasLocationPermission
+        ) {
+            // Fork: allowed on Android's settings page (SPEC:ui-design:R44).
+            advance()
         }
     }
 
@@ -295,8 +345,12 @@ class OnboardingActivity : ThemedAppCompatActivity() {
     ) {
         if (requestCode == REQUEST_WRITE_STORAGE) {
             refreshPermissionState()
-            if (grantResults.isEmpty() || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.isEmpty()) {
+                // Fork: the prompt was interrupted, which is no refusal.
+                Log.i(TAG, "WRITE_EXTERNAL_STORAGE request interrupted.")
+            } else if (grantResults[0] != PackageManager.PERMISSION_GRANTED) {
                 Log.i(TAG, "User denied WRITE_EXTERNAL_STORAGE permission.")
+                offerSettingsIfBlocked(Manifest.permission.WRITE_EXTERNAL_STORAGE, PermissionPrompt.Use.STORAGE)
             } else {
                 Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
                 Log.i(TAG, "User granted WRITE_EXTERNAL_STORAGE permission.")
@@ -343,6 +397,51 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         }
     }
 
+    /**
+     * Fork: notifications and local network access can be left out, so that a refusal never locks
+     * anyone out of the app; what then won't work is said once (SPEC:ui-design:R44).
+     */
+    private fun continueFromPage() {
+        when (uiState.pages.getOrNull(uiState.currentPage)) {
+            OnboardingPage.NOTIFICATION_PERMISSION if !uiState.hasNotificationPermission ->
+                PermissionPrompt.continueWithout(
+                    this, PermissionPrompt.Use.NOTIFICATIONS, Manifest.permission.POST_NOTIFICATIONS) {
+                    // The page can have moved on while the notice was open (onResume).
+                    advanceIfCurrentPage(OnboardingPage.NOTIFICATION_PERMISSION)
+                }
+            OnboardingPage.LOCAL_NETWORK_PERMISSION if !uiState.hasLocalNetworkPermission ->
+                PermissionPrompt.continueWithout(
+                    this, PermissionPrompt.Use.LOCAL_NETWORK, Manifest.permission.ACCESS_LOCAL_NETWORK) {
+                    advanceIfCurrentPage(OnboardingPage.LOCAL_NETWORK_PERMISSION)
+                }
+            else -> advance()
+        }
+    }
+
+    /**
+     * Fork: once Android no longer asks, the Grant button would do nothing (SPEC:ui-design:R44).
+     * Returns whether that is so. Call once per refusal.
+     */
+    private fun offerSettingsIfBlocked(permission: String, use: PermissionPrompt.Use): Boolean {
+        val blocked = PermissionPrompt.blockedAfterDenial(this, permission)
+        if (blocked) {
+            PermissionPrompt.blockedDialog(this, use, null)
+        }
+        return blocked
+    }
+
+    /** Fork: precise location was refused; says which one is off when approximate location is allowed. */
+    private fun offerPreciseLocationSettingsIfBlocked() {
+        val approximateOnly = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        offerSettingsIfBlocked(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            if (approximateOnly) PermissionPrompt.Use.PRECISE_LOCATION_WIFI else PermissionPrompt.Use.LOCATION_WIFI,
+        )
+    }
+
     private fun advance() {
         val nextPage = uiState.currentPage + 1
         if (nextPage < uiState.pages.size) {
@@ -380,10 +479,17 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         return pm.isIgnoringBatteryOptimizations(packageName)
     }
 
+    /** Fork: from Android 10 only precise location shows the Wi-Fi network's name. */
+    private val foregroundLocationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        Manifest.permission.ACCESS_FINE_LOCATION
+    } else {
+        Manifest.permission.ACCESS_COARSE_LOCATION
+    }
+
     private fun haveLocationPermission(): Boolean {
-        val coarseLocationGranted = ContextCompat.checkSelfPermission(
+        val foregroundLocationGranted = ContextCompat.checkSelfPermission(
             this,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            foregroundLocationPermission
         ) == PackageManager.PERMISSION_GRANTED
 
         val backgroundLocationGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -393,7 +499,7 @@ class OnboardingActivity : ThemedAppCompatActivity() {
             ) == PackageManager.PERMISSION_GRANTED
         } else { true }
 
-        return coarseLocationGranted && backgroundLocationGranted
+        return foregroundLocationGranted && backgroundLocationGranted
     }
 
     private fun haveLocalNetworkPermission(): Boolean {
@@ -419,7 +525,13 @@ class OnboardingActivity : ThemedAppCompatActivity() {
     private fun requestLocationPermission() {
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                fineLocationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                // Fork: Android 12 ignores a request for precise location made without approximate.
+                fineLocationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    )
+                )
             }
             Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> {
                 androidQLocationPermissionLauncher.launch(
@@ -430,7 +542,7 @@ class OnboardingActivity : ThemedAppCompatActivity() {
                 )
             }
             else -> {
-                coarseLocationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                coarseLocationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION))
             }
         }
     }
@@ -439,14 +551,14 @@ class OnboardingActivity : ThemedAppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return
         }
-        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        notificationPermissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
     }
 
     private fun requestLocalNetworkPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             return
         }
-        localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        localNetworkPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
     }
 
     private fun startKeyGeneration() {

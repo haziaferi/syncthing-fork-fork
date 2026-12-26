@@ -395,6 +395,8 @@ public class RestApi {
         final List<Folder> tmpFolders = getFolders();
         mLocalCompletion.updateFromConfig(tmpFolders);
         mRemoteCompletion.updateFromConfig(getDevices(true), tmpFolders);
+        // Fork: a removed folder or device takes its percentage with it.
+        onTotalSyncCompletionChange();
 
         // Perform first query for remote device status by forcing a cache miss.
         getRemoteDeviceStatus("");
@@ -1344,6 +1346,11 @@ public class RestApi {
     public void updateLocalFolderPause(final String folderId, final Boolean newPaused) {
         // Clear status cache when pausing or resuming the folder.
         mLocalCompletion.setFolderStatus(folderId, newPaused, new FolderStatus());
+        if (newPaused) {
+            // Fork: no completion event may follow for a folder that was idle here.
+            mRemoteCompletion.setFolderComplete(folderId);
+        }
+        onTotalSyncCompletionChange();
     }
 
     public void updateLocalFolderState(final String folderId, final String newState) {
@@ -1548,13 +1555,8 @@ public class RestApi {
                 (totalSyncCompletion == mLastTotalSyncCompletion)) {
             return;
         }
+        // Fork: SyncthingService redraws the notification when the run state changes.
         LiveRunState.onCompletion(totalSyncCompletion, onlineDeviceCount);
-        mNotificationHandler.updatePersistentNotification(
-                (SyncthingService) mContext,
-                false,                                              // Do not persist previous notification text.
-                onlineDeviceCount,
-                totalSyncCompletion
-        );
         mLastOnlineDeviceCount = onlineDeviceCount;
         mLastTotalSyncCompletion = totalSyncCompletion;
     }

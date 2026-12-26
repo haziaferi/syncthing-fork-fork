@@ -405,9 +405,15 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R44 · Asking again for a permission
 
-**Rule:** For the runtime permissions the app requests on a user's tap (the QR scanner's camera, the camera screen's camera and, up to Android 10, its storage, and location for "Run on selected Wi-Fi networks"), a refused permission is handled in two ways. While Android marks the permission as needing a reason, a dialog gives the reason before Android's prompt. Once Android stops prompting (a denial with no reason, after an earlier recorded denial of that permission), a dialog offers the app's page in Android settings.
+**Rule:** For the runtime permissions the app requests on a user's tap (the QR scanner's camera, the camera screen's camera and, up to Android 10, its storage, location for "Run on selected Wi-Fi networks", up to Android 10 the storage behind "Allow storage access" after a failed backup, export or restore, and onboarding's location, notifications, local network access and, up to Android 10, storage), a refused permission is handled in two ways. While Android marks the permission as needing a reason, a dialog gives the reason before Android's prompt, except in onboarding, whose pages already give it, and after a failed backup, export or restore, whose message does. Once Android stops prompting (a denial with no reason, after an earlier recorded denial of that permission), a dialog offers the app's page in Android settings. Up to Android 10 no earlier denial is needed, for any of them: a denial with no reason is enough.
 
-**Why:** Asking again showed no reason, and once Android blocked the prompt the button did nothing. Review of 2026-12-07, audit item PERM-022. A first denial needs no settings dialog: Android also shows no reason when its first prompt is closed without an answer, and it will still ask again.
+The Wi-Fi networks row asks for precise location first and then, from Android 10, for location all the time. The reason always comes before that second request, because Android answers it with a settings page that gives none. "Not now" or a first refusal still offers the networks. From Android 11 a denial of that request with no reason counts as blocked even when none is recorded: Android gives a reason for it until it stops asking.
+
+Onboarding's location page asks in the same steps, without the reason in between, because the page has given it. The settings dialog names the step that is blocked: location, precise location or location all the time. Android 10 asks for both steps in one prompt: there, location only while the app is open is enough to go on to the next page until that second step is blocked. Location stays optional: "Continue" is always enabled.
+
+Notifications and local network access are never a condition for opening the app. Their onboarding pages keep "Continue" enabled; continuing without the permission says once what won't work. That choice is remembered until the permission is granted, so neither the launcher icon nor a shortcut leads back to the page. Storage is a condition, because Syncthing cannot run without it: its onboarding page keeps "Continue" disabled until storage is granted.
+
+**Why:** Asking again showed no reason, and once Android blocked the prompt the button did nothing. Review of 2026-12-07, audit item PERM-022. From Android 11 a first denial needs no settings dialog: Android also shows no reason when its first prompt is closed without an answer, and it will still ask again. Up to Android 10 the prompt cannot be closed without an answer, so there a denial with no reason already means that Android stopped asking. That way the first press also helps someone who refused in an older version, which recorded nothing. Without location all the time, Android hides the Wi-Fi name once the app leaves the screen, and Syncthing pauses on the user's own network. Onboarding kept "Continue" disabled until both permissions were granted, so two refusals locked the user out of the app (audit of 2026-12-25, decisions 7 and 8). The storage page did the same up to Android 10 and named no way on. The button after a failed backup and the one on onboarding's location page went silent in the same way, though neither locked anyone out.
 
 **Values:**
 
@@ -422,16 +428,25 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | blocked title | "Camera access is off", "Location access is off", "Storage access is off" |
 | blocked body | "Turn on camera access for Syncthing-Fork in Android settings." (location and storage alike) |
 | explain, Wi-Fi row with approximate location only | "Allow precise location?"; "Android shows the Wi-Fi network's name only to apps with precise location. Syncthing-Fork uses it only to decide whether to run on the networks you chose." |
-| blocked, Wi-Fi row with approximate location only | "Precise location is off"; "Syncthing-Fork has approximate location only, which doesn't show the Wi-Fi network's name. Turn on precise location for Syncthing-Fork in Android settings." |
+| blocked, Wi-Fi row and onboarding with approximate location only | "Precise location is off"; "Syncthing-Fork has approximate location only, which doesn't show the Wi-Fi network's name. Turn on precise location for Syncthing-Fork in Android settings." |
+| explain, Wi-Fi row without location all the time | "Allow location all the time?"; "With location allowed only while the app is open, Android hides the Wi-Fi network's name once you leave the app, and Syncthing pauses. To keep it running on the networks you chose, select "%1$s" next. Syncthing-Fork uses location only to read that name." (%1$s is Android's own name for the choice, else "Allow all the time") |
+| blocked, Wi-Fi row without location all the time | "Location is allowed only while the app is open"; "Android hides the Wi-Fi network's name once you leave the app, and Syncthing pauses. In Android settings, set location for Syncthing-Fork to "%1$s"." |
+| blocked, onboarding without location all the time | "Location is allowed only while the app is open"; "Android hides the Wi-Fi network's name once you leave the app. If you run Syncthing only on selected Wi-Fi networks, it then pauses. In Android settings, set location for Syncthing-Fork to "%1$s"." |
+| onboarding, the notifications page | "Lets Syncthing-Fork tell you when a device wants to connect, a folder is shared with you or something goes wrong." |
+| onboarding, continuing without notifications | "Continue without notifications?"; "Syncthing still runs, but Syncthing-Fork can't tell you when a device wants to connect, a folder is shared with you or something goes wrong. Connection and folder requests then show only in the Web GUI." |
+| onboarding, continuing without local network access | "Continue without local network access?"; "Syncthing can't find or reach devices on your own network directly. It can still sync with them over the internet, which is usually slower." |
+| onboarding, buttons of both | "Cancel", "Continue" |
+| blocked, notifications | "Notifications are off"; "Turn on notifications for Syncthing-Fork in Android settings." |
+| blocked, local network access | "Local network access is off"; "In Android settings, turn on "Nearby devices" for Syncthing-Fork. It includes access to the local network." |
 | blocked buttons | "Cancel", "Open settings" (opens the app's info page) |
 
-**Evidence:** Owner, 2026-12-09: chose these words and both dialogs over the explain-only and settings-only options. The app is named as R18 names it.
+**Evidence:** Owner, 2026-12-09: chose the words for camera, location and storage and both dialogs, over the explain-only and settings-only options. The rows for location all the time and for onboarding are the builder's, 2026-12-26. The app is named as R18 names it.
 
-**Acceptance:** A unit test maps granted, rationale shown and neither to "go", "explain" and "ask", and a denial without a rationale after an earlier denial to "blocked"; a first denial is never "blocked". On a phone, closing the scanner's first camera prompt with Back shows no settings dialog, and denying the QR scanner's camera twice and opening the scanner again shows "Camera access is off", and "Open settings" opens the app's info page.
+**Acceptance:** A unit test maps granted, rationale shown and neither to "go", "explain" and "ask", and a denial without a rationale after an earlier denial to "blocked"; from Android 11 a first denial is never "blocked", except for location all the time; up to Android 10 a denial without a rationale always is. On a phone, closing the scanner's first camera prompt with Back shows no settings dialog, and denying the QR scanner's camera twice and opening the scanner again shows "Camera access is off", and "Open settings" opens the app's info page. Unit tests: onboarding continues without notifications and without local network access, says once what won't work, and stays out of the way afterwards; a second refusal there offers the settings; on Android 10, a storage refusal with "Don't ask again" offers the settings, and "Continue" stays disabled; on Android 10, a storage refusal with "Don't ask again" after a failed backup offers the settings; a refusal for good of each location step in onboarding offers the settings, and "Continue" still works; the Wi-Fi networks row asks for location all the time after its reason, from Android 10 only. On a phone, with the list set up that way, Syncthing keeps running on a listed Wi-Fi after the app leaves the screen.
 
-**Not:** The onboarding pages: each already explains its permission on the page. The QR scanner and the camera screen keep their own layout (R42).
+**Not:** A reason dialog in onboarding: each page already explains its permission. The QR scanner and the camera screen keep their own layout (R42).
 
-**Since:** 2026-12-09 · owner · words and both dialogs chosen
+**Since:** 2026-12-26 · builder · onboarding never locks out; location all the time for the Wi-Fi list; settings offered on the storage and location pages and after a failed backup
 
 ## 4. Wording
 
@@ -549,6 +564,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | metered Wi-Fi | "Wi-Fi is metered" | "This Wi-Fi is metered, and you allowed unmetered Wi-Fi only." |
 | Wi-Fi not selected | "Not one of your Wi-Fi networks" | "This Wi-Fi isn't one of your selected Wi-Fi networks." |
 | location off (needs attention, action "Turn on location") | "Can't read the Wi-Fi name" | "You run Syncthing on selected Wi-Fi networks only, and Android hides the Wi-Fi name while location is off." |
+| location on, but allowed only while the app is open (needs attention, action "Open settings") | "Location allowed only while the app is open" | "You run Syncthing on selected Wi-Fi networks only, and Android hides the Wi-Fi name while the app isn't open. To change that, allow location all the time." |
 | flight mode, allowed | "Flight mode" | "Running in flight mode, which you allowed." |
 | on mobile data, allowed | "On mobile data, which you allowed" | "Running on mobile data, which you allowed." |
 | roaming allowed | "Roaming allowed" | "You allowed mobile data while roaming too." |
@@ -561,7 +577,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Acceptance:** A unit test finds every short form at 48 characters or fewer, in every language the app ships, and the run decision for each case returns its row's words: the reasons that let it run while it runs, the reasons that stop it while it is paused.
 
-**Since:** 2026-11-27 · owner · allowed reasons added
+**Since:** 2026-12-26 · builder · a reason for location allowed only while the app is open
 
 ### D-R22 · Help for beginners
 
@@ -1025,7 +1041,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 - R15 · Settings root order: The root shows the eight entries in this order, each with a summary.
 - R16 · Per-folder and per-device run conditions: Opening it from a folder named "Photos" shows "Run conditions: Photos", with items in the app-wide order.
 - R42 · Screen-by-screen allocation: Each implementation plan cites the rules written for its screens, and no row above is still open when its screen is built.
-- R44 · Asking again for a permission: A unit test maps granted, rationale shown and neither to "go", "explain" and "ask", and a denial without a rationale after an earlier denial to "blocked"; a first denial is never "blocked". On a phone, closing the scanner's first camera prompt with Back shows no settings dialog, and denying the QR scanner's camera twice and opening the scanner again shows "Camera access is off", and "Open settings" opens the app's info page.
+- R44 · Asking again for a permission: A unit test maps granted, rationale shown and neither to "go", "explain" and "ask", and a denial without a rationale after an earlier denial to "blocked"; from Android 11 a first denial is never "blocked", except for location all the time; up to Android 10 a denial without a rationale always is. On a phone, closing the scanner's first camera prompt with Back shows no settings dialog, and denying the QR scanner's camera twice and opening the scanner again shows "Camera access is off", and "Open settings" opens the app's info page. Unit tests: onboarding continues without notifications and without local network access, says once what won't work, and stays out of the way afterwards; a second refusal there offers the settings; on Android 10, a storage refusal with "Don't ask again" offers the settings, and "Continue" stays disabled; on Android 10, a storage refusal with "Don't ask again" after a failed backup offers the settings; a refusal for good of each location step in onboarding offers the settings, and "Continue" still works; the Wi-Fi networks row asks for location all the time after its reason, from Android 10 only. On a phone, with the list set up that way, Syncthing keeps running on a listed Wi-Fi after the app leaves the screen.
 - R41 · Fork-owned strings and themes: The implementation plans' diffs leave `res/values*/strings.xml` and the upstream themes files unchanged, except for removals upstream also made.
 - R17 · Wording style: A CI check flags, in the fork-owned string files (R41), strings in ALL CAPS, strings with emoji, and strings containing "Click", "Tap" or "Go to Settings".
 - R18 · Terms: A CI check finds none of the Not column in the fork-owned string files (R41).

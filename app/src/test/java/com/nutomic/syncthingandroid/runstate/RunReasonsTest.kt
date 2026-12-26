@@ -77,6 +77,7 @@ class RunReasonsTest {
         Row(Reason.ON_WHITELISTED_WIFI, "On an allowed Wi-Fi network", "This Wi-Fi network is allowed.", true),
         Row(Reason.NOT_ON_WHITELISTED_WIFI, "Not one of your Wi-Fi networks", "This Wi-Fi isn't one of your selected Wi-Fi networks.", false),
         Row(Reason.LOCATION_UNAVAILABLE, "Can't read the Wi-Fi name", "You run Syncthing on selected Wi-Fi networks only, and Android hides the Wi-Fi name while location is off.", false),
+        Row(Reason.LOCATION_ONLY_WHILE_OPEN, "Location allowed only while the app is open", "You run Syncthing on selected Wi-Fi networks only, and Android hides the Wi-Fi name while the app isn't open. To change that, allow location all the time.", false),
         Row(Reason.ON_FLIGHT_MODE, "Flight mode", "Running in flight mode, which you allowed.", true),
         Row(Reason.MONITOR_NOT_LOADED, "Run conditions not loaded", "Run conditions didn't load. Restart the app; if this comes back, report it.", false)
     )
@@ -324,6 +325,7 @@ class RunReasonsTest {
             val action = RunReasons.words(reason).action
             when (reason) {
                 Reason.LOCATION_UNAVAILABLE -> assertThat(res.getString(action!!)).isEqualTo("Turn on location")
+                Reason.LOCATION_ONLY_WHILE_OPEN -> assertThat(res.getString(action!!)).isEqualTo("Open settings")
                 Reason.MONITOR_NOT_LOADED -> assertThat(res.getString(action!!)).isEqualTo("Restart app")
                 else -> assertWithMessage("action of $reason").that(action).isNull()
             }

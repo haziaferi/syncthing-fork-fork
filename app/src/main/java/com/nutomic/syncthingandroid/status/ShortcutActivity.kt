@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import com.nutomic.syncthingandroid.activities.DeviceActivity
 import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.onboarding.OnboardingActivity
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.StateAction
 import com.nutomic.syncthingandroid.runstate.StateButtons
@@ -84,15 +85,17 @@ class ShortcutActivity : Activity() {
 
     /**
      * The check the launcher activity uses to skip onboarding (OnboardingActivity.onCreate,
-     * shouldSkipToMain): storage, local network and notification permissions, and a config
-     * that parses.
+     * shouldSkipToMain): storage permission, local network and notification permissions granted
+     * or left out by the user, and a config that parses.
      */
     private fun onboardingDone(): Boolean =
         // A running service means onboarding is finished; the config check can rewrite config.xml.
         LiveRunState.current().serviceRunning ||
             PermissionUtil.haveStoragePermission(this) &&
-            haveLocalNetworkPermission() &&
-            haveNotificationPermission() &&
+            (haveLocalNetworkPermission() ||
+                PermissionPrompt.declined(this, Manifest.permission.ACCESS_LOCAL_NETWORK)) &&
+            (haveNotificationPermission() ||
+                PermissionPrompt.declined(this, Manifest.permission.POST_NOTIFICATIONS)) &&
             haveParseableConfig()
 
     private fun haveLocalNetworkPermission(): Boolean =

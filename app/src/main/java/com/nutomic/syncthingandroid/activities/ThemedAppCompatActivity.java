@@ -22,10 +22,15 @@ public abstract class ThemedAppCompatActivity extends AppCompatActivity {
 
         // Load theme.
         SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
-        Integer prefAppTheme = Integer.parseInt(sharedPreferences.getString(
-                Constants.PREF_APP_THEME, 
-                Integer.toString(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM))
-        );
+        int prefAppTheme = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+        try {
+            prefAppTheme = Integer.parseInt(sharedPreferences.getString(
+                    Constants.PREF_APP_THEME,
+                    Integer.toString(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM))
+            );
+        } catch (NumberFormatException e) {
+            // Fork: a restored configuration can hold any text here; follow the system then.
+        }
         AppCompatDelegate.setDefaultNightMode(prefAppTheme);
         super.onCreate(savedInstanceState);
     }

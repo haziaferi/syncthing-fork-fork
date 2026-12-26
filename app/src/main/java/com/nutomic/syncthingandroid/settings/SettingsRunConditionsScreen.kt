@@ -3,11 +3,14 @@ package com.nutomic.syncthingandroid.settings
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -19,7 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -103,6 +109,11 @@ fun SettingsRunConditionsScreen() {
 
     DisposableEffect(lifecycleOwner, stService) {
         val observer = LifecycleEventObserver { _, event ->
+            // Location can have been allowed on Android's own page, and Android does not send the
+            // Wi-Fi name again for that (SPEC:run-conditions:R08).
+            if (event == Lifecycle.Event.ON_RESUME) {
+                stService?.evaluateRunConditions()
+            }
             if (event == Lifecycle.Event.ON_STOP && pendingEvaluation && stService != null) {
                 stService.evaluateRunConditions()
                 pendingEvaluation = false
@@ -218,7 +229,7 @@ fun SettingsRunConditionsScreen() {
         item {
             ListPreference(
                 title = { Text(stringResource(R.string.power_source_title)) },
-                summary = { Text(powerSourceNames[powerSourceValues.indexOf(powerSource)]) },
+                summary = { Text(powerSourceNames[ListValues.indexOrFirst(powerSourceValues, powerSource)]) },
                 value = powerSource,
                 onValueChange = {
                     powerSource = it
@@ -327,7 +338,7 @@ fun SettingsRunConditionsScreen() {
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun WifiSsidPreference(
+internal fun WifiSsidPreference(
     enabled: Boolean,
     setPendingEvaluation: () -> Unit,
 ) {
@@ -368,14 +379,16 @@ private fun WifiSsidPreference(
             val intent = Intent(context, SyncthingService::class.java)
                 .setAction(SyncthingService.ACTION_REFRESH_NETWORK_INFO)
             context.startService(intent)
+            // Android 11 and later ignore a request for both at once, so this one follows.
+            showExplain = isLocationOnlyWhileOpen(context)
         }
     }
 
     val permissionState = permissionsState.permissions.first { it.permission == permission }
     val isPermissionGranted = permissionState.status == PermissionStatus.Granted
-    val isLocationEnabled = LocationManagerCompat.isLocationEnabled(locationManager)
 
-    LaunchedEffect(isPermissionGranted) {
+    /** Adds the current network to the known ones, drops selected ones that are not known, returns the known ones. */
+    fun refreshSsids(): Set<String> {
         val currentSsid = getCurrentWifiSsid(context)
         var updatedKnown = knownSsids
         var updatedSelection = specifiedSsids
@@ -388,8 +401,56 @@ private fun WifiSsidPreference(
             updatedSelection = specifiedSsids - toRemoveSelected
         }
 
-        knownSsids = updatedKnown
-        specifiedSsids = updatedSelection
+        // Only a real change: the late report of a needless save could undo the next one.
+        if (updatedKnown != knownSsids) {
+            knownSsids = updatedKnown
+        }
+        if (updatedSelection != specifiedSsids) {
+            specifiedSsids = updatedSelection
+        }
+        return updatedKnown
+    }
+
+    LaunchedEffect(isPermissionGranted) {
+        PermissionPrompt.forgetDenialIfGranted(context, permission)
+        PermissionPrompt.forgetDenialIfGranted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        refreshSsids()
+    }
+
+    /** Offers the known networks, or says what to turn on first. */
+    fun chooseNetworks() {
+        if (!LocationManagerCompat.isLocationEnabled(locationManager)) {
+            // Read now, not at composition: the quick settings can change it without a recomposition.
+            Toast.makeText(
+                context,
+                R.string.sync_only_wifi_ssids_wifi_turn_on_location,
+                Toast.LENGTH_LONG
+            ).show()
+        } else if (refreshSsids().isEmpty()) {
+            Toast.makeText(
+                context,
+                R.string.sync_only_wifi_ssids_wifi_turn_on_wifi,
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            showSelectionAlert = true
+        }
+    }
+
+    val allTheTimeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results.isEmpty()) {
+            return@rememberLauncherForActivityResult // interrupted, which is no refusal
+        }
+        val isGranted = results[Manifest.permission.ACCESS_BACKGROUND_LOCATION] == true
+        if (!isGranted && activity != null &&
+            PermissionPrompt.blockedAfterDenial(activity, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        ) {
+            showBlocked = true
+        } else {
+            chooseNetworks()
+        }
     }
 
     val specifiedSsidSummary = if (specifiedSsids.isNotEmpty())
@@ -402,27 +463,18 @@ private fun WifiSsidPreference(
         title = { Text(stringResource(R.string.specify_wifi_ssid_whitelist)) },
         summary = { Text(specifiedSsidSummary) },
         onClick = {
-            if (isPermissionGranted && isLocationEnabled) {
-                showSelectionAlert = true
-            } else if (!isPermissionGranted) {
+            if (!isPermissionGranted) {
                 val step = PermissionPrompt.step(false, permissionState.status.shouldShowRationale)
                 if (step == PermissionPrompt.Step.EXPLAIN) {
                     showExplain = true
                 } else {
                     permissionsState.launchMultiplePermissionRequest()
                 }
-            } else if (knownSsids.isEmpty()) {
-                Toast.makeText(
-                    context,
-                    R.string.sync_only_wifi_ssids_wifi_turn_on_wifi,
-                    Toast.LENGTH_LONG
-                ).show()
+            } else if (isLocationOnlyWhileOpen(context)) {
+                // Always explained first: Android shows a settings page with no reason on it.
+                showExplain = true
             } else {
-                Toast.makeText(
-                    context,
-                    R.string.sync_only_wifi_ssids_wifi_turn_on_location,
-                    Toast.LENGTH_LONG
-                ).show()
+                chooseNetworks()
             }
         }
     )
@@ -431,21 +483,37 @@ private fun WifiSsidPreference(
         permissionsState.permissions.any {
             it.permission == Manifest.permission.ACCESS_COARSE_LOCATION && it.status == PermissionStatus.Granted
         }
-    val use = if (approximateOnly) PermissionPrompt.Use.PRECISE_LOCATION_WIFI else PermissionPrompt.Use.LOCATION_WIFI
+    val use = when {
+        // Location is allowed, so what is missing is "all the time".
+        isPermissionGranted -> PermissionPrompt.Use.BACKGROUND_LOCATION_WIFI
+        approximateOnly -> PermissionPrompt.Use.PRECISE_LOCATION_WIFI
+        else -> PermissionPrompt.Use.LOCATION_WIFI
+    }
+    val allTheTime = remember(context) { PermissionPrompt.allTheTimeLabel(context) }
     if (showExplain) {
+        val notNow = {
+            showExplain = false
+            // The list already works while the app is open.
+            if (isPermissionGranted) chooseNetworks()
+        }
         AlertDialog(
-            onDismissRequest = { showExplain = false },
+            onDismissRequest = notNow,
             title = { Text(stringResource(use.explainTitle)) },
-            text = { Text(stringResource(use.explainBody)) },
+            // Scrolls: at 200% text it does not fit (SPEC:ui-design:R36).
+            text = { Text(stringResource(use.explainBody, allTheTime), Modifier.verticalScroll(rememberScrollState())) },
             dismissButton = {
-                TextButton(onClick = { showExplain = false }) {
+                TextButton(onClick = notNow) {
                     Text(stringResource(R.string.fork_perm_not_now))
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     showExplain = false
-                    permissionsState.launchMultiplePermissionRequest()
+                    if (isPermissionGranted) {
+                        allTheTimeLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+                    } else {
+                        permissionsState.launchMultiplePermissionRequest()
+                    }
                 }) { Text(stringResource(R.string.cont)) }
             },
         )
@@ -454,7 +522,7 @@ private fun WifiSsidPreference(
         AlertDialog(
             onDismissRequest = { showBlocked = false },
             title = { Text(stringResource(use.blockedTitle)) },
-            text = { Text(stringResource(use.blockedBody)) },
+            text = { Text(stringResource(use.blockedBody, allTheTime), Modifier.verticalScroll(rememberScrollState())) },
             dismissButton = {
                 TextButton(onClick = { showBlocked = false }) {
                     Text(stringResource(android.R.string.cancel))
@@ -525,6 +593,15 @@ private fun WifiSsidPreference(
         )
     }
 }
+
+/**
+ * Whether location lacks "all the time", the choice Android 10 added: without it, Android hides
+ * the Wi-Fi name once the app leaves the screen (SPEC:run-conditions:R08).
+ */
+private fun isLocationOnlyWhileOpen(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) !=
+        PackageManager.PERMISSION_GRANTED
 
 @Suppress("DEPRECATION")
 private fun getCurrentWifiSsid(context: Context): String? {
