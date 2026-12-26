@@ -1066,7 +1066,8 @@ public class SyncthingService extends Service {
             return ConfigResult.Done.INSTANCE;
         }
         File folder = getBackupZipFile().getParentFile();
-        FailureReason reason = ConfigResults.classify(
+        // No cause: Syncthing could not be stopped, so nothing was written and the folder is not to blame.
+        FailureReason reason = cause[0] == null ? null : ConfigResults.classify(
                 cause[0],
                 PermissionUtil.haveStoragePermission(this),
                 folder != null && folder.canWrite(),

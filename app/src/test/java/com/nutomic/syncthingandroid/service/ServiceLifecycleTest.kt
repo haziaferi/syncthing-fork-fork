@@ -260,7 +260,8 @@ class ServiceLifecycleTest {
         export.start()
         interruptWait(export)
 
-        assertThat(result).isInstanceOf(ConfigResult.Failed::class.java)
+        // No reason: the export folder does not exist yet, but it is not to blame.
+        assertThat(result).isEqualTo(ConfigResult.Failed(null))
         enter(State.ACTIVE)
         advance(5)
         assertThat(service.currentState).isEqualTo(State.ACTIVE)
