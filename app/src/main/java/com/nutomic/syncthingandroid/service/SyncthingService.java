@@ -75,8 +75,8 @@ public class SyncthingService extends Service {
             ".SyncthingService.RESTART";
 
     /**
-     * Intent action from the "Run anyway" and "Follow rules" shortcuts: start Syncthing if the
-     * rules now allow it, also after a fault.
+     * Intent action from the "Run anyway" and "Follow rules" shortcuts and buttons, and from the
+     * START and FOLLOW broadcasts: start Syncthing if the rules now allow it, also after a fault.
      */
     public static final String ACTION_START_IF_ALLOWED =
             ".SyncthingService.START_IF_ALLOWED";

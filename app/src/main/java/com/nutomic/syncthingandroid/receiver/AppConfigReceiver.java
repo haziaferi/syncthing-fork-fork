@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.util.Log;
+import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.preference.PreferenceManager;
 
@@ -85,14 +86,16 @@ public class AppConfigReceiver extends BroadcastReceiver {
     }
 
     /**
-     * Starts the service, or logs why Android refused. From Android 12 an app in the background may
+     * Starts the service with the shortcuts' start request, as a plain start leaves a Syncthing that
+     * ended by itself stopped, or logs why Android refused. From Android 12 an app in the background may
      * start a foreground service only with an exemption, such as ignoring battery optimisation; without
      * one the start throws, and the receiver would crash the app. The force choice is already saved,
      * so the service applies it the next time it starts.
      */
     static boolean startServiceFromBroadcast(Context context) {
         try {
-            BootReceiver.startServiceCompat(context);
+            ContextCompat.startForegroundService(context, new Intent(context, SyncthingService.class)
+                    .setAction(SyncthingService.ACTION_START_IF_ALLOWED));
             return true;
         } catch (IllegalStateException e) {
             Log.w(TAG, "Android did not let the broadcast start the service", e);
