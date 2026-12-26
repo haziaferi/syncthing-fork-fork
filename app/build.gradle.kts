@@ -65,6 +65,8 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Fork: the tests load several Android versions in one process, and Gradle's 512 MB ran out.
+            all { it.maxHeapSize = "2g" }
         }
     }
 
