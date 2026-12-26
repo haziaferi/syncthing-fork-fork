@@ -18,35 +18,15 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content">
 
-        <androidx.appcompat.widget.AppCompatRadioButton
-            android:id="@+id/btnActive"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:focusable="false"
-            android:clickable="false"
+        <!-- Fork: one icon and word per run state, filled by ToolbarRunState (spec ui-design R06). -->
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/forkRunState"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:padding="4dp"
             android:visibility="gone"
-            app:buttonTint="#76ff03"/>
-
-        <androidx.appcompat.widget.AppCompatRadioButton
-            android:id="@+id/btnStarting"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:focusable="false"
-            android:clickable="false"
-            android:visibility="gone"
-            app:buttonTint="#fff103"/>
-
-        <androidx.appcompat.widget.AppCompatRadioButton
-            android:id="@+id/btnDisabled"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:focusable="false"
-            android:clickable="false"
-            android:visibility="gone"
-            app:buttonTint="#ffae03"/>
+            app:tint="?attr/colorControlNormal"
+            tools:ignore="ContentDescription" />
 
     </RelativeLayout>
 
@@ -67,12 +47,13 @@
             android:layout_height="match_parent"
             android:max="100"
             android:progress="0"
-            android:progressDrawable="@drawable/circular_progress_bar" />
+            android:progressDrawable="@drawable/circular_progress_bar"
+            android:progressTint="?attr/colorControlNormal" />
 
         <TextView
             android:id="@+id/tvTotalSyncComplete"
             android:background="#00000000"
-            android:color="@android:color/white"
+            android:textColor="?android:attr/textColorPrimary"
             android:layout_centerVertical="true"
             android:gravity="center"
             android:layout_alignStart="@id/pbTotalSyncComplete"

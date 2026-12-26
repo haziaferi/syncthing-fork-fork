@@ -12,6 +12,7 @@
     <item
         android:id="@+id/add_folder"
         android:icon="@drawable/btn_add_folder"
+        app:iconTint="@color/fork_toolbar_add_icon"
         android:title="@string/add_folder"
         app:showAsAction="always|withText" />
 

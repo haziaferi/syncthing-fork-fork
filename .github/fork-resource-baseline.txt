@@ -1,5 +1,5 @@
 colour-literal	app/src/main/res/layout/fragment_status.xml	7
-colour-literal	app/src/main/res/layout/widget_toolbar.xml	4
+colour-literal	app/src/main/res/layout/widget_toolbar.xml	1
 font-size	app/src/main/java/com/nutomic/syncthingandroid/onboarding/OnboardingScaffold.kt	2
 text-size	app/src/main/res/layout/activity_log.xml	1
 text-size	app/src/main/res/layout/activity_photo_shoot_intro.xml	2

@@ -6,6 +6,7 @@
     <item
         android:id="@+id/openBrowser"
         android:icon="@drawable/ic_open_in_new_white_24"
+        app:iconTint="?attr/colorControlNormal"
         android:title="@string/open_in_browser"
         app:showAsAction="ifRoom" />
 

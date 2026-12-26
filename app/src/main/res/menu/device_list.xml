@@ -6,6 +6,7 @@
     <item
         android:id="@+id/add_device"
         android:icon="@drawable/btn_add_device"
+        app:iconTint="@color/fork_toolbar_add_icon"
         android:title="@string/add_device"
         app:showAsAction="always|withText" />
 

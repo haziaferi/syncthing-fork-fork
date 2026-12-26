@@ -30,11 +30,11 @@ class SettingsRootEntriesTest {
     @Test
     fun entries_haveTheR15TitlesAndSummaries() {
         assertThat(RootEntry.entries.map { it.title }).containsExactly(
-            R.string.run_conditions_title,
+            R.string.fork_settings_run_conditions_title,
             R.string.fork_settings_backup_title,
-            R.string.category_user_interface,
+            R.string.fork_settings_ui_title,
             R.string.category_behaviour,
-            R.string.category_syncthing_options,
+            R.string.fork_settings_syncthing_options_title,
             R.string.category_debug,
             R.string.category_experimental,
             R.string.category_about,
@@ -71,5 +71,25 @@ class SettingsRootEntriesTest {
         assertThat(RootEntry.SYNCTHING_OPTIONS.summary(true))
             .isEqualTo(R.string.fork_settings_syncthing_options_summary)
         assertThat(RootEntry.ABOUT.summary(false)).isEqualTo(R.string.fork_settings_about_summary)
+    }
+
+    // SPEC:ui-design:R15, SPEC:ui-design:R17
+    @Test
+    @Config(qualifiers = "en")
+    fun titles_areR15sWords_inSentenceCase() {
+        assertThat(RootEntry.entries.map { context.getString(it.title) }).containsExactly(
+            "Run conditions", "Backup and restore", "User interface", "Behaviour",
+            "Syncthing options", "Troubleshooting", "Experimental", "About",
+        ).inOrder()
+    }
+
+    // SPEC:ui-design:R15, SPEC:ui-design:R41
+    @Test
+    @Config(qualifiers = "it")
+    fun titles_italian() {
+        assertThat(RootEntry.entries.map { context.getString(it.title) }).containsExactly(
+            "Condizioni di funzionamento", "Backup e ripristino", "Interfaccia utente", "Comportamento",
+            "Opzioni di Syncthing", "Risoluzione problemi", "Sperimentale", "Info",
+        ).inOrder()
     }
 }
