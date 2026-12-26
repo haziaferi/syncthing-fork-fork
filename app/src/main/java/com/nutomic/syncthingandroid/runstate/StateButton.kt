@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.runstate
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.core.util.Consumer
@@ -11,6 +12,7 @@ import androidx.preference.PreferenceManager
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.RunConditionMonitor
+import com.nutomic.syncthingandroid.service.SyncthingService
 
 /**
  * What the state button does when pressed (SPEC:ui-design:R25). [forceStateAfter] is the force
@@ -51,12 +53,29 @@ object StateButtons {
         return true
     }
 
-    /** [perform] with the default preferences and the app's local broadcasts. */
+    /**
+     * [perform] with the default preferences and the app's local broadcasts. "Run anyway" and
+     * "Follow rules" also ask a running service to start Syncthing, as the monitor passes on
+     * changed decisions only: Syncthing may be stopped though the last decision was to run.
+     */
     @JvmStatic
     fun perform(action: StateAction, context: Context): Boolean {
         val broadcasts = LocalBroadcastManager.getInstance(context)
-        return perform(action, PreferenceManager.getDefaultSharedPreferences(context)) {
+        val performed = perform(action, PreferenceManager.getDefaultSharedPreferences(context)) {
             broadcasts.sendBroadcast(it)
         }
+        val starts = action == StateAction.RUN_ANYWAY || action == StateAction.FOLLOW_RULES
+        if (starts && LiveRunState.current().serviceRunning) {
+            try {
+                context.startService(
+                    Intent(context, SyncthingService::class.java)
+                        .setAction(SyncthingService.ACTION_START_IF_ALLOWED)
+                )
+            } catch (e: IllegalStateException) {
+                // From the background; the monitor still acts on a changed decision.
+                Log.w("StateButtons", "Android did not let the button ask for a start", e)
+            }
+        }
+        return performed
     }
 }

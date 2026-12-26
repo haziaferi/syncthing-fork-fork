@@ -9,6 +9,7 @@ import com.nutomic.syncthingandroid.backup.AutoBackupPrefs.FailureReason
 import com.nutomic.syncthingandroid.backup.ui.ConfigResult
 import com.nutomic.syncthingandroid.service.SyncthingService.State
 import java.io.File
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -23,6 +24,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [37])
 class ServiceStartOrderTest {
+
+    // The process, and so the hold, outlives a test.
+    @After
+    fun endHold() {
+        field("sImportInProgress").set(null, false)
+    }
 
     // SPEC:ui-design:R20
     @Test
@@ -45,7 +52,7 @@ class ServiceStartOrderTest {
     @Test
     fun duringARestore_aNewDecisionIsRecordedButStartsNothing() {
         val service = Robolectric.buildService(SyncthingService::class.java).get()
-        set(service, "mImportInProgress", true)
+        set(service, "sImportInProgress", true)
 
         // Without the hold this would launch Syncthing, reading config.xml mid-restore.
         call(service, "onShouldRunDecisionChanged", java.lang.Boolean.TYPE, true)
@@ -58,7 +65,7 @@ class ServiceStartOrderTest {
     @Test
     fun duringARestore_runConditionsLeaveConfigXmlAlone() {
         val service = Robolectric.buildService(SyncthingService::class.java).get()
-        set(service, "mImportInProgress", true)
+        set(service, "sImportInProgress", true)
 
         // Without the hold this parses config.xml (and may save it) while the restore replaces it.
         call(service, "applyCustomRunConditions", RunConditionMonitor::class.java, null)
@@ -70,7 +77,7 @@ class ServiceStartOrderTest {
     @Test
     fun duringARestore_noOtherPathLaunchesSyncthing() {
         val service = Robolectric.buildService(SyncthingService::class.java).get()
-        set(service, "mImportInProgress", true)
+        set(service, "sImportInProgress", true)
 
         // Export, certificate replacement and the resets launch directly; none may mid-restore.
         call(service, "launchStartupTask", SyncthingRunnable.Command::class.java, SyncthingRunnable.Command.main)
@@ -118,7 +125,7 @@ class ServiceStartOrderTest {
         // Until the main thread runs the request, a start there still sees no hold.
         restore.join(50)
         assertThat(restore.isAlive).isTrue()
-        assertThat(get(service, "mImportInProgress")).isEqualTo(false)
+        assertThat(get(service, "sImportInProgress")).isEqualTo(false)
 
         // Run the main thread until the request has been posted and run.
         val deadline = System.currentTimeMillis() + 10_000
@@ -127,7 +134,7 @@ class ServiceStartOrderTest {
             restore.join(5)
         }
         assertThat(held).isTrue()
-        assertThat(get(service, "mImportInProgress")).isEqualTo(true)
+        assertThat(get(service, "sImportInProgress")).isEqualTo(true)
     }
 
     // SPEC:auto-config-backup:R17

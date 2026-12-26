@@ -34,10 +34,12 @@ import java.security.InvalidParameterException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.inject.Inject;
 
+import static com.nutomic.syncthingandroid.service.SyncthingService.EXTRA_NATIVE_LAUNCH;
 import static com.nutomic.syncthingandroid.service.SyncthingService.EXTRA_STOP_AFTER_CRASHED_NATIVE;
 
 /**
@@ -60,6 +62,17 @@ public class SyncthingRunnable implements Runnable {
     private final File mSyncthingBinary;
     private String[] mCommand;
     private final File mSyncthingLogFile;
+
+    private static final AtomicInteger sLaunches = new AtomicInteger();
+
+    /** Tells this launch from any other in what it sends to {@link SyncthingService}. */
+    final int launchId = sLaunches.incrementAndGet();
+
+    /** True for the commands that run until they are stopped; the others end by themselves. */
+    private final boolean mServes;
+
+    /** Set by {@link SyncthingService} before it stops Syncthing: only then is its end expected. */
+    volatile boolean stopRequested = false;
 
     @Inject
     SharedPreferences mPreferences;
@@ -84,6 +97,7 @@ public class SyncthingRunnable implements Runnable {
         ((SyncthingApp) context.getApplicationContext()).component().inject(this);
         ENABLE_VERBOSE_LOG = AppPrefs.getPrefVerboseLog(mPreferences);
         mContext = context;
+        mServes = command == Command.main || command == Command.resetdeltas;
         // Example: mSyncthingBinary="/data/app/${applicationId}-8HsN-IsVtZXc8GrE5-Hepw==/lib/x86/libsyncthingnative.so"
         mSyncthingBinary = Constants.getSyncthingBinary(mContext);
         mSyncthingLogFile = Constants.getSyncthingLogFile(mContext);
@@ -112,10 +126,17 @@ public class SyncthingRunnable implements Runnable {
 
     @Override
     public void run() {
+        boolean completed = false;
         try {
             run(false);
+            completed = true;
         } catch (ExecutableNotFoundException e) {
             throw new RuntimeException(e.getMessage());
+        } finally {
+            if (mServes && !completed) {
+                // It never got to run, so there is no exit code to report.
+                sendFaultToService();
+            }
         }
     }
 
@@ -147,9 +168,17 @@ public class SyncthingRunnable implements Runnable {
              * Setup and run a new syncthing instance
              */
             HashMap<String, String> targetEnv = buildEnvironment();
+            if (stopRequested) {
+                Log.i(TAG, "Stopped before Syncthing was launched");
+                return capturedStdOut;
+            }
             process = setupAndLaunch(targetEnv);
 
             mSyncthing.set(process);
+            if (stopRequested) {
+                // The stop came while it was being launched and found no process to end.
+                process.destroy();
+            }
 
             Thread lInfo = null;
             Thread lWarn = null;
@@ -183,10 +212,16 @@ public class SyncthingRunnable implements Runnable {
                 lWarn.join();
             }
 
+            if (stopRequested) {
+                Log.i(TAG, "Syncthing ended as the app asked. Exit code = " + exitCode);
+                return capturedStdOut;
+            }
+
             switch (exitCode) {
                 case 0:
-                case 137:
-                    Log.i(TAG, "Syncthing was shut down normally via API or SIGKILL. Exit code = " + exitCode);
+                    // Shut down from its Web GUI: it did not crash, but nothing runs any more.
+                    Log.i(TAG, "Syncthing was shut down normally via API. Exit code = " + exitCode);
+                    sendStopToService = true;
                     break;
                 case 1:
                     Log.w(TAG, "exit reason = exitError. Another Syncthing instance may be already running.");
@@ -205,7 +240,8 @@ public class SyncthingRunnable implements Runnable {
                     restartSyncthingNative = true;
                     break;
                 case 9:
-                    // Native was force killed.
+                case 137:
+                    // Native was force killed. Java reports SIGKILL as 128 + 9.
                     Log.w(TAG, "exit reason = exitForceKill.");
                     mNotificationHandler.showCrashedNotification(R.string.notification_crash_title, Integer.toString(exitCode));
                     sendStopToService = true;
@@ -222,6 +258,11 @@ public class SyncthingRunnable implements Runnable {
             }
         } catch (IOException | InterruptedException e) {
             Log.e(TAG, "Failed to execute syncthing binary or read output", e);
+            if (mServes && process == null && !stopRequested) {
+                // The launch itself failed.
+                mNotificationHandler.showCrashedNotification(R.string.notification_crash_title, e.getClass().getSimpleName());
+                sendStopToService = true;
+            }
         } finally {
             if (multicastLock != null) {
                 multicastLock.release();
@@ -235,19 +276,29 @@ public class SyncthingRunnable implements Runnable {
         // Restart syncthing if it exited unexpectedly while running on a separate thread.
         if (!returnStdOut && restartSyncthingNative) {
             mContext.startService(new Intent(mContext, SyncthingService.class)
-                    .setAction(SyncthingService.ACTION_RESTART));
+                    .setAction(SyncthingService.ACTION_RESTART)
+                    .putExtra(EXTRA_NATIVE_LAUNCH, launchId));
         }
 
-        // Notify {@link SyncthingService} that service state State.ACTIVE is no longer valid.
-        if (!returnStdOut && sendStopToService) {
-            Intent intent = new Intent(mContext, SyncthingService.class);
-            intent.setAction(SyncthingService.ACTION_STOP);
-            intent.putExtra(EXTRA_STOP_AFTER_CRASHED_NATIVE, true);
-            mContext.startService(intent);
+        if (mServes && sendStopToService) {
+            sendFaultToService();
         }
 
         // Return captured command line output.
         return capturedStdOut;
+    }
+
+    /** Notify {@link SyncthingService} that service state State.ACTIVE is no longer valid. */
+    private void sendFaultToService() {
+        if (stopRequested) {
+            // The app asked for the end, and after Exit this would start the service again.
+            return;
+        }
+        Intent intent = new Intent(mContext, SyncthingService.class);
+        intent.setAction(SyncthingService.ACTION_STOP);
+        intent.putExtra(EXTRA_STOP_AFTER_CRASHED_NATIVE, true);
+        intent.putExtra(EXTRA_NATIVE_LAUNCH, launchId);
+        mContext.startService(intent);
     }
 
     /**
@@ -272,6 +323,10 @@ public class SyncthingRunnable implements Runnable {
 
         for (String e : customEnvironment.split(" ")) {
             String[] e2 = e.split("=", 2);
+            if (e2.length != 2) {
+                Log.w(TAG, "Skipping env var without a value: [" + e + "]");
+                continue;
+            }
             LogV("Setting env var: [" + e2[0] + "]=[" + e2[1] + "]");
             environment.put(e2[0], e2[1]);
         }
@@ -449,7 +504,8 @@ public class SyncthingRunnable implements Runnable {
         return targetEnv;
     }
 
-    private Process setupAndLaunch(HashMap<String, String> env) throws IOException, ExecutableNotFoundException {
+    /** Not private, so a test can answer for the binary. */
+    Process setupAndLaunch(HashMap<String, String> env) throws IOException, ExecutableNotFoundException {
         // Check if "libsyncthingnative.so" exists.
         if (mCommand.length > 0) {
             File libSyncthing = new File(mCommand[0]);

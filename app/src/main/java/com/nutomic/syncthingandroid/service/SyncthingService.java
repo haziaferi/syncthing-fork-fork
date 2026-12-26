@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.service;
 import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -41,6 +42,7 @@ import com.nutomic.syncthingandroid.util.Util;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -73,8 +75,8 @@ public class SyncthingService extends Service {
             ".SyncthingService.RESTART";
 
     /**
-     * Intent action from the "Run anyway" and "Follow rules" shortcuts: start Syncthing if the
-     * rules now allow it, also after a fault.
+     * Intent action from the "Run anyway" and "Follow rules" shortcuts and buttons, and from the
+     * START and FOLLOW broadcasts: start Syncthing if the rules now allow it, also after a fault.
      */
     public static final String ACTION_START_IF_ALLOWED =
             ".SyncthingService.START_IF_ALLOWED";
@@ -166,6 +168,13 @@ public class SyncthingService extends Service {
      */
     public static final String EXTRA_STOP_AFTER_CRASHED_NATIVE =
             ".SyncthingService.EXTRA_STOP_AFTER_CRASHED_NATIVE";
+
+    /**
+     * Extra used together with ACTION_STOP, ACTION_RESTART when {@link SyncthingRunnable} sends
+     * them: the {@link SyncthingRunnable#launchId} of the Syncthing that ended.
+     */
+    public static final String EXTRA_NATIVE_LAUNCH =
+            ".SyncthingService.EXTRA_NATIVE_LAUNCH";
 
     public interface OnServiceStateChangeListener {
         void onServiceStateChange(State currentState);
@@ -275,13 +284,22 @@ public class SyncthingService extends Service {
     private boolean mStoragePermissionGranted = false;
 
     /**
-     * True while a restore swaps the configuration in. Decisions are recorded but not acted on,
-     * and run conditions leave config.xml alone; the restore decides once when it ends.
+     * True while a restore swaps the configuration in or an export reads it. Decisions are
+     * recorded but not acted on, and run conditions leave config.xml alone; {@link #releaseHold}
+     * decides once when it ends. One for the process, as that work can outlive its service: after
+     * Exit and a new start, the new service waits for it too. {@link AutoBackupGate} lets one
+     * export or restore run at a time, so the hold never has two owners.
      */
-    private volatile boolean mImportInProgress = false;
+    private static volatile boolean sImportInProgress = false;
 
-    /** Set first in {@link #onDestroy}, so a deferred shutdown does not report a service that is gone. */
+    /** The service created last, which {@link #releaseHold} lets decide unless it is destroyed. */
+    private static WeakReference<SyncthingService> sLatest = new WeakReference<>(null);
+
+    /** Set first in {@link #onDestroy}: from then on nothing starts, and a stop does not wait. */
     private volatile boolean mDestroyed = false;
+
+    /** The stop that waits for State.STARTING to end, or null. At most one waits. */
+    private @Nullable Runnable mDeferredShutdown = null;
 
     /**
      * Starts the native binary.
@@ -289,6 +307,7 @@ public class SyncthingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        sLatest = new WeakReference<>(this);
         ((SyncthingApp) getApplication()).component().inject(this);
         ENABLE_VERBOSE_LOG = AppPrefs.getPrefVerboseLog(mPreferences);
         LogV("onCreate");
@@ -326,11 +345,22 @@ public class SyncthingService extends Service {
         if (!mStoragePermissionGranted) {
             Log.e(TAG, "User revoked storage permission. Stopping service.");
             if (mNotificationHandler != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && intent != null) {
+                    // Android ends the app when a service started with startForegroundService()
+                    // stops without having called startForeground(). Its own restart (no intent)
+                    // needs no such call and may refuse it, as the app is in the background.
+                    mNotificationHandler.updatePersistentNotification(this);
+                    stopForeground(true);
+                }
                 mNotificationHandler.showStoragePermissionRevokedNotification();
             }
             stopSelf();
             return START_NOT_STICKY;
         }
+
+        // Before the run condition monitor: it reads the config and may start Syncthing, which at
+        // boot can take longer than Android waits for startForeground().
+        mNotificationHandler.updatePersistentNotification(this);
 
         // Run condition monitor is enabled.
         if (mRunConditionMonitor == null) {
@@ -345,9 +375,20 @@ public class SyncthingService extends Service {
                 this::applyCustomRunConditions
             );
         }
-        mNotificationHandler.updatePersistentNotification(this);
 
         if (intent == null) {
+            return START_STICKY;
+        }
+
+        if (intent.hasExtra(EXTRA_NATIVE_LAUNCH) && (mSyncthingRunnable == null
+                || mSyncthingRunnable.launchId != intent.getIntExtra(EXTRA_NATIVE_LAUNCH, 0))) {
+            Log.i(TAG, "Ignoring " + intent.getAction() + " from a Syncthing that was stopped or replaced since.");
+            return START_STICKY;
+        }
+
+        if ((ACTION_RESET_DATABASE.equals(intent.getAction()) || ACTION_RESET_DELTAS.equals(intent.getAction()))
+                && (mCurrentState == State.STARTING || sImportInProgress)) {
+            resetLater(intent, startId, 0);
             return START_STICKY;
         }
 
@@ -357,11 +398,19 @@ public class SyncthingService extends Service {
             mRunConditionMonitor.updateShouldRunDecision();
         }
 
-        if (ACTION_RESTART.equals(intent.getAction()) && mCurrentState == State.ACTIVE) {
-            shutdown(State.INIT);
-            launchStartupTask(SyncthingRunnable.Command.main);
+        if (ACTION_RESTART.equals(intent.getAction()) && (mCurrentState == State.ACTIVE
+                || (mCurrentState == State.STARTING && intent.hasExtra(EXTRA_NATIVE_LAUNCH)))) {
+            if (mCurrentState == State.STARTING) {
+                // Syncthing itself ended to be restarted: no start is left that shutdown() could wait for.
+                mCurrentState = State.ERROR;
+            }
+            // shutdown() drops a stop that still waited for the start to end, so honour it here.
+            shutdown(mLastDeterminedShouldRun ? State.INIT : State.DISABLED);
+            if (mLastDeterminedShouldRun) {
+                launchStartupTask(SyncthingRunnable.Command.main);
+            }
         } else if (startsOnRequest(intent.getAction(), mCurrentState, mLastDeterminedShouldRun,
-                mImportInProgress)) {
+                sImportInProgress)) {
             // Fork: "Restart app", or a "Run anyway" or "Follow rules" shortcut, after a fault that left
             // Syncthing stopped though the rules let it run (SPEC:ui-design:R20, R23).
             launchStartupTask(SyncthingRunnable.Command.main);
@@ -452,11 +501,37 @@ public class SyncthingService extends Service {
      * Whether a start request with {@code action} starts Syncthing. "Restart app" and the
      * shortcuts' start request do once Syncthing is stopped and the rules let it run: after a
      * fault the decision stays "run", so no decision change would start it. A plain start, as
-     * every app open sends, never does, and nothing starts while a restore runs.
+     * every app open sends, never does, and nothing starts while an export or a restore runs.
      */
     static boolean startsOnRequest(String action, State state, boolean shouldRun, boolean importing) {
         boolean asks = ACTION_RESTART.equals(action) || ACTION_START_IF_ALLOWED.equals(action);
         return asks && state == State.DISABLED && shouldRun && !importing;
+    }
+
+    /**
+     * Asks for the reset again until no start, export or restore is under way. A reset stops
+     * Syncthing first, but while STARTING shutdown() only schedules itself, so the reset would
+     * run beside the starting binary. A start that takes longer than a restore waits for is
+     * ended, as a reset may be the user's way out of it.
+     */
+    private void resetLater(Intent reset, int startId, long waitedMs) {
+        mHandler.postDelayed(() -> {
+            if (mDestroyed) {
+                Log.w(TAG, "The service is gone; dropping " + reset.getAction());
+                return;
+            }
+            if (sImportInProgress || (mCurrentState == State.STARTING && waitedMs < STARTING_WAIT_MS)) {
+                resetLater(reset, startId, sImportInProgress ? 0 : waitedMs + 1000);
+                return;
+            }
+            if (mCurrentState == State.STARTING) {
+                Log.w(TAG, "Syncthing is still starting; ending it for " + reset.getAction());
+                // As after a crash: leaving STARTING makes shutdown() act at once.
+                mCurrentState = State.ERROR;
+                shutdown(State.DISABLED);
+            }
+            onStartCommand(reset, 0, startId);
+        }, 1000);
     }
 
     /**
@@ -465,7 +540,7 @@ public class SyncthingService extends Service {
      */
     private void afterFreshServiceInstanceStart() {
         LogV("afterFreshServiceInstanceStart: Service started from scratch, SyncthingNative is going to STATE_" + mCurrentState + " meanwhilst ...");
-        if (mCurrentState == State.DISABLED) {
+        if (mCurrentState == State.DISABLED && !sImportInProgress) {
             // Read and parse the config from disk.
             ConfigXml configXml = new ConfigXml(this);
             try {
@@ -491,9 +566,13 @@ public class SyncthingService extends Service {
         if (newShouldRunDecision != mLastDeterminedShouldRun) {
             Log.i(TAG, "shouldRun decision changed to " + newShouldRunDecision + " according to configured run conditions.");
             mLastDeterminedShouldRun = newShouldRunDecision;
-            if (mImportInProgress) {
-                // The restore decides once when it ends, with the restored rules.
-                Log.i(TAG, "A restore is running; the new decision waits for it.");
+            if (newShouldRunDecision) {
+                // A stop still waiting for the start to end belongs to the old decision.
+                cancelDeferredShutdown();
+            }
+            if (sImportInProgress) {
+                // The export or restore decides once when it ends, with the restored rules.
+                Log.i(TAG, "An export or a restore is running; the new decision waits for it.");
                 return;
             }
 
@@ -527,8 +606,8 @@ public class SyncthingService extends Service {
      * unpause devices and folders as defined in per-object sync preferences.
      */
     private void applyCustomRunConditions(RunConditionMonitor runConditionMonitor) {
-        if (mImportInProgress) {
-            // config.xml is being replaced; the restore re-decides when it ends.
+        if (sImportInProgress) {
+            // config.xml is being read or replaced; the hold's release re-decides.
             return;
         }
         synchronized (mStateLock) {
@@ -617,9 +696,14 @@ public class SyncthingService extends Service {
      * Prepares to launch the syncthing binary.
      */
     private void launchStartupTask(SyncthingRunnable.Command srCommand) {
-        if (mImportInProgress) {
-            // A restore is swapping the configuration in; it starts Syncthing when it ends.
-            Log.w(TAG, "launchStartupTask: A restore is running. Not starting now.");
+        if (mDestroyed) {
+            // Work that outlived the service, such as an export: nobody would stop Syncthing again.
+            Log.w(TAG, "launchStartupTask: The service is gone. Not starting.");
+            return;
+        }
+        if (sImportInProgress) {
+            // An export or a restore uses the configuration; it starts Syncthing when it ends.
+            Log.w(TAG, "launchStartupTask: An export or a restore is running. Not starting now.");
             return;
         }
         synchronized (mStateLock) {
@@ -781,13 +865,17 @@ public class SyncthingService extends Service {
      * Stop SyncthingNative and all helpers like event processor and api handler.
      * Sets {@link #mCurrentState} to newState.
      * Performs a synchronous shutdown of the native binary.
+     * Synchronized, as an export and a restore call it off the main thread: a second caller waits
+     * for the first stop to finish.
      */
-    private void shutdown(State newState) {
-        if (mCurrentState == State.STARTING) {
+    private synchronized void shutdown(State newState) {
+        cancelDeferredShutdown();
+        if (mCurrentState == State.STARTING && !mDestroyed) {
             Log.w(TAG, "Deferring shutdown until State.STARTING was left");
-            mHandler.postDelayed(() -> {
+            mDeferredShutdown = () -> {
                 shutdown(newState);
-            }, 1000);
+            };
+            mHandler.postDelayed(mDeferredShutdown, 1000);
             return;
         }
 
@@ -807,6 +895,10 @@ public class SyncthingService extends Service {
 
         if (mNotificationHandler != null) {
             mNotificationHandler.cancelRestartNotification();
+        }
+
+        if (mSyncthingRunnable != null) {
+            mSyncthingRunnable.stopRequested = true;
         }
 
         if (mRestApi != null) {
@@ -829,6 +921,13 @@ public class SyncthingService extends Service {
                 mSyncthingRunnableThread = null;
             }
             mSyncthingRunnable = null;
+        }
+    }
+
+    private void cancelDeferredShutdown() {
+        if (mDeferredShutdown != null) {
+            mHandler.removeCallbacks(mDeferredShutdown);
+            mDeferredShutdown = null;
         }
     }
 
@@ -975,7 +1074,8 @@ public class SyncthingService extends Service {
             return ConfigResult.Done.INSTANCE;
         }
         File folder = getBackupZipFile().getParentFile();
-        FailureReason reason = ConfigResults.classify(
+        // No cause: Syncthing could not be stopped, so nothing was written and the folder is not to blame.
+        FailureReason reason = cause[0] == null ? null : ConfigResults.classify(
                 cause[0],
                 PermissionUtil.haveStoragePermission(this),
                 folder != null && folder.canWrite(),
@@ -985,13 +1085,17 @@ public class SyncthingService extends Service {
     }
 
     private boolean exportConfigGated(Throwable[] cause) {
+        try {
+            return holdAndStop("exportConfig") && writeExport(cause);
+        } finally {
+            releaseHold();
+        }
+    }
+
+    /** Writes the export file. Syncthing is stopped and nothing starts it meanwhile. */
+    private boolean writeExport(Throwable[] cause) {
         Boolean failSuccess = true;
         Log.d(TAG, "exportConfig BEGIN");
-
-        if (mCurrentState != State.DISABLED) {
-            // Shutdown synchronously.
-            shutdown(State.DISABLED);
-        }
 
         // Create export dir if non-existant.
         File targetZip = getBackupZipFile();
@@ -1038,18 +1142,6 @@ public class SyncthingService extends Service {
             failSuccess = false;
         }
         Log.d(TAG, "exportConfig END");
-
-        // Start syncthing after export if run conditions apply.
-        if (mLastDeterminedShouldRun) {
-            Handler mainLooper = new Handler(Looper.getMainLooper());
-            Runnable launchStartupTaskRunnable = new Runnable() {
-                @Override
-                public void run() {
-                    launchStartupTask(SyncthingRunnable.Command.main);
-                }
-            };
-            mainLooper.post(launchStartupTaskRunnable);
-        }
         return failSuccess;
     }
 
@@ -1139,27 +1231,30 @@ public class SyncthingService extends Service {
         }
     }
 
-    /** How long a restore waits for a Syncthing start to finish, and how often it looks. */
+    /** How long an export or a restore waits for a Syncthing start to finish, and how often it looks. */
     private static final long STARTING_WAIT_MS = 60_000;
     private static final long STARTING_POLL_MS = 200;
 
-    /** How long a restore waits for the main thread to set its hold. */
+    /** How long an export or a restore waits for the main thread to set its hold. */
     private static final long HOLD_WAIT_MS = 10_000;
 
     /**
-     * Sets the restore hold ({@code mImportInProgress}) on the main thread, where every start
-     * checks it, and waits until it is set. Returns false when the main thread does not run the
-     * request within {@code timeoutMs}; the hold may still be set later, and the restore's
-     * release, posted after it, ends it.
+     * Sets the hold ({@code sImportInProgress}) of an export or a restore on the main thread,
+     * where every start checks it, and waits until it is set. Returns false when the main thread
+     * does not run the request within {@code timeoutMs}; the hold may still be set later, and
+     * {@link #releaseHold}, posted after it, ends it. A destroyed service sets none: by then a
+     * newer one may run Syncthing.
      */
     boolean holdStartsOnMainThread(long timeoutMs) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            mImportInProgress = true;
+            sImportInProgress = true;
             return true;
         }
         CountDownLatch held = new CountDownLatch(1);
         new Handler(Looper.getMainLooper()).post(() -> {
-            mImportInProgress = true;
+            if (!mDestroyed) {
+                sImportInProgress = true;
+            }
             held.countDown();
         });
         try {
@@ -1193,6 +1288,72 @@ public class SyncthingService extends Service {
             }
         }
         return true;
+    }
+
+    /**
+     * Stops Syncthing and holds it stopped, for an export or a restore. Decisions wait from here
+     * until {@link #releaseHold}, which must follow whatever this returns. Returns false when
+     * Syncthing could not be stopped, or when this service is gone; all is then left as it is.
+     */
+    private boolean holdAndStop(String caller) {
+        // Every start runs on the main thread, from its hold check up to State.STARTING, so
+        // the hold is set there: a start already under way reaches STARTING first, any later
+        // one sees the hold (SPEC:auto-config-backup:R17).
+        if (!holdStartsOnMainThread(HOLD_WAIT_MS)) {
+            Log.e(TAG, caller + ": the main thread did not answer; nothing changed");
+            return false;
+        }
+        // A run-condition change just before can leave Syncthing starting. A shutdown then only
+        // schedules itself for later, and the files would be used beside the starting binary:
+        // wait the start out (SPEC:auto-config-backup:R17). The callers run this off the main
+        // thread.
+        if (!waitUntil(() -> mCurrentState != State.STARTING, STARTING_WAIT_MS, STARTING_POLL_MS)) {
+            Log.e(TAG, caller + ": Syncthing is still starting; nothing changed");
+            return false;
+        }
+        if (mDestroyed) {
+            Log.w(TAG, caller + ": the app was closed before this could begin; nothing changed");
+            return false;
+        }
+        // Also when it reads DISABLED: a stop on the main thread sets that first and may still run.
+        shutdown(State.DISABLED);
+        return true;
+    }
+
+    /**
+     * Ends the hold, and lets the service that lives now, this one or a newer one, decide again.
+     * Posted after the decisions that restored prefs queued, so it decides with all of them.
+     */
+    private static void releaseHold() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (!sImportInProgress) {
+                // Never set, as the service was gone by then: no decision has waited.
+                return;
+            }
+            sImportInProgress = false;
+            SyncthingService service = sLatest.get();
+            if (service != null && !service.mDestroyed) {
+                service.decideAfterHold();
+            }
+        });
+    }
+
+    /** Does what the run conditions now ask for, with the configuration as it now is. */
+    private void decideAfterHold() {
+        // A restore clears the settings, and Android reports no removed key by its name, so
+        // the monitor's listener misses a force choice that went away.
+        LiveRunState.onForceChoice(mPreferences.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP,
+                Constants.BTNSTATE_NO_FORCE_START_STOP));
+        if (mRunConditionMonitor != null) {
+            mRunConditionMonitor.updateShouldRunDecision();
+        }
+        // The re-decision tells a changed decision only, so one made during the hold is
+        // carried out here.
+        if (!mLastDeterminedShouldRun) {
+            shutdown(State.DISABLED);
+        } else if (isStopped(mCurrentState)) {
+            launchStartupTask(SyncthingRunnable.Command.main);
+        }
     }
 
     private ConfigResult importConfigGated(File zipFilePath, String zipEncryptionPassword,
@@ -1230,24 +1391,8 @@ public class SyncthingService extends Service {
         Log.d(TAG, "importConfig BEGIN");
         boolean success = false;
         try {
-            // Every start runs on the main thread, from its hold check up to State.STARTING, so
-            // the hold is set there: a start already under way reaches STARTING first, any later
-            // one sees the hold (SPEC:auto-config-backup:R17).
-            if (!holdStartsOnMainThread(HOLD_WAIT_MS)) {
-                Log.e(TAG, "importConfig: the main thread did not answer; nothing changed");
+            if (!holdAndStop("importConfig")) {
                 return new ConfigResult.Failed(null);
-            }
-            // A restore may run while Syncthing is stopped, so a run-condition change just
-            // before it can leave Syncthing starting. A shutdown then only schedules itself for
-            // later, and the files would be swapped under the starting binary: wait the start out
-            // (SPEC:auto-config-backup:R17). The callers run this off the main thread.
-            if (!waitUntil(() -> mCurrentState != State.STARTING, STARTING_WAIT_MS, STARTING_POLL_MS)) {
-                Log.e(TAG, "importConfig: Syncthing is still starting; nothing changed");
-                return new ConfigResult.Failed(null);
-            }
-            if (mCurrentState != State.DISABLED) {
-                // Shutdown synchronously.
-                shutdown(State.DISABLED);
             }
 
             // Finish any earlier rollback first; commit refuses to run while one is pending.
@@ -1273,21 +1418,10 @@ public class SyncthingService extends Service {
             }
         } finally {
             // Start syncthing again if run conditions apply, with the imported or the restored
-            // config. Posted after the decisions the restored prefs queued, so it decides with all
-            // of them; in a finally, so the hold always ends.
-            new Handler(Looper.getMainLooper()).post(() -> {
-                mImportInProgress = false;
-                if (mDestroyed) {
-                    return;
-                }
-                if (mRunConditionMonitor != null) {
-                    mRunConditionMonitor.updateShouldRunDecision();
-                }
-                // The re-decision may have started it already.
-                if (mLastDeterminedShouldRun && mCurrentState == State.DISABLED) {
-                    launchStartupTask(SyncthingRunnable.Command.main);
-                }
-            });
+            // config. In a finally, so the hold always ends.
+            releaseHold();
+            // The unpacked archive holds the private key. Gone already unless the restore gave up.
+            ConfigImporter.deleteQuietly(staged.dir);
         }
         return success ? ConfigResult.Done.INSTANCE : new ConfigResult.Failed(null);
     }
