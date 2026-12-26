@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.status
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -209,7 +210,11 @@ fun RunStateCard(
                 val reasonAction = model.reasonAction
                 val action = model.action
                 if (reasonAction != null || action != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Wraps: in a Row the second button gets only what the first leaves (SPEC:ui-design:R36).
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         if (reasonAction != null) {
                             Button(onClick = { onReasonAction(reasonAction) }) { Text(stringResource(reasonAction)) }
                         }
