@@ -2,6 +2,8 @@ package com.nutomic.syncthingandroid
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -33,16 +35,17 @@ object ComposeTree {
     }
 
     /**
-     * Compose runs its work through one dispatcher per process, which posts a message and then waits
-     * for it. Robolectric empties the main looper between tests: if that drops the message, the
-     * dispatcher waits for ever, and no later test in the process recomposes. Posting it again is
-     * harmless when nothing was lost.
+     * Compose runs its work through one dispatcher per process, which asks for a message and a frame
+     * and then waits for them. Robolectric empties the main looper between tests: if that drops
+     * either, as when a test ends with a frame still due, the dispatcher waits for ever, and no later
+     * test in the process recomposes. Its frame callback does the work of both, and is harmless when
+     * nothing was lost.
      */
     private fun reviveDispatcher() {
         val dispatcher = AndroidUiDispatcher.Main[ContinuationInterceptor]!!
         val callback = dispatcher.javaClass.getDeclaredField("dispatchCallback")
-            .apply { isAccessible = true }.get(dispatcher) as Runnable
-        Handler(Looper.getMainLooper()).post(callback)
+            .apply { isAccessible = true }.get(dispatcher) as Choreographer.FrameCallback
+        Handler(Looper.getMainLooper()).post { callback.doFrame(SystemClock.uptimeMillis() * 1_000_000) }
     }
 
     private fun roots(view: View): List<RootForTest> = when (view) {
