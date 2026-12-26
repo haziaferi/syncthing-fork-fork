@@ -258,7 +258,7 @@ public class SyncthingRunnable implements Runnable {
             }
         } catch (IOException | InterruptedException e) {
             Log.e(TAG, "Failed to execute syncthing binary or read output", e);
-            if (mServes && process == null) {
+            if (mServes && process == null && !stopRequested) {
                 // The launch itself failed.
                 mNotificationHandler.showCrashedNotification(R.string.notification_crash_title, e.getClass().getSimpleName());
                 sendStopToService = true;
@@ -290,6 +290,10 @@ public class SyncthingRunnable implements Runnable {
 
     /** Notify {@link SyncthingService} that service state State.ACTIVE is no longer valid. */
     private void sendFaultToService() {
+        if (stopRequested) {
+            // The app asked for the end, and after Exit this would start the service again.
+            return;
+        }
         Intent intent = new Intent(mContext, SyncthingService.class);
         intent.setAction(SyncthingService.ACTION_STOP);
         intent.putExtra(EXTRA_STOP_AFTER_CRASHED_NATIVE, true);

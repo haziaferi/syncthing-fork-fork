@@ -115,6 +115,27 @@ class SyncthingExitTest {
         assertThat(shadowOf(app).nextStartedService).isNull()
     }
 
+    // After Exit, a notice would start the service again.
+    @Test
+    fun launchThatFailsWhileTheAppStopsIt_isQuiet() {
+        for (failure in listOf(IOException("error=12, Out of memory"), IllegalStateException())) {
+            lateinit var syncthing: FakeSyncthing
+            syncthing = FakeSyncthing(app, Command.main) {
+                syncthing.stopRequested = true
+                throw failure
+            }
+
+            try {
+                syncthing.run()
+            } catch (e: IllegalStateException) {
+                assertThat(e).isSameInstanceAs(failure)
+            }
+
+            assertWithMessage("$failure").that(shadowOf(app).nextStartedService).isNull()
+        }
+        assertThat(notificationTitles()).isEmpty()
+    }
+
     @Test
     fun databaseReset_endsByItself_andIsNoFault() {
         FakeSyncthing(app, Command.resetdatabase) { FakeProcess(0) }.run()
