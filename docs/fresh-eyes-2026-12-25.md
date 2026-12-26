@@ -22,14 +22,19 @@ Each pull request waits for the owner's approval.
 | [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57) (draft, for a decision) | At night, the run state in the toolbar was a coloured dot that could hardly be seen on light blue, and some toolbar and status bar icons were white on it; three Settings rows were written with capitals, unlike the rest |
 | [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58) | Dialogs that could not be scrolled at large text; back arrows announced as "Main Menu"; the Wi-Fi networks row asking for the wrong thing; a crash on an unknown theme or power source in a restored file |
 
+Three more came out of this audit and have their own descriptions: [PR 60](https://github.com/haziaferi/syncthing-fork-fork/pull/60) (onboarding no longer locks people out, and the Wi-Fi list asks for location all the time; decisions 7 and 8 below), [PR 61](https://github.com/haziaferi/syncthing-fork-fork/pull/61) (storage refused for good) and [PR 62](https://github.com/haziaferi/syncthing-fork-fork/pull/62) (two buttons that did nothing).
+
+On 2026-12-26 each pull request was checked again as it will be after the ones before it are merged. The gaps found were fixed in the pull requests or are named in their descriptions.
+
 ### Merge order
 
 All are squash merges.
 
 1. [PR 48](https://github.com/haziaferi/syncthing-fork-fork/pull/48), then [PR 51](https://github.com/haziaferi/syncthing-fork-fork/pull/51). Wait for the build on `main` after PR 51: it fills the cache the later pull requests use.
 2. [PR 49](https://github.com/haziaferi/syncthing-fork-fork/pull/49), [PR 50](https://github.com/haziaferi/syncthing-fork-fork/pull/50), [PR 52](https://github.com/haziaferi/syncthing-fork-fork/pull/52), [PR 53](https://github.com/haziaferi/syncthing-fork-fork/pull/53), [PR 54](https://github.com/haziaferi/syncthing-fork-fork/pull/54), [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55) and [PR 56](https://github.com/haziaferi/syncthing-fork-fork/pull/56), in any order. A simulated run of all these merges gave no conflict.
-3. [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58), after PR 52. Merge `main` into it first and keep the branch's `SettingsRunConditionsScreen.kt`.
-4. [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57), if wanted, after PR 51 and PR 48. Merge `main` into it, rewrite the resource baseline with `--write-baseline` (only `widget_toolbar.xml` may change, from 4 to 1), and add `primary_dark` to the sentence about `UpstreamColourOverrideTest` in `CLAUDE.md`.
+3. [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58), after PR 52. It holds PR 52's commits, so first merge `main` into it and keep the branch's `SettingsRunConditionsScreen.kt`, then squash with the text its description explains.
+4. [PR 60](https://github.com/haziaferi/syncthing-fork-fork/pull/60), then [PR 61](https://github.com/haziaferi/syncthing-fork-fork/pull/61), then [PR 62](https://github.com/haziaferi/syncthing-fork-fork/pull/62): each is built on the one before, and PR 60 on PR 52, PR 56 and PR 58. Before PR 58 is merged, merge its latest commits into them, or keeping their version of a file later undoes fixes of PR 58.
+5. [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57), if wanted, after PR 51 and PR 48. Merge `main` into it, rewrite the resource baseline with `--write-baseline` (only `widget_toolbar.xml` may change, from 4 to 1), and add `primary_dark` to the sentence about `UpstreamColourOverrideTest` in `CLAUDE.md`.
 
 All fixes were also built and tested as one app: every unit test passes and lint has 0 errors. A second review looked for faults that only the combination causes and found none.
 
@@ -114,7 +119,9 @@ The app's behaviour looks right in each case but the last, so the suggestion is 
 - On Android 7.0 the app talks to Syncthing over plain HTTP on the phone itself, because of an Android fault.
 - Two settings changed within the same fraction of a second can undo each other, because Android reports each save a moment later (upstream's `SharedPreferenceFlow.kt`).
 - An export made in the 10 seconds after every tenth start stores a cleanup interval of 2 seconds for old file versions.
-- Location turned on while the app is closed is noticed at the next screen-on or 15-minute re-check, not at once.
+- Turning the phone while a device's screen is open can give every folder the switch and password of the last one in the list, and saving then shares or unshares folders. Older than the fork's changes; it needs its own fix.
+- On Android 6 to 8.1 a VPN does not say which network it runs over, so "Wi-Fi only" can still sync over mobile data there.
+- Location allowed in Android's own settings is noticed at the next screen-on, the 15-minute re-check or the next return to the main screen. [PR 60](https://github.com/haziaferi/syncthing-fork-fork/pull/60) closes this for the run conditions screen.
 
 ## Upstream
 
