@@ -124,7 +124,9 @@ object RunStateCards {
 
     /** While the app runs, the object card shows the object's own decision, else the app's state. */
     private fun showsObjectDecision(s: RunSnapshot) =
-        s.serviceRunning && (s.state == RunState.RUNNING || s.state == RunState.SYNCING)
+        s.serviceRunning && (s.state == RunState.RUNNING || s.state == RunState.SYNCING ||
+            // "Run anyway" overrides the app's rules, not the object's own.
+            s.state == RunState.RUNNING_ANYWAY)
 
     private fun build(
         res: Resources,
