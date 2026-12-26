@@ -204,6 +204,28 @@ public class SharedFileNameTest {
         }
     }
 
+    /** Otherwise other devices do not know how to open the file. */
+    @Test
+    public void endingAndroidDoesNotKnow_isNoExtension() {
+        provider.type = "image/jpeg";
+        for (String name : new String[]{"Contract.final", "Report 3.5b", "Sig.Rossi"}) {
+            provider.answerName(name);
+
+            assertWithMessage("display name <%s>", name).that(nameOf(CONTENT)).isEqualTo(name + ".jpg");
+        }
+    }
+
+    /** Older Android versions look the extension up as it is written. */
+    @Test
+    @Config(sdk = 24)
+    public void extensionInCapitals_isKept() {
+        shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("gif", "image/gif");
+        provider.answerName("HOLIDAY.GIF");
+        provider.type = "image/jpeg";
+
+        assertThat(nameOf(CONTENT)).isEqualTo("HOLIDAY.GIF");
+    }
+
     @Test
     public void numberedPart_ofAnUnidentifiedFile_isKept() {
         shadowOf(MimeTypeMap.getSingleton())
@@ -212,6 +234,16 @@ public class SharedFileNameTest {
         provider.type = "application/octet-stream";
 
         assertThat(nameOf(CONTENT)).isEqualTo("archive.7z.001");
+    }
+
+    @Test
+    public void unknownEnding_ofAnUnidentifiedFile_isKept() {
+        shadowOf(MimeTypeMap.getSingleton())
+                .addExtensionMimeTypeMapping("bin", "application/octet-stream");
+        provider.answerName("notes.final");
+        provider.type = "application/octet-stream";
+
+        assertThat(nameOf(CONTENT)).isEqualTo("notes.final");
     }
 
     @Test

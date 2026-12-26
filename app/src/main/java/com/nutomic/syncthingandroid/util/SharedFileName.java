@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
+import java.util.Locale;
 
 /** Names the copy of a file that another app shares with this one. */
 public final class SharedFileName {
@@ -94,7 +95,7 @@ public final class SharedFileName {
 
     private static String addMissingExtension(String name, ContentResolver resolver, Uri uri) {
         int dot = extensionDot(name);
-        if (dot >= 0 && hasLetter(name, dot + 1)) {
+        if (dot == 0 || (dot > 0 && isKnownExtension(name.substring(dot + 1)))) {
             return name;
         }
         String type = null;
@@ -104,7 +105,7 @@ public final class SharedFileName {
             Log.w(TAG, "No type for a shared file", e);
         }
         if (dot >= 0 && UNKNOWN_TYPE.equals(type)) {
-            // "archive.7z.001": the number may well be the extension.
+            // "archive.7z.001": the ending may well be the extension.
             return name;
         }
         String extension = type == null
@@ -115,14 +116,10 @@ public final class SharedFileName {
         return name.endsWith(".") ? name + extension : name + "." + extension;
     }
 
-    /** False for the end of a version, a date or a time, as in "Report 3.5". */
-    private static boolean hasLetter(String name, int start) {
-        for (int i = start; i < name.length(); i++) {
-            if (Character.isLetter(name.charAt(i))) {
-                return true;
-            }
-        }
-        return false;
+    /** False for the end of a version, a date or a word, as in "Report 3.5" or "Contract.final". */
+    private static boolean isKnownExtension(String ending) {
+        // Older Android versions know only the lower case.
+        return MimeTypeMap.getSingleton().hasExtension(ending.toLowerCase(Locale.ROOT));
     }
 
     /** Index of the dot before the extension, or -1 if {@code name} has no extension. */
