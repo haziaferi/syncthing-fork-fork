@@ -120,6 +120,31 @@ class ToolbarContrastTest {
     @Config(qualifiers = "night")
     fun webView_icons_night() = checkMenu(R.menu.webview_options)
 
+    /** D-pad focus: the toolbar's focus highlight is only 1.1:1, so the add icons show it themselves. */
+    private fun checkAddIconsShowFocus() {
+        val toolbar = toolbar()
+        toolbar.inflateMenu(R.menu.device_list)
+        toolbar.inflateMenu(R.menu.folder_list)
+        for (id in listOf(R.id.add_device, R.id.add_folder)) {
+            val item = toolbar.menu.findItem(id)
+            val icon = item.icon!!
+            icon.state = states.getValue("at rest")
+            val atRest = drawnColour(icon)
+            icon.state = states.getValue("focused")
+            assertWithMessage("\"${item.title}\" focused against at rest")
+                .that(Contrast.ratio(drawnColour(icon), atRest)).isAtLeast(1.5)
+        }
+    }
+
+    // SPEC:ui-design:R37
+    @Test
+    fun addIcons_showFocus() = checkAddIconsShowFocus()
+
+    // SPEC:ui-design:R37
+    @Test
+    @Config(qualifiers = "night")
+    fun addIcons_showFocus_night() = checkAddIconsShowFocus()
+
     // SPEC:ui-design:R36
     @Test
     fun editors_icons() {
