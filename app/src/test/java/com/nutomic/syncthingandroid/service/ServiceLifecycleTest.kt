@@ -136,6 +136,19 @@ class ServiceLifecycleTest {
         assertThat(service.currentState).isEqualTo(State.ACTIVE)
     }
 
+    // SPEC:run-conditions:R09
+    @Test
+    fun restartWhileAStopWaits_doesNotStartAgainstTheRules() {
+        decide(true, State.STARTING)
+        decide(false)
+        enter(State.ACTIVE)
+
+        service.onStartCommand(Intent(SyncthingService.ACTION_RESTART), 0, 1)
+        advance(5)
+
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
     @Test
     fun exitWhileStarting_stopsAtOnce() {
         decide(true, State.STARTING)
@@ -206,6 +219,20 @@ class ServiceLifecycleTest {
 
             assertThat(service.currentState).isEqualTo(State.ACTIVE)
         }
+    }
+
+    // SPEC:ui-design:R20
+    @Test
+    fun syncthingEndedToRestartWhileStarting_isStartedAgain() {
+        decide(true, State.STARTING)
+        val syncthing = FakeSyncthing(app, Command.main) { FakeProcess(3) }
+        set("mSyncthingRunnable", syncthing)
+        syncthing.run()
+
+        service.onStartCommand(shadowOf(app).nextStartedService, 0, 1)
+
+        // The new launch, which the missing config.xml ends.
+        assertThat(service.currentState).isEqualTo(State.ERROR)
     }
 
     // SPEC:auto-config-backup:R14

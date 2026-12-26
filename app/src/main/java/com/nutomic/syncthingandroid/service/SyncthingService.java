@@ -390,9 +390,17 @@ public class SyncthingService extends Service {
             mRunConditionMonitor.updateShouldRunDecision();
         }
 
-        if (ACTION_RESTART.equals(intent.getAction()) && mCurrentState == State.ACTIVE) {
-            shutdown(State.INIT);
-            launchStartupTask(SyncthingRunnable.Command.main);
+        if (ACTION_RESTART.equals(intent.getAction()) && (mCurrentState == State.ACTIVE
+                || (mCurrentState == State.STARTING && intent.hasExtra(EXTRA_NATIVE_LAUNCH)))) {
+            if (mCurrentState == State.STARTING) {
+                // Syncthing itself ended to be restarted: no start is left that shutdown() could wait for.
+                mCurrentState = State.ERROR;
+            }
+            // shutdown() drops a stop that still waited for the start to end, so honour it here.
+            shutdown(mLastDeterminedShouldRun ? State.INIT : State.DISABLED);
+            if (mLastDeterminedShouldRun) {
+                launchStartupTask(SyncthingRunnable.Command.main);
+            }
         } else if (startsOnRequest(intent.getAction(), mCurrentState, mLastDeterminedShouldRun,
                 mImportInProgress)) {
             // Fork: "Restart app", or a "Run anyway" or "Follow rules" shortcut, after a fault that left
