@@ -3,13 +3,17 @@ package com.nutomic.syncthingandroid.service;
 import static com.google.common.truth.Truth.assertThat;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.Manifest;
+import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
+import android.net.wifi.WifiInfo;
 import android.os.Looper;
 import android.os.PowerManager;
 
@@ -20,13 +24,17 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowApplication;
 import org.robolectric.shadows.ShadowNetwork;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.shadows.ShadowNetworkInfo;
+import org.robolectric.shadows.ShadowWifiInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -240,22 +248,54 @@ public class RunConditionMonitorTest {
         assertThat(decisions).containsExactly(true, false).inOrder();
     }
 
-    // SPEC:run-conditions:R05
-    @Test
+    /**
+     * A VPN as the default network, listing the transport it runs over too, as on the A6013
+     * (Android 11). Metered, unlike the Wi-Fi of {@link #wifiUp}. Its id is its legacy type:
+     * that is how Robolectric's getActiveNetwork() finds it.
+     */
     @SuppressWarnings("deprecation")
-    public void vpnOverWifi_decidesOnTheWifi() {
-        // As on the A6013 (Android 11): the VPN lists the transport it runs over too.
-        Network vpn = ShadowNetwork.newInstance(13);
+    private void vpnOver(int transport) {
+        Network vpn = ShadowNetwork.newInstance(ConnectivityManager.TYPE_VPN);
         NetworkCapabilities vpnCaps = ShadowNetworkCapabilities.newInstance();
         shadowOf(vpnCaps).addTransportType(NetworkCapabilities.TRANSPORT_VPN);
-        shadowOf(vpnCaps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
-        shadowOf(cm).addNetwork(vpn, ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED,
-                ConnectivityManager.TYPE_VPN, 0, true, NetworkInfo.State.CONNECTED));
+        shadowOf(vpnCaps).addTransportType(transport);
+        shadowOf(vpnCaps).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        NetworkInfo info = ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED,
+                ConnectivityManager.TYPE_VPN, 0, true, NetworkInfo.State.CONNECTED);
+        shadowOf(cm).setActiveNetworkInfo(info);
+        shadowOf(cm).addNetwork(vpn, info);
         shadowOf(cm).setNetworkCapabilities(vpn, vpnCaps);
-        // "Unmetered Wi-Fi only" (the default) and a metered-looking VPN must not matter.
+        for (ConnectivityManager.NetworkCallback c : shadowOf(cm).getNetworkCallbacks()) {
+            if (c instanceof NetworkTracker.DefaultCallback) {
+                c.onCapabilitiesChanged(vpn, vpnCaps);
+            }
+        }
+        idle();
+    }
+
+    // SPEC:run-conditions:R05
+    @Test
+    public void vpnOverWifi_decidesOnTheWifi() {
+        // "Unmetered Wi-Fi only" (the default): counting the metered VPN as a Wi-Fi would stop it.
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        assertThat(decisions).isEmpty();
         wifiUp();
         assertThat(decisions).containsExactly(true);
         wifiLost();
+        idleFor(11_000);
+        assertThat(decisions).containsExactly(true, false).inOrder();
+    }
+
+    // SPEC:run-conditions:R07 — Android moves the VPN's traffic to mobile data while the Wi-Fi
+    // stays connected and validated: under "Wi-Fi only" Syncthing stops.
+    @Test
+    public void vpnMovesFromWifiToMobileData_stops() {
+        wifiUp();
+        mobileUp();
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        assertThat(decisions).containsExactly(true);
+
+        vpnOver(NetworkCapabilities.TRANSPORT_CELLULAR);
         idleFor(11_000);
         assertThat(decisions).containsExactly(true, false).inOrder();
     }
@@ -295,6 +335,151 @@ public class RunConditionMonitorTest {
         monitor.clearObjectHolds();
         wifiLost();
         assertThat(monitor.checkObjectSyncConditions(folder)).isFalse();
+    }
+
+    /** What the callback is told about the Wi-Fi; Android hides its name when ssid is null. */
+    private static NetworkCapabilities namedWifi(String ssid) {
+        NetworkCapabilities caps = ShadowNetworkCapabilities.newInstance();
+        shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+        WifiInfo info = ShadowWifiInfo.newInstance();
+        if (ssid != null) {
+            shadowOf(info).setSSID(ssid);
+        }
+        shadowOf(caps).setTransportInfo(info);
+        return caps;
+    }
+
+    /** Syncthing may run on the Wi-Fi "Home" only; it is connected, but location is off. */
+    private void onListedWifiWithoutLocation() {
+        prefs.edit()
+                .putBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, true)
+                .putStringSet(Constants.PREF_WIFI_SSID_WHITELIST, Collections.singleton("\"Home\""))
+                .commit();
+        Application app = (Application) context;
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        shadowOf(app.getSystemService(LocationManager.class)).setLocationEnabled(false);
+        wifiUp();
+        callback().onCapabilitiesChanged(WIFI, namedWifi(null));
+        idle();
+        assertThat(decisions).isEmpty();
+        assertThat(monitor.getLastDecision().reasons).contains(RunConditionEvaluator.Reason.LOCATION_UNAVAILABLE);
+    }
+
+    /** Location goes on. The broadcast about it arrives with the next {@link #idle()}. */
+    private void turnOnLocation() {
+        shadowOf(context.getSystemService(LocationManager.class)).setLocationEnabled(true);
+    }
+
+    /** Android tells a newly registered callback every connected network at once. */
+    private void answerNewCallback(ConnectivityManager.NetworkCallback previous) {
+        assertThat(callback()).isNotSameInstanceAs(previous);
+        callback().onCapabilitiesChanged(WIFI, namedWifi("Home"));
+        idle();
+    }
+
+    // SPEC:run-conditions:R08 — back in the app after turning location on, the Wi-Fi name is
+    // read again and Syncthing starts, with no change of the network itself.
+    @Test
+    public void locationTurnedOn_openingTheAppBringsTheWifiNameBack() throws Exception {
+        onListedWifiWithoutLocation();
+        ConnectivityManager.NetworkCallback before = callback();
+        turnOnLocation();
+
+        SyncthingService service = Robolectric.buildService(SyncthingService.class).get();
+        set(service, "mRunConditionMonitor", monitor);
+        service.evaluateRunConditions();
+        answerNewCallback(before);
+        assertThat(decisions).containsExactly(true);
+    }
+
+    // SPEC:run-conditions:R08 — location turned on from the quick settings, which leaves the app
+    // open and the network as it is: Android's broadcast alone brings the name back.
+    @Test
+    public void locationTurnedOn_theBroadcastBringsTheWifiNameBack() {
+        onListedWifiWithoutLocation();
+        ConnectivityManager.NetworkCallback before = callback();
+        turnOnLocation();
+        idle();
+        answerNewCallback(before);
+        assertThat(decisions).containsExactly(true);
+    }
+
+    private int locationReceivers() {
+        int count = 0;
+        for (ShadowApplication.Wrapper w : shadowOf((Application) context).getRegisteredReceivers()) {
+            if (w.getIntentFilter().hasAction(LocationManager.MODE_CHANGED_ACTION)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Test
+    public void shutdown_unregistersTheLocationReceiver() {
+        assertThat(locationReceivers()).isEqualTo(1);
+        monitor.shutdown();
+        assertThat(locationReceivers()).isEqualTo(0);
+    }
+
+    // SPEC:run-conditions:R08 — location was just allowed for the Wi-Fi list, and the screen asks
+    // the service to look again: the name is read with no change of the network itself.
+    @Test
+    public void locationJustAllowed_refreshRequestBringsTheWifiNameBack() throws Exception {
+        onListedWifiWithoutLocation();
+        ConnectivityManager.NetworkCallback before = callback();
+        turnOnLocation();
+        Application app = (Application) context;
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+
+        SyncthingService service = Robolectric.buildService(SyncthingService.class).get();
+        set(service, "mRunConditionMonitor", monitor);
+        set(service, "mNotificationHandler", new NotificationHandler(context, prefs));
+        set(service, "mStoragePermissionGranted", true);
+        Intent refresh = new Intent(SyncthingService.ACTION_REFRESH_NETWORK_INFO);
+        service.onStartCommand(refresh, 0, 1);
+        assertThat(callback()).isSameInstanceAs(before);
+
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        service.onStartCommand(refresh, 0, 2);
+        answerNewCallback(before);
+        assertThat(decisions).containsExactly(true);
+    }
+
+    private static void set(SyncthingService service, String name, Object value) throws Exception {
+        java.lang.reflect.Field field = SyncthingService.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(service, value);
+    }
+
+    // SPEC:run-conditions:R04 — the screen-on and 15-minute re-checks ask again too.
+    @Test
+    public void locationTurnedOn_recheckBringsTheWifiNameBack() {
+        onListedWifiWithoutLocation();
+        turnOnLocation();
+        idle();
+        // The name is still hidden after the broadcast.
+        ConnectivityManager.NetworkCallback before = callback();
+        idleFor(TimeUnit.MINUTES.toMillis(15));
+        assertThat(callback()).isNotSameInstanceAs(before);
+
+        before = callback();
+        context.sendBroadcast(new Intent(Intent.ACTION_SCREEN_ON));
+        idle();
+        answerNewCallback(before);
+        assertThat(decisions).containsExactly(true);
+    }
+
+    // SPEC:run-conditions:R08 — a callback that again hides the name does not ask again by itself,
+    // or it would register callbacks without end.
+    @Test
+    public void nameStillHidden_theCallbackDoesNotAskAgain() {
+        onListedWifiWithoutLocation();
+        turnOnLocation();
+        idle();
+        ConnectivityManager.NetworkCallback before = callback();
+        before.onCapabilitiesChanged(WIFI, namedWifi(null));
+        idle();
+        assertThat(callback()).isSameInstanceAs(before);
     }
 
     // Every folder and device checked in one evaluation sees the conditions read at its start,
