@@ -106,13 +106,16 @@ fun SettingsSyncthingOptionsScreen() {
     LaunchedEffect(stService?.api, isStServiceActive) {
         val currentApi = stService?.api
         if (currentApi != null && isStServiceActive) {
-            apiPrefFlow.value = currentApi.preferences
+            // Fork: what the screen last read or saved, to tell what the user changed since then.
+            var shown = currentApi.preferences
+            apiPrefFlow.value = shown
             apiPrefFlow
                 .drop(1)
                 .debounce(0.5.seconds)
                 .collect { prefs ->
                     val localDiscoveryBefore = currentApi.options?.localAnnounceEnabled
-                    currentApi.preferences = prefs
+                    currentApi.preferences = currentApi.withCurrentWebGui(prefs, shown)
+                    shown = prefs
                     val localDiscoveryAfter = prefs.asMap()[Keys.LOCAL_DISCOVERY] as Boolean?
                     if (localDiscoveryBefore != null && localDiscoveryAfter != null &&
                             localDiscoveryBefore != localDiscoveryAfter) {
@@ -644,6 +647,18 @@ private var RestApi.preferences: Preferences
         // this calls the sendConfig method
         this.updateDevice(localDevice)
     }
+
+/**
+ * Fork: [prefs], with remote access and the port as Syncthing has them now where the user did not
+ * change them since [shown]. The address can change in the Web GUI while this screen is open, and
+ * saving another option must not put the old one back.
+ */
+private fun RestApi.withCurrentWebGui(prefs: Preferences, shown: Preferences): Preferences {
+    val changed = prefs.asMap()
+    val unchangedKeys = setOf(Keys.WEB_GUI_REMOTE_ACCESS, Keys.WEB_GUI_PORT)
+        .filter { changed[it] == shown.asMap()[it] }
+    return MapPreferences(changed + this.preferences.asMap().filterKeys { it in unchangedKeys })
+}
 
 private fun clearStVersions(folders: List<Folder>): Boolean {
     for (folder in folders) {
