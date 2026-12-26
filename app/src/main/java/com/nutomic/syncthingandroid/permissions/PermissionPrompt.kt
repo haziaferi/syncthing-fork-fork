@@ -111,12 +111,15 @@ object PermissionPrompt {
      * Call once per denied request (a non-empty result): records the denial and says whether
      * Android has stopped prompting. From Android 11 location all the time needs no earlier denial:
      * it is asked on a settings page, and Android shows a rationale for it until it is blocked.
+     * Storage needs none either: it is asked for only up to Android 10, whose prompt cannot be
+     * closed without an answer, and an older version may have been refused without recording it.
      */
     @JvmStatic
     fun blockedAfterDenial(activity: Activity, permission: String): Boolean {
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = DENIED_KEY_PREFIX + permission
         val deniedBefore = prefs.getBoolean(key, false) ||
+            permission == Manifest.permission.WRITE_EXTERNAL_STORAGE ||
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && permission == Manifest.permission.ACCESS_BACKGROUND_LOCATION
         prefs.edit().putBoolean(key, true).apply()
         return blocked(isGranted(activity, permission),

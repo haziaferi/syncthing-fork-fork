@@ -66,7 +66,7 @@ class PermissionPromptTest {
         assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isFalse()
     }
 
-    /** Android 10 shows a prompt, which can be closed without an answer. */
+    /** Android 10 shows a prompt for it, so the general rule applies. */
     // SPEC:ui-design:R44
     @Test
     @Config(sdk = [29])
@@ -75,6 +75,19 @@ class PermissionPromptTest {
         val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION
         assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isFalse()
         assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isTrue()
+    }
+
+    /** Storage is asked for up to Android 10, whose prompt cannot be closed without an answer. */
+    // SPEC:ui-design:R44
+    @Test
+    @Config(sdk = [29])
+    fun blockedAfterDenial_storage_alreadyOnTheFirst() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val storage = Manifest.permission.WRITE_EXTERNAL_STORAGE
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, storage)).isTrue()
+
+        shadowOf(app.packageManager).setShouldShowRequestPermissionRationale(storage, true)
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, storage)).isFalse()
     }
 
     /** Android can take a granted permission back (an unused app, "ask every time") and prompts anew. */
