@@ -120,7 +120,9 @@ certificate back if Syncthing rejects them, so it's the easier path if you're un
   even if you enable "Remote access".
 - The app accepts exactly the certificate in `https-cert.pem`, whether Syncthing created it or you
   put it there. No other certificate is accepted, not even one signed by a CA your phone trusts, so
-  another app on the phone cannot pose as Syncthing and receive your API key.
+  another app on the phone cannot pose as Syncthing and receive your API key. One exception, on
+  Android 6 only: the Web GUI screen also accepts a certificate for `127.0.0.1` signed by a CA you
+  installed on the phone.
 - This does not change how Syncthing verifies the other devices you sync with (that uses
   Syncthing's own device-ID-based security and is unaffected).
 - Reverting is easy: use **Reset to auto-generated certificate** (Method A), import an unmodified
