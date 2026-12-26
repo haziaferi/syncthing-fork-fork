@@ -384,12 +384,40 @@ public class RunConditionMonitorTest {
         turnOnLocation();
 
         SyncthingService service = Robolectric.buildService(SyncthingService.class).get();
-        java.lang.reflect.Field field = SyncthingService.class.getDeclaredField("mRunConditionMonitor");
-        field.setAccessible(true);
-        field.set(service, monitor);
+        set(service, "mRunConditionMonitor", monitor);
         service.evaluateRunConditions();
         answerNewCallback(before);
         assertThat(decisions).containsExactly(true);
+    }
+
+    // SPEC:run-conditions:R08 — location was just allowed for the Wi-Fi list, and the screen asks
+    // the service to look again: the name is read with no change of the network itself.
+    @Test
+    public void locationJustAllowed_refreshRequestBringsTheWifiNameBack() throws Exception {
+        onListedWifiWithoutLocation();
+        ConnectivityManager.NetworkCallback before = callback();
+        turnOnLocation();
+        Application app = (Application) context;
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+
+        SyncthingService service = Robolectric.buildService(SyncthingService.class).get();
+        set(service, "mRunConditionMonitor", monitor);
+        set(service, "mNotificationHandler", new NotificationHandler(context, prefs));
+        set(service, "mStoragePermissionGranted", true);
+        Intent refresh = new Intent(SyncthingService.ACTION_REFRESH_NETWORK_INFO);
+        service.onStartCommand(refresh, 0, 1);
+        assertThat(callback()).isSameInstanceAs(before);
+
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        service.onStartCommand(refresh, 0, 2);
+        answerNewCallback(before);
+        assertThat(decisions).containsExactly(true);
+    }
+
+    private static void set(SyncthingService service, String name, Object value) throws Exception {
+        java.lang.reflect.Field field = SyncthingService.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(service, value);
     }
 
     // SPEC:run-conditions:R04 — the screen-on and 15-minute re-checks ask again too.
