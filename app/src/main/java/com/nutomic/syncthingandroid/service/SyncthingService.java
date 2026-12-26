@@ -420,7 +420,7 @@ public class SyncthingService extends Service {
             }
         } else if (ACTION_REFRESH_NETWORK_INFO.equals(intent.getAction())) {
             if (mRunConditionMonitor != null) {
-                mRunConditionMonitor.updateShouldRunDecision();
+                mRunConditionMonitor.recheck();
             }
         } else if (ACTION_IGNORE_DEVICE.equals(intent.getAction())) {
             mConfigRouter.ignoreDevice(
@@ -846,7 +846,7 @@ public class SyncthingService extends Service {
             return;
         }
         Log.d(TAG, "Forced re-evaluating run conditions ...");
-        mRunConditionMonitor.updateShouldRunDecision();
+        mRunConditionMonitor.recheck();
     }
 
     /**

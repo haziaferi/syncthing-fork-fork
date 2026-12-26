@@ -3,12 +3,16 @@ package com.nutomic.syncthingandroid.service;
 import static com.google.common.truth.Truth.assertThat;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.Manifest;
+import android.app.Application;
 import android.content.Context;
+import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
 import android.os.Looper;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -66,6 +70,54 @@ public class NetworkTrackerTest {
         shadowOf(cm).addNetwork(network, ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED,
                 legacyType, 0, true, NetworkInfo.State.CONNECTED));
         shadowOf(cm).setNetworkCapabilities(network, caps);
+    }
+
+    /**
+     * Makes the network of this legacy type the default one. Robolectric's getActiveNetwork()
+     * returns the network whose id equals the active NetworkInfo's type, so tests that use this
+     * give each network its legacy type as its id.
+     */
+    @SuppressWarnings("deprecation")
+    private void makeActive(int legacyType) {
+        shadowOf(cm).setActiveNetworkInfo(ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED,
+                legacyType, 0, true, NetworkInfo.State.CONNECTED));
+    }
+
+    /** Connects a network whose id is its legacy type, see {@link #makeActive}. */
+    private void connectedAs(int legacyType, NetworkCapabilities caps) {
+        connected(ShadowNetwork.newInstance(legacyType), legacyType, caps);
+    }
+
+    /** A validated Wi-Fi, mobile data, and a VPN as the default network with these transports beneath it. */
+    private void vpnOver(int... transports) {
+        connectedAs(ConnectivityManager.TYPE_WIFI,
+                caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        connectedAs(ConnectivityManager.TYPE_MOBILE,
+                caps(NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        NetworkCapabilities vpn = caps(NetworkCapabilities.TRANSPORT_VPN, NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        for (int t : transports) {
+            shadowOf(vpn).addTransportType(t);
+        }
+        connectedAs(ConnectivityManager.TYPE_VPN, vpn);
+        makeActive(ConnectivityManager.TYPE_VPN);
+    }
+
+    /** The kinds of the networks the snapshot marks as the default one. */
+    private List<Transport> defaultKinds() {
+        List<Transport> kinds = new ArrayList<>();
+        for (NetworkState n : tracker.snapshot()) {
+            if (n.isDefault) {
+                kinds.add(n.kind);
+            }
+        }
+        return kinds;
+    }
+
+    /** What the run conditions see as the network that carries the traffic. */
+    private Transport countedTransport() {
+        DeviceConditions.Builder b = new DeviceConditions.Builder();
+        NetworkSnapshot.fill(b, tracker.snapshot());
+        return b.build().transport;
     }
 
     /** The callback for every network; the default-network one is left out. */
@@ -139,6 +191,83 @@ public class NetworkTrackerTest {
         assertThat(snapshot).hasSize(1);
         assertThat(snapshot.get(0).kind).isEqualTo(Transport.WIFI);
         assertThat(notified).isEqualTo(0);
+    }
+
+    // SPEC:run-conditions:R07 — the default network is the one Android names, not the first or
+    // the best-looking one.
+    @Test
+    public void snapshot_marksTheActiveNetworkAsDefault() {
+        connectedAs(ConnectivityManager.TYPE_WIFI,
+                caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        connectedAs(ConnectivityManager.TYPE_MOBILE,
+                caps(NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+
+        makeActive(ConnectivityManager.TYPE_MOBILE);
+        assertThat(defaultKinds()).containsExactly(Transport.MOBILE);
+        assertThat(countedTransport()).isEqualTo(Transport.MOBILE);
+
+        makeActive(ConnectivityManager.TYPE_WIFI);
+        assertThat(defaultKinds()).containsExactly(Transport.WIFI);
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
+    // SPEC:run-conditions:R07 — with a VPN, the physical network it runs over counts: mobile data
+    // carries the traffic although a validated Wi-Fi is connected.
+    @Test
+    public void vpnOverMobileData_besideAValidatedWifi_countsAsMobileData() {
+        vpnOver(NetworkCapabilities.TRANSPORT_CELLULAR);
+        assertThat(defaultKinds()).containsExactly(Transport.MOBILE);
+        assertThat(countedTransport()).isEqualTo(Transport.MOBILE);
+    }
+
+    // SPEC:run-conditions:R07
+    @Test
+    public void vpnOverWifi_marksTheWifi() {
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        assertThat(defaultKinds()).containsExactly(Transport.WIFI);
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
+    // SPEC:run-conditions:R07 — a VPN that shows no transport beneath it, or several kinds, names
+    // no network: the order in NetworkSnapshot decides, as before.
+    @Test
+    public void vpnThatNamesNoSingleKind_leavesTheOrderToDecide() {
+        vpnOver();
+        assertThat(defaultKinds()).isEmpty();
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_CELLULAR);
+        assertThat(defaultKinds()).isEmpty();
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
+    // SPEC:run-conditions:R07 — the VPN's transport names a network that is gone.
+    @Test
+    public void vpnOverANetworkNoLongerConnected_leavesTheOrderToDecide() {
+        vpnOver(NetworkCapabilities.TRANSPORT_CELLULAR);
+        shadowOf(cm).removeNetwork(ShadowNetwork.newInstance(ConnectivityManager.TYPE_MOBILE));
+        assertThat(defaultKinds()).isEmpty();
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
+    // SPEC:run-conditions:R08 — of two Wi-Fi networks a VPN can run over, the validated one counts.
+    @Test
+    public void vpnOverWifi_withTwoWifi_marksTheValidatedOne() {
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        // The validated one is neither the first nor the last Android lists.
+        shadowOf(cm).setNetworkCapabilities(ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI),
+                caps(NetworkCapabilities.TRANSPORT_WIFI));
+        connected(ShadowNetwork.newInstance(2), ConnectivityManager.TYPE_WIFI,
+                caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        connected(ShadowNetwork.newInstance(3), ConnectivityManager.TYPE_WIFI, caps(NetworkCapabilities.TRANSPORT_WIFI));
+        int marked = 0;
+        for (NetworkState n : tracker.snapshot()) {
+            if (n.isDefault) {
+                marked++;
+                assertThat(n.validated).isTrue();
+            }
+        }
+        assertThat(marked).isEqualTo(1);
     }
 
     // SPEC:run-conditions:R03
@@ -264,6 +393,91 @@ public class NetworkTrackerTest {
         List<NetworkState> snapshot = tracker.snapshot();
         assertThat(snapshot).hasSize(1);
         assertThat(snapshot.get(0).wifiSsid).isEqualTo("\"Home\"");
+    }
+
+    private static void location(boolean allowed, boolean on) {
+        Application app = ApplicationProvider.getApplicationContext();
+        if (allowed) {
+            shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        } else {
+            shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+        shadowOf(app.getSystemService(LocationManager.class)).setLocationEnabled(on);
+    }
+
+    /** A connected Wi-Fi whose name Android hid from the callback. */
+    private Network wifiWithHiddenName() {
+        Network wifi = ShadowNetwork.newInstance(9);
+        NetworkCapabilities caps = caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        shadowOf(caps).setTransportInfo(ShadowWifiInfo.newInstance());
+        connected(wifi, ConnectivityManager.TYPE_WIFI, caps);
+        callback().onCapabilitiesChanged(wifi, caps);
+        assertThat(tracker.snapshot().get(0).wifiSsid).isEqualTo(WifiManager.UNKNOWN_SSID);
+        return wifi;
+    }
+
+    // SPEC:run-conditions:R08 — from API 31 Android tells the name only to a callback, and tells it
+    // nothing new when location is allowed or turned on: a new callback has to ask.
+    @Test
+    public void hiddenWifiName_isAskedAgainOnceLocationIsAllowedAndOn() {
+        location(false, true);
+        tracker.start();
+        Network wifi = wifiWithHiddenName();
+        ConnectivityManager.NetworkCallback first = callback();
+
+        tracker.refreshHiddenWifiName();
+        assertThat(callback()).isSameInstanceAs(first);
+        location(true, false);
+        tracker.refreshHiddenWifiName();
+        assertThat(callback()).isSameInstanceAs(first);
+
+        location(true, true);
+        tracker.refreshHiddenWifiName();
+        // Exactly one callback is registered, a new one.
+        ConnectivityManager.NetworkCallback second = callback();
+        assertThat(second).isNotSameInstanceAs(first);
+        assertThat(tracker.snapshot()).hasSize(1);
+
+        // Android tells a new callback every connected network at once.
+        second.onAvailable(wifi);
+        second.onCapabilitiesChanged(wifi, namedWifi("Home"));
+        assertThat(tracker.snapshot().get(0).wifiSsid).isEqualTo("\"Home\"");
+
+        // The name is known: nothing to ask.
+        tracker.refreshHiddenWifiName();
+        assertThat(callback()).isSameInstanceAs(second);
+    }
+
+    // SPEC:run-conditions:R03 — a network lost before the callback is replaced stays lost while
+    // Android still lists it.
+    @Test
+    public void askingAgainForTheName_keepsLostNetworksLost() {
+        location(true, true);
+        tracker.start();
+        wifiWithHiddenName();
+        Network mobile = ShadowNetwork.newInstance(10);
+        connected(mobile, ConnectivityManager.TYPE_MOBILE, caps(NetworkCapabilities.TRANSPORT_CELLULAR));
+        callback().onLost(mobile);
+
+        ConnectivityManager.NetworkCallback first = callback();
+        tracker.refreshHiddenWifiName();
+        assertThat(callback()).isNotSameInstanceAs(first);
+        List<NetworkState> snapshot = tracker.snapshot();
+        assertThat(snapshot).hasSize(1);
+        assertThat(snapshot.get(0).kind).isEqualTo(Transport.WIFI);
+    }
+
+    // A tracker that is stopped, or was never started, registers nothing.
+    @Test
+    public void askingAgainForTheName_whenStopped_registersNothing() {
+        location(true, true);
+        tracker.refreshHiddenWifiName();
+        assertThat(shadowOf(cm).getNetworkCallbacks()).isEmpty();
+        tracker.start();
+        wifiWithHiddenName();
+        tracker.stop();
+        tracker.refreshHiddenWifiName();
+        assertThat(shadowOf(cm).getNetworkCallbacks()).isEmpty();
     }
 
     // SPEC:run-conditions:R04 — the name cache still forgets a network whose onLost was missed.
