@@ -28,19 +28,18 @@ On 2026-12-26 each pull request was checked again as it will be after the ones b
 
 ### Merge order
 
-All are squash merges.
+All are squash merges. The owner approved these ten, and they were merged on 2026-12-26 in this order: [PR 51](https://github.com/haziaferi/syncthing-fork-fork/pull/51), [PR 48](https://github.com/haziaferi/syncthing-fork-fork/pull/48), [PR 49](https://github.com/haziaferi/syncthing-fork-fork/pull/49), [PR 50](https://github.com/haziaferi/syncthing-fork-fork/pull/50), [PR 52](https://github.com/haziaferi/syncthing-fork-fork/pull/52), [PR 53](https://github.com/haziaferi/syncthing-fork-fork/pull/53), [PR 54](https://github.com/haziaferi/syncthing-fork-fork/pull/54), [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55), [PR 56](https://github.com/haziaferi/syncthing-fork-fork/pull/56) and [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58).
 
-1. [PR 48](https://github.com/haziaferi/syncthing-fork-fork/pull/48), then [PR 51](https://github.com/haziaferi/syncthing-fork-fork/pull/51). Wait for the build on `main` after PR 51: it fills the cache the later pull requests use.
-2. [PR 49](https://github.com/haziaferi/syncthing-fork-fork/pull/49), [PR 50](https://github.com/haziaferi/syncthing-fork-fork/pull/50), [PR 52](https://github.com/haziaferi/syncthing-fork-fork/pull/52), [PR 53](https://github.com/haziaferi/syncthing-fork-fork/pull/53), [PR 54](https://github.com/haziaferi/syncthing-fork-fork/pull/54), [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55) and [PR 56](https://github.com/haziaferi/syncthing-fork-fork/pull/56), in any order. A simulated run of all these merges gave no conflict.
-3. [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58), after PR 52. It holds PR 52's commits, so first merge `main` into it and keep the branch's `SettingsRunConditionsScreen.kt`, then squash with the text its description explains.
-4. [PR 60](https://github.com/haziaferi/syncthing-fork-fork/pull/60), then [PR 61](https://github.com/haziaferi/syncthing-fork-fork/pull/61), then [PR 62](https://github.com/haziaferi/syncthing-fork-fork/pull/62): each is built on the one before, and PR 60 on PR 52, PR 56 and PR 58. Before PR 58 is merged, merge its latest commits into them, or keeping their version of a file later undoes fixes of PR 58.
-5. [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57), if wanted, after PR 51 and PR 48. Merge `main` into it, rewrite the resource baseline with `--write-baseline` (only `widget_toolbar.xml` may change, from 4 to 1), and add `primary_dark` to the sentence about `UpstreamColourOverrideTest` in `CLAUDE.md`.
+Still open:
 
-All fixes were also built and tested as one app: every unit test passes and lint has 0 errors. A second review looked for faults that only the combination causes and found none.
+1. [PR 60](https://github.com/haziaferi/syncthing-fork-fork/pull/60), then [PR 61](https://github.com/haziaferi/syncthing-fork-fork/pull/61), then [PR 62](https://github.com/haziaferi/syncthing-fork-fork/pull/62): each is built on the one before, and PR 60 on PR 52, PR 56 and PR 58. Merge `main` into each first: keeping an older version of a file there would undo fixes of PR 58.
+2. [PR 57](https://github.com/haziaferi/syncthing-fork-fork/pull/57), if wanted, after PR 51 and PR 48. Merge `main` into it, rewrite the resource baseline with `--write-baseline` (only `widget_toolbar.xml` may change, from 4 to 1), and add `primary_dark` to the sentence about `UpstreamColourOverrideTest` in `CLAUDE.md`.
+
+All fixes were also built and tested as one app: every unit test passes and lint has 0 errors. A second review looked for faults that only the combination causes and found none in the app. The combined run first failed five screen tests because of what one test left behind for the next; the test helpers in [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55) and [PR 58](https://github.com/haziaferi/syncthing-fork-fork/pull/58) now clear it.
 
 ## Needs a decision
 
-Each line gives the recommendation first. Nothing here was changed.
+Each line gives the recommendation first, or the decision where the owner has made one. Nothing here was changed.
 
 ### Before anyone else installs this fork
 
@@ -66,7 +65,7 @@ Each line gives the recommendation first. Nothing here was changed.
 17. **Charger.** Move the five-second wait off the main thread. The app freezes for 5 seconds at each plug or unplug (run-conditions R11 keeps the code as it is; upstream has cut the wait to half a second).
 18. **Mobile networks without internet.** Leave them out of the snapshot. A carrier's call network makes an offline phone read as "on mobile data" (run-conditions R05).
 19. **After a shutdown from the Web GUI,** say "Stopped from the Web GUI". Status now says "stopped because of an error", which is not what happened (ui-design R21).
-20. **A VPN over both Wi-Fi and mobile data.** Count it as mobile data. It counts as Wi-Fi today, so "Wi-Fi only" can use some mobile data (run-conditions R07).
+20. **A VPN over both Wi-Fi and mobile data.** Decided on 2026-12-26: it keeps counting as Wi-Fi, so "Wi-Fi only" can use some mobile data (run-conditions R07). The audit had recommended counting it as mobile data.
 21. **Restore list without storage access.** Say that access is missing. It says there are no backups (ui-design R31).
 22. **Overview of what is built.** Add a build-state table to ui-design. R12, R22 and parts of R11, R13 and R14 describe screens that do not exist yet, in the same present tense as the rest.
 
@@ -85,9 +84,9 @@ The app's behaviour looks right in each case but the last, so the suggestion is 
 ### Small choices left by the fixes
 
 - auto-config-backup R05 names `ConfigArchive.writeZip`; with [PR 54](https://github.com/haziaferi/syncthing-fork-fork/pull/54) automatic backups are written by `ConfigArchive.writeZipDirect`, with the same encryption. Recommendation: name the class only.
-- Folders created by older versions have the hourly cleanup of old versions turned off. Repairing them once would also undo a 0 set on purpose. Recommendation: leave them; they are cleaned on every tenth start.
+- Folders created by older versions have the hourly cleanup of old versions turned off. Repairing them once would also undo a 0 set on purpose. Decided on 2026-12-26: leave them; they are cleaned on every tenth start.
 - `Makefile` shared as a file of unknown type becomes `Makefile.bin`, as before. Recommendation: stop adding `.bin`.
-- A database reset asked for while Syncthing hangs on starting ends that start by force after 60 seconds; an export in the same situation fails and leaves Syncthing alone ([PR 53](https://github.com/haziaferi/syncthing-fork-fork/pull/53)). Recommendation: keep both.
+- A database reset asked for while Syncthing hangs on starting ends that start by force after 60 seconds; an export in the same situation fails and leaves Syncthing alone ([PR 53](https://github.com/haziaferi/syncthing-fork-fork/pull/53)). Decided on 2026-12-26: keep both.
 - The custom certificate screen still wants the certificate authority installed on the phone, although [PR 55](https://github.com/haziaferi/syncthing-fork-fork/pull/55) no longer needs it. Recommendation: leave it until the sync decides whether the feature stays.
 
 ### Process
