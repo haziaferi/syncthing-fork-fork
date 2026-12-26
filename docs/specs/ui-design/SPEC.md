@@ -73,7 +73,7 @@ Kinds: O owner rule · D decided · I inherited · A assumed · Q open.
 
 ## 1. Purpose and jobs
 
-The app grew two visual systems: Compose screens on Material 3 with dynamic colour (or stock purple below Android 12), and older XML screens on AppCompat with a light blue and amber palette. Words, case and terms drift between screens. The run decision is explained only on one tab. This spec gives the whole app one direction, built from the owner's rulings in the direction file and the purpose map, and fixes the layout and wording of the automatic-backup controls and of the coming widget and shortcuts.
+Before this spec the app had grown two visual systems: Compose screens on Material 3 with dynamic colour (or stock purple below Android 12), and older XML screens on AppCompat with a light blue and amber palette. Words, case and terms drifted between screens. The run decision was explained only on one tab. This spec gives the whole app one direction, built from the owner's rulings in the direction file and the purpose map, and fixes the layout and wording of the automatic-backup controls and of the widget and shortcuts.
 
 ### D-R01 · Jobs and how often
 
@@ -150,7 +150,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Acceptance:** A unit test builds the wallpaper scheme from three seeds at level 0.5 and finds onSurfaceVariant, primary and error at 7:1 or more against surface; with the switch off, every screen uses R05's values.
 
-**Not:** Android's own dynamic scheme as default: it gives 4.5:1 for muted text. Stock purple below Android 12, as main had until 2026-11-25.
+**Not:** Android's own dynamic scheme as default: it gives 4.5:1 for muted text. Stock purple below Android 12, as main had until 2026-11-27.
 
 **Since:** 2026-11-25 · owner · agreed rewording
 
@@ -169,7 +169,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | warning | `#a47b00` | 3.7:1 | `#ffc107` | 11.4:1 | icons only in light mode |
 | error | `#970010` | 8.6:1 | `#ffa197` | 9.5:1 | fault icons and fault text |
 | success | `#277c3e` | 4.95:1 | `#38863b` | 4.1:1 | icons only |
-| brand mark | `#0f8ecc` | 3.6:1 | `#0f8ecc` | 4.9:1 | the logo only |
+| brand mark | `#0f8ecc` | 3.5:1 | `#0f8ecc` | 5.1:1 | the logo only |
 
 | Surface step | Light | Dark | Use |
 |---|---|---|---|
@@ -183,7 +183,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Acceptance:** A unit test reads the theme's colour tokens and finds every ratio in the table within 0.05 of the stated value against the surface of its mode, and primary at 7:1 or more on surfaceContainerHigh in both modes.
 
-**Not:** Today's `#03A9F4` primary with amber accent (`colors.xml:3-5`): white text on it is 2.7:1.
+**Not:** The `#03A9F4` primary with amber accent the app had before: white text on it is 2.6:1.
 
 **Since:** 2026-12-02 · owner · text and status colours and surface steps moved to reach R36 on every container
 
@@ -203,7 +203,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | fault | `Icons.Outlined.ErrorOutline` | error |
 | starting | `Icons.Outlined.HourglassEmpty` | muted |
 
-**Evidence:** WCAG 2.2 SC 1.4.1. Today the toolbar dot carries state by colour alone, with no content description (`widget_toolbar.xml:20-50`).
+**Evidence:** WCAG 2.2 SC 1.4.1. On 2026-11-25 the toolbar dot carried state by colour alone, with no content description (`widget_toolbar.xml`).
 
 **Acceptance:** On each glance surface and Status, every state carries its icon and word, and TalkBack reads the word.
 
@@ -226,7 +226,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | widget state word | titleSmall | 14 / 20 |
 | widget reason | bodySmall | 12 / 16 |
 
-**Evidence:** Today onboarding overrides `labelLarge` to 18 and 20 sp (`OnboardingScaffold.kt:474`, `:540`), and XML layouts use raw 11 to 18 sp.
+**Evidence:** On 2026-11-25 onboarding overrode `labelLarge` to 18 and 20 sp (`OnboardingScaffold.kt`), and XML layouts used raw 11 to 18 sp.
 
 **Acceptance:** A lint or grep in CI finds no `textSize` literal in layouts and no `fontSize =` override in Compose outside the theme.
 
@@ -257,7 +257,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | section heading, space below its text | 16 dp | 8 dp |
 | horizontal margin | 16 dp | 16 dp |
 
-**Evidence:** The density rule of the design requirements (text + 24 / 28 / 32 dp, compact 12 / 14 / 16 / 18 dp). Measured on the backup screen mockups, 2026-11-25 (`build-logs/ui-critique-2026-11-25/critique/layout-v2.txt`): heading gaps pass in both densities.
+**Evidence:** The density rule of the design requirements (text + 24 / 28 / 32 dp, compact 12 / 14 / 16 / 18 dp). Measured on the backup screen mockups, 2026-11-25: heading gaps pass in both densities. The measurements are not in the repository.
 
 **Acceptance:** A Compose test measures a one-line and a two-line settings row in each density and finds the heights in the table within 1 dp.
 
@@ -271,15 +271,15 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Values:**
 
-| Hardcoded today | Replaced by |
+| Hardcoded on 2026-11-25 | Replaced by |
 |---|---|
 | status segmented button gradients (`fragment_status.xml:20-27`) | R23's state button |
 | toolbar dots `#76ff03`, `#fff103`, `#ffae03` (`widget_toolbar.xml:29-49`) | R06's icons and roles |
 | folder and device state text colours (`FoldersAdapter.java:166-232`, `DevicesAdapter.java:132-206`) | R06's roles |
-| certificate check colours (`SettingsCustomCertificateScreen.kt:315-316`) | success and error roles |
+| certificate check colours (`SettingsCustomCertificateScreen.kt`) | success and error roles |
 | `@color/primary_dark` backgrounds on XML roots | surface |
 
-**Evidence:** UI audit of 2026-11-25 (shared notes, `ui-audit-2026-11-25.md`).
+**Evidence:** UI audit of 2026-11-25; its notes are not in the repository.
 
 **Acceptance:** `dk audit` over `app/src/main` reports no colour literal outside the theme files.
 
@@ -289,7 +289,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Rule:** Icons are Material Icons, outlined, from `material-icons-extended`, as vectors. Emoji and symbol characters never carry meaning in the UI. PNG icons are replaced by vectors when their screen is reworked; the notification icon becomes a vector.
 
-**Evidence:** 148 PNGs beside 56 vectors under `res/drawable*`; emoji in `backup_password_*` strings (`strings.xml:638-642`).
+**Evidence:** On 2026-11-25, 148 PNGs beside 46 vectors under `res/drawable*`; emoji in `backup_password_*` strings (`strings.xml:638-642`).
 
 **Acceptance:** A CI check finds no emoji code point in the fork-owned string files (R41), and no screen uses an upstream string that holds one.
 
@@ -313,7 +313,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | Web GUI, Restart, Exit | the top bar's overflow menu |
 | Import and Export | Settings, "Backup and restore" (R28) |
 
-**Evidence:** Today: drawer over tabs Folders, Devices, Status (`activity_main.xml`, `DrawerFragment.kt:163-232`).
+**Evidence:** Until this rule is built: drawer over tabs Folders, Devices, Status (`activity_main.xml`, `DrawerFragment.kt`).
 
 **Acceptance:** On a phone the bar shows three items with Status selected at launch; on TV the rail does, and every item is reachable by D-pad.
 
@@ -323,7 +323,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Rule:** Each kind of screen uses the top bar the table gives; no top bar is filled with the primary colour. The back control is labelled "Navigate up".
 
-**Why:** Today three top-bar styles coexist (audit item 3), and the XML back arrow is labelled "Main Menu" (`SyncthingActivity.java:46`).
+**Why:** On 2026-11-25 three top-bar styles coexisted, and the XML back arrow was labelled "Main Menu" (`SyncthingActivity.java`).
 
 **Values:**
 
@@ -342,7 +342,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Rule:** Confirmations and short inputs are Material 3 dialogs, with any warning above the action it warns about. The confirm button names the action ("Restore", "Delete folder"), with "Cancel" before it. Dialogs implemented as activities (folder type, pull order, versioning) become dialogs or full-screen dialogs when their screen is reworked.
 
-**Evidence:** Three dialog idioms today: activities with `Theme.Syncthing.Dialog` (Manifest:227-250), AppCompat and Compose dialogs.
+**Evidence:** Three dialog idioms on 2026-11-25: activities with `Theme.Syncthing.Dialog` (`FolderTypeDialogActivity`, `PullOrderDialogActivity`, `VersioningDialogActivity`), AppCompat and Compose dialogs.
 
 **Acceptance:** No new dialog activity is added; every confirm button in `strings.xml` is a verb that names its action.
 
@@ -352,7 +352,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Rule:** The Settings root lists Run conditions, Backup and restore, User interface, Behaviour, Syncthing options, Troubleshooting, Experimental and About, in that order, each with a summary line.
 
-**Why:** Ordered by how often each is opened. Today only Run conditions and Syncthing options have summaries (`SettingsRootScreen.kt:20-85`).
+**Why:** Ordered by how often each is opened. Before this rule only Run conditions and Syncthing options had summaries.
 
 **Values:**
 
@@ -369,7 +369,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Acceptance:** The root shows the eight entries in this order, each with a summary.
 
-**Not:** Today's order, with Backup and restore fifth.
+**Not:** The earlier order, with Backup and restore fifth.
 
 **Since:** 2026-12-01 · owner · summaries drafted in the backup-screen plan
 
@@ -377,7 +377,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Rule:** The per-folder and per-device run conditions screen names what it edits in its title ("Run conditions: Photos") and lists its items in the order of the app-wide Run conditions screen. The title reads "Run conditions: <name>", where the name is the folder label or device name, and falls back to the id (without its prefix) when no name can be read.
 
-**Evidence:** Today it never shows the name it reads (`SyncConditionsActivity.java:109`, `:122`), and orders Wi-Fi, selected networks, metered, where the app-wide screen orders Wi-Fi, metered, selected networks.
+**Evidence:** On 2026-11-25 it never showed the name it reads (`SyncConditionsActivity.java`), and ordered Wi-Fi, selected networks, metered, where the app-wide screen orders Wi-Fi, metered, selected networks.
 
 **Acceptance:** Opening it from a folder named "Photos" shows "Run conditions: Photos", with items in the app-wide order.
 
@@ -405,9 +405,9 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 ### D-R44 · Asking again for a permission
 
-**Rule:** For the runtime permissions the app requests on a user's tap (the QR scanner's camera, the camera screen's camera and, up to Android 10, its storage, and location for "Run on selected Wi-Fi networks"), a refused permission is handled in two ways. While Android marks the permission as needing a reason, a dialog gives the reason before Android's prompt. Once Android stops prompting (a denial with no reason, after an earlier recorded denial of that permission), a dialog offers the app's page in Android settings.
+**Rule:** For the runtime permissions the app requests on a user's tap (the QR scanner's camera, the camera screen's camera and, up to Android 10, its storage, and location for "Run on specified Wi-Fi networks"), a refused permission is handled in two ways. While Android marks the permission as needing a reason, a dialog gives the reason before Android's prompt. Once Android stops prompting (a denial with no reason, after an earlier recorded denial of that permission), a dialog offers the app's page in Android settings.
 
-**Why:** Asking again showed no reason, and once Android blocked the prompt the button did nothing. Review of 2026-12-07, audit item PERM-022. A first denial needs no settings dialog: Android also shows no reason when its first prompt is closed without an answer, and it will still ask again.
+**Why:** Asking again showed no reason, and once Android blocked the prompt the button did nothing. Found in a review on 2026-12-07; its report is not in the repository. A first denial needs no settings dialog: Android also shows no reason when its first prompt is closed without an answer, and it will still ask again.
 
 **Values:**
 
@@ -439,7 +439,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Rule:** The fork's wording lives under new keys in fork-owned files (`values/strings_fork.xml`, with the theme in a fork-owned themes file); upstream's resource files stay unchanged. A screen switches to a fork key when it is built to this spec, and languages without a translation of a fork key show the English.
 
-**Why:** Rewording upstream strings would conflict on every upstream sync, or leave the 43 translations saying the old thing.
+**Why:** Rewording upstream strings would conflict on every upstream sync, or leave the 38 translations saying the old thing.
 
 **Acceptance:** The implementation plans' diffs leave `res/values*/strings.xml` and the upstream themes files unchanged, except for removals upstream also made.
 
@@ -453,7 +453,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Values:**
 
-| Today | Becomes |
+| Before | Becomes |
 |---|---|
 | "Export Configuration" | "Export configuration" |
 | "FOLLOW RUN CONDITIONS" | "Follow rules" |
@@ -485,7 +485,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | Syncthing-Fork (the app), Syncthing (the sync engine) | Syncthing for Android, Syncthing Camera, Sync. Camera |
 | Internal storage/… (a path shown to the user) | a path without its root |
 
-**Evidence:** Audit counts, 2026-11-25: "WiFi" 26 against "Wi-Fi" 14; four spellings of the web interface; "run condition" 14 against "sync condition" 3.
+**Evidence:** Audit counts, 2026-11-25, in upstream's English strings: "WiFi" in 11 against "Wi-Fi" in 14; four spellings of the web interface; "run condition" in 13 against "sync condition" in 2.
 
 **Acceptance:** A CI check finds none of the Not column in the fork-owned string files (R41).
 
@@ -517,7 +517,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 | starting | "Starting" | "Syncthing is starting." |
 | stopped by a fault (until Syncthing starts again or the user chooses Exit) | "Stopped" | "Terminated", "Crashed" |
 
-**Evidence:** Owner ruling 22, 2026-11-25. Today's words: `strings.xml:943-958`, `:236-240`, `:1124-1126`.
+**Evidence:** Owner ruling 22, 2026-11-25. The words it replaced are in upstream's `strings.xml`.
 
 **Acceptance:** A unit test maps each run state to its word, and the notification, tile and widget code take the word from that one mapping.
 
@@ -527,7 +527,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 **Rule:** Each reason in the run-decision explanation has a short form for glance surfaces, at most 48 characters, and a long form for Status, in the words below. While Syncthing runs, the explanation shows the reasons that let it run; while it is paused, the reasons that stop it. They replace every `reason_*` string in `strings.xml:893-930`, and finalise run-conditions R10's reason.
 
-**Why:** Today's reasons repeat "Syncthing is …", use "WiFi" and "whitelisted", and one names a setting that does not exist ("Run on selected WiFi networks").
+**Why:** Upstream's reasons repeat "Syncthing is …", use "WiFi" and "whitelisted", and one names a setting that does not exist ("Run on selected WiFi networks").
 
 **Values:**
 
@@ -622,7 +622,7 @@ The app grew two visual systems: Compose screens on Material 3 with dynamic colo
 
 Syncing with no devices left (completion below 0) counts as Running with "No devices connected", not "Syncing · -1%"; 0% is shown, and 100 counts as up to date. Both persistent channels (running and waiting) use private lock-screen visibility.
 
-**Evidence:** Today it shows a title only, with "Exit" as its one action (`NotificationHandler.java:146-219`); `:74` sets the lock-screen visibility on the wrong channel.
+**Evidence:** On 2026-11-25 it showed a title only, with "Exit" as its one action, and set the lock-screen visibility on the wrong channel (`NotificationHandler.java`).
 
 **Acceptance:** In each R20 state the notification shows its word, text and actions as the rule says; the locked screen shows the word only; the lock-screen version shows the word only; on a locked phone, pressing either button asks to unlock and does nothing until it is unlocked.
 
@@ -653,7 +653,7 @@ The Quick Settings tile:
 | unavailable | while starting |
 | app exited (no service) | label "Syncthing", subtitle "Not running"; a tap opens the app |
 
-**Evidence:** Owner ruling 23, 2026-11-25. Today the tile cycles Follow, Force start, Force stop (`QuickSettingsTileForce.java:54-102`).
+**Evidence:** Owner ruling 23, 2026-11-25. Before this rule the tile cycled Follow, Force start, Force stop (`QuickSettingsTileForce.java`).
 
 **Acceptance:** From each state, one tap on the widget, the tile or Status reaches the result in the table, and one more tap on "Follow rules" returns control to the run conditions; the tile reads its glance word and the button label as subtitle, and "Syncthing" / "Not running" with the app exited.
 
@@ -780,7 +780,7 @@ The words above are each shortcut's long label. Its short label, which launchers
 | Manual export | "Export file" | the path |
 | Manual export | "Export configuration" | "Last exported 18 Nov 2026, 20:31", "Not exported yet", or R32's failure |
 
-**Evidence:** Owner rulings 13 and 17, 2026-11-25, after a critique by three independent passes and a confirmation pass (`build-logs/ui-critique-2026-11-25/`). Measured: heading spacing passes in both densities; rows sized by their text.
+**Evidence:** Owner rulings 13 and 17, 2026-11-25, after a critique by three independent passes and a confirmation pass; the working files are not in the repository. Measured: heading spacing passes in both densities; rows sized by their text.
 
 **Acceptance:** The screen shows the rows in this order with these words; a TalkBack walk reads each row's title and summary.
 
@@ -881,7 +881,7 @@ The words above are each shortcut's long label. Its short label, which launchers
 | restore failed, wrong password | "Restore failed: wrong password" | none; the password field stays open |
 | restore failed, other reason | "Restore failed. Nothing changed." | "Open log" |
 
-**Evidence:** Today a success closes all of Settings and a failure opens the log after a toast with a menu path (`SettingsImportExportScreen.kt:237`, `:313`, `:239-245`; `SettingsActivity.kt:72-74`), confirmed 2026-11-25.
+**Evidence:** Before this rule a success closed all of Settings and a failure opened the log after a toast with a menu path, confirmed 2026-11-25.
 
 **Acceptance:** After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
 
@@ -980,7 +980,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 
 **Rule:** Every app-drawn screen works by D-pad, with a visible focus ring. A settings row has one focus stop; a row with two targets (a switch and an action) is split into two rows. The widget and shortcuts are phone-only.
 
-**Evidence:** Owner ruling 3, 2026-11-25. The app is a TV launcher activity (Manifest:74-87).
+**Evidence:** Owner ruling 3, 2026-11-25. The app is a TV launcher activity (`LEANBACK_LAUNCHER` on `OnboardingActivity` in the manifest).
 
 **Acceptance:** On a TV build, every row of the backup screen and every navigation rail item is reached by D-pad up and down alone.
 
@@ -1066,7 +1066,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 
 **Rule:** Onboarding does not offer a restore; restore stays in the backup screen.
 
-**Why:** Restore needs Syncthing running, which onboarding reaches only at its end. Kept as a later idea.
+**Why:** Restore runs in the app's service (`SyncthingService`), which starts only after onboarding. Kept as a later idea.
 
 **Acceptance:** none: a scope boundary.
 
