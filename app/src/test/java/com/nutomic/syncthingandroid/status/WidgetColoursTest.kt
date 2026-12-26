@@ -55,7 +55,8 @@ class WidgetColoursTest {
                 }
                 check("onSurface", p.onSurface, 7.0)
                 check("onSurfaceVariant", p.onSurfaceVariant, 7.0)
-                check("primary", p.primary, 3.0)
+                // The button's label is primary too, not only the icon.
+                check("primary", p.primary, 7.0)
                 check("error", p.error, 3.0)
             }
         }
