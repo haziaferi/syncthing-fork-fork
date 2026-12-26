@@ -264,6 +264,30 @@ class BranchTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.run_main("--base", "main", "--branch", "sync/upstream-2026-12-25"), (0, ""))
 
+    def write_strings(self, file, text):
+        path = self.root / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('<resources>\n<string name="a">%s</string>\n</resources>\n' % text, encoding="utf-8")
+
+    def test_fork_strings_are_checked_in_both_languages(self):
+        for folder, text in (("values", "Tap here"), ("values-it", "Tocca qui")):
+            with self.subTest(folder):
+                file = "app/src/main/res/%s/strings_fork.xml" % folder
+                self.write_strings(file, text)
+                self.commit()
+                code, out = self.run_main("--base", "main", "--branch", "feat/x")
+                self.assertEqual(code, 1)
+                self.assertIn("%s:2: [wording]" % file, out)
+
+    def test_change_to_an_upstream_file_fails_except_on_a_sync_branch(self):
+        file = "app/src/main/res/values/strings.xml"
+        self.write_strings(file, "Folders")
+        self.commit()
+        code, out = self.run_main("--base", "main", "--branch", "feat/x")
+        self.assertEqual(code, 1)
+        self.assertIn("%s: [upstream-res]" % file, out)
+        self.assertEqual(self.run_main("--base", "main", "--branch", "sync/upstream-2026-12-25"), (0, ""))
+
 
 class UpstreamResTest(unittest.TestCase):
     def test_upstream_res_change_fails_outside_sync_branch(self):
