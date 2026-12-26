@@ -25,7 +25,7 @@ The first six axes are the standard purpose profile. Axes 7 to 12 are specific t
 
 The modules are grouped by purpose, not by screen. One screen can serve two modules: the Status tab is both Glance and Run control.
 
-| Module | Purpose | Surfaces today (+ planned) | Tone · referent | Frequency | Attention | Stakes | Explains | Consequence | Expertise | Input |
+| Module | Purpose | Surfaces on 2026-11-25 (+ planned then) | Tone · referent | Frequency | Attention | Stakes | Explains | Consequence | Expertise | Input |
 |---|---|---|---|---|---|---|---|---|---|---|
 | M1 Glance status | is it syncing, and if not, why | persistent notification, toolbar dot and ring, Status tab, drawer header (+ widget) | 0.25 · none; triggered 0.7 · fixed-target on a fault | several a day | glance | low: a wrong belief that it synced | state + one reason | none | everyone | touch; TV via the app |
 | M2 Run control | run now, stop now, or follow my rules | Status tab segmented button, QS Force and Schedule tiles (+ widget toggle, shortcuts) | 0.4 · none | a few a week | glance | data cost when forced on mobile data; battery | state + one reason, and what a tap will do | costs data or battery; always one tap back to "follow rules" | everyone | touch |
@@ -48,7 +48,7 @@ The modules are grouped by purpose, not by screen. One screen can serve two modu
 ## 3. What the map implies (proposals, not decisions)
 
 1. **Two states that look different.** A stop caused by the user's own rules (sleeping on mobile data, outside the schedule) uses the calm register: a neutral colour, the reason in plain words, no warning icon. A real fault (crash, folder error, storage access lost, backup failing for 7 days) uses the triggered register: the error role and an action. The Status tab, toolbar dot, notification and widget all follow the same split.
-2. **The reason travels with the state.** Every glance surface (M1) that shows "not running" also shows one reason, the first one the evaluator reports, and the Status tab shows all of them. Today only the Status tab shows a reason (audit item 5).
+2. **The reason travels with the state.** Every glance surface (M1) that shows "not running" also shows one reason, the first one the evaluator reports, and the Status tab shows all of them. On 2026-11-25 only the Status tab showed a reason.
 3. **The system surfaces lead the visual system.** The notification, tiles, widget and shortcuts sit inside Android's own templates. The app's tokens must survive dynamic colour and the monochrome icon, so brand recognition comes from the node logo and the wording, not from a fixed blue.
 4. **Destructive controls are spaced from everyday ones.** Glance surfaces carry no destructive control (M1, M2). Setup, backup and diagnostics (M4, M6, M7) put the warning above the action and ask for confirmation.
 5. **Expert vocabulary sits behind Expert mode.** Experts see Syncthing terms. Everyone else sees plain names with the term in the summary.
