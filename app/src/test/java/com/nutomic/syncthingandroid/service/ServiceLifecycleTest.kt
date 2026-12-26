@@ -34,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.shadows.ShadowLog
 
 /**
  * Stops that meet a start, an export, a restore or the end of the service. There is no config.xml
@@ -474,6 +475,20 @@ class ServiceLifecycleTest {
         advance(5)
 
         assertThat(service.currentState).isEqualTo(State.STARTING)
+    }
+
+    @Test
+    fun resetDatabase_stillWaitingAtExit_isDroppedWithAWarning() {
+        decide(true, State.STARTING)
+        service.onStartCommand(Intent(SyncthingService.ACTION_RESET_DATABASE), 0, 1)
+
+        destroy()
+        ShadowLog.clear()
+        // The test has no binary, so a reset that still ran would throw.
+        advance(5)
+
+        assertThat(ShadowLog.getLogsForTag("SyncthingService").map { it.msg })
+            .containsExactly("The service is gone; dropping " + SyncthingService.ACTION_RESET_DATABASE)
     }
 
     // SPEC:auto-config-backup:R17

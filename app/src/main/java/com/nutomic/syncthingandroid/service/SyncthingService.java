@@ -517,6 +517,7 @@ public class SyncthingService extends Service {
     private void resetLater(Intent reset, int startId, long waitedMs) {
         mHandler.postDelayed(() -> {
             if (mDestroyed) {
+                Log.w(TAG, "The service is gone; dropping " + reset.getAction());
                 return;
             }
             if (sImportInProgress || (mCurrentState == State.STARTING && waitedMs < STARTING_WAIT_MS)) {
