@@ -233,28 +233,37 @@ public abstract class ApiRequest {
     }
 
     /**
-     * Extends {@link HurlStack}, uses {@link #getSslSocketFactory()} and {@link #LOOPBACK_ONLY}.
+     * Extends {@link HurlStack}, uses {@link #acceptOnlySyncthing}.
      */
     private class NetworkStack extends HurlStack {
 
-        public NetworkStack() {
-            super(null, getSslSocketFactory());
-        }
+        /** One for all connections, so that they can be reused. */
+        private final SSLSocketFactory mSslSocketFactory =
+                getSslSocketFactory(Constants.getHttpsCertFile(mContext));
+
         @Override
         protected HttpURLConnection createConnection(URL url) throws IOException {
             if (mUrl.toString().startsWith("https://")) {
                 HttpsURLConnection connection = (HttpsURLConnection) super.createConnection(url);
-                connection.setHostnameVerifier(LOOPBACK_ONLY);
+                acceptOnlySyncthing(connection, mSslSocketFactory);
                 return connection;
             }
             return super.createConnection(url);
         }
     }
 
-    private SSLSocketFactory getSslSocketFactory() {
+    /**
+     * Everything that decides who may answer an HTTPS request. Uses nothing of Volley, which cannot
+     * load in a unit test, so that a test can make the same connection.
+     */
+    static void acceptOnlySyncthing(HttpsURLConnection connection, SSLSocketFactory sslSocketFactory) {
+        connection.setSSLSocketFactory(sslSocketFactory);
+        connection.setHostnameVerifier(LOOPBACK_ONLY);
+    }
+
+    static SSLSocketFactory getSslSocketFactory(File httpsCertPath) {
         try {
             SSLContext sslContext = SSLContext.getInstance("TLS");
-            File httpsCertPath = Constants.getHttpsCertFile(mContext);
             sslContext.init(null, new TrustManager[]{new SyncthingTrustManager(httpsCertPath)},
                     new SecureRandom());
             return sslContext.getSocketFactory();

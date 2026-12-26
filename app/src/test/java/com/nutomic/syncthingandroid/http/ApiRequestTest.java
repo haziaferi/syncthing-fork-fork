@@ -36,12 +36,11 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
-import javax.net.ssl.TrustManager;
 
 /**
  * Where a REST API request goes and who may answer it. The handshake tests use a real HTTPS server
- * on the loopback address, as another app on the phone could run one, with the trust manager and
- * the host check of {@link ApiRequest}. Volley itself cannot load in a unit test.
+ * on the loopback address, as another app on the phone could run one, and a connection set up as
+ * {@link ApiRequest} does it. Volley itself cannot load in a unit test.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = android.app.Application.class, sdk = 37)
@@ -94,25 +93,31 @@ public class ApiRequestTest {
     @Test
     public void syncthingsOwnCertificate_getsTheRequest() throws Exception {
         // The certificate does not name 127.0.0.1, as Syncthing's does not either.
-        assertThat(requestTo(serve("pinned"))).isEqualTo("ok");
+        assertThat(requestTo("127.0.0.1", serve("pinned"))).isEqualTo("ok");
         assertThat(mReceived).contains(API_KEY_HEADER);
+    }
+
+    @Test
+    public void anotherHost_neverSeesTheApiKey() throws Exception {
+        // Same server and certificate, by a name that could also lead elsewhere.
+        int port = serve("pinned");
+        IOException refused = assertThrows(IOException.class, () -> requestTo("localhost", port));
+        assertThat(refused).hasMessageThat().contains("hostname");
+        assertThat(mReceived).isEmpty();
     }
 
     @Test
     public void anotherAppOnThePort_neverSeesTheApiKey() throws Exception {
         for (String alias : new String[]{"other", "signedbypinned", "leaf"}) {
             int port = serve(alias);
-            assertThrows(alias, SSLException.class, () -> requestTo(port));
+            assertThrows(alias, SSLException.class, () -> requestTo("127.0.0.1", port));
             assertWithMessage(alias).that(mReceived).isEmpty();
         }
     }
 
-    private String requestTo(int port) throws Exception {
-        SSLContext context = SSLContext.getInstance("TLS");
-        context.init(null, new TrustManager[]{new SyncthingTrustManager(mHttpsCert)}, null);
-        HttpsURLConnection connection = (HttpsURLConnection) new URL("https://127.0.0.1:" + port + "/").openConnection();
-        connection.setSSLSocketFactory(context.getSocketFactory());
-        connection.setHostnameVerifier(ApiRequest.LOOPBACK_ONLY);
+    private String requestTo(String host, int port) throws Exception {
+        HttpsURLConnection connection = (HttpsURLConnection) new URL("https://" + host + ":" + port + "/").openConnection();
+        ApiRequest.acceptOnlySyncthing(connection, ApiRequest.getSslSocketFactory(mHttpsCert));
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(10000);
         connection.setRequestProperty("X-API-Key", "secret");
