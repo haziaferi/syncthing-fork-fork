@@ -527,6 +527,17 @@ public class RunConditionEvaluatorTest {
         assertThat(d.reasons).doesNotContain(Reason.NOT_ON_WHITELISTED_WIFI);
     }
 
+    // SPEC:ui-design:R21 — the name is hidden because the app is not open, not because location is off.
+    @Test
+    public void hiddenSsid_locationOnlyWhileOpen_saysSo() {
+        prefs.edit().putBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, true).commit();
+        Decision d = decide(device().transport(Transport.WIFI).wifiConnected(true).wifiValidated(true)
+                .wifiInfoAvailable(true).wifiSsid("<unknown ssid>").locationOnlyWhileOpen(true).build());
+        assertThat(d.shouldRun).isFalse();
+        assertThat(d.reasons).contains(Reason.LOCATION_ONLY_WHILE_OPEN);
+        assertThat(d.reasons).doesNotContain(Reason.LOCATION_UNAVAILABLE);
+    }
+
     /** Ethernet has no Wi-Fi name, and the Wi-Fi list applies only to Wi-Fi. */
     // SPEC:run-conditions:R08
     @Test

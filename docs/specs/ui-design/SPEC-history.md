@@ -109,3 +109,5 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-26 · R06 · changed · an icon of its own for running anyway (PlayCircle) and syncing (SwapHorizontalCircle): the shared hand and the mirrored rescan button could not be told apart · owner
 - 2026-12-26 · R11 · changed · a control focused by D-pad may show its solid form · owner
 - 2026-12-26 · spec · changed · facts in 11 rules and the maps: counts, dates, one ratio, names in place of line numbers, notes that are not in the repository · builder
+- 2026-12-26 · R44 · changed · notifications and local network access never block onboarding, and what won't work without them is said once; the Wi-Fi networks row also asks for location all the time · builder
+- 2026-12-26 · R21 · changed · a hidden Wi-Fi name has its own reason when location is allowed only while the app is open · builder

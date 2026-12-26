@@ -30,7 +30,6 @@ fun LocalNetworkPermissionPage(
         pageIndex = pageIndex,
         pageCount = uiState.pages.size,
         nextLabel = stringResource(R.string.cont),
-        nextEnabled = uiState.hasLocalNetworkPermission,
         requestTvFocus = requestTvFocus,
         onBack = onBack,
         onNext = onContinue,

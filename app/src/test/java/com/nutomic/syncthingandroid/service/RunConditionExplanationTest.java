@@ -36,7 +36,7 @@ public class RunConditionExplanationTest {
 
     /** Reasons the pre-refactor code prefixed with "\n" (taken from RunConditionMonitor at 71fca13c). */
     private static final java.util.Set<String> NEWLINE_BEFORE = new java.util.HashSet<>(Arrays.asList(
-            "reason_location_unavailable", "reason_not_nonmetered_wifi",
+            "reason_location_unavailable", "fork_reason_location_while_open_long", "reason_not_nonmetered_wifi",
             "reason_not_nonroaming_mobile_data", "reason_not_on_whitelisted_wifi",
             "reason_not_on_wifi", "reason_wifi_without_internet", "reason_on_flight_mode", "reason_on_metered_nonmetered_wifi",
             "reason_on_nonmetered_wifi", "reason_on_nonroaming_mobile_data",

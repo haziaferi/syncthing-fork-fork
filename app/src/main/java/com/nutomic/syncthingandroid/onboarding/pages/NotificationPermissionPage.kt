@@ -26,11 +26,11 @@ fun NotificationPermissionPage(
     OnboardingScaffold(
         icon = OnboardingIcon.Vector(Icons.Outlined.Notifications),
         title = stringResource(R.string.notification_permission_title),
-        description = stringResource(R.string.notification_permission_desc),
+        // Fork: upstream's text says Syncthing needs this to keep running, which it does not.
+        description = stringResource(R.string.fork_perm_notifications_page_desc),
         pageIndex = pageIndex,
         pageCount = uiState.pages.size,
         nextLabel = stringResource(R.string.cont),
-        nextEnabled = uiState.hasNotificationPermission,
         requestTvFocus = requestTvFocus,
         onBack = onBack,
         onNext = onContinue,

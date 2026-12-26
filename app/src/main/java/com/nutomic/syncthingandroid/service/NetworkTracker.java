@@ -169,6 +169,16 @@ final class NetworkTracker {
                         == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Whether "all the time" is all that is missing to read the Wi-Fi name: from Android 10,
+     * location allowed only while the app is open hides the name once the app leaves the screen.
+     */
+    boolean canReadWifiNameOnlyWhileOpen() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canReadWifiName()
+                && ContextCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                        != PackageManager.PERMISSION_GRANTED;
+    }
+
     void stop() {
         mStarted = false;
         unregister(mCallback);

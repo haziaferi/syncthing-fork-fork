@@ -46,6 +46,10 @@ object RunReasons {
             R.string.fork_reason_location_unavailable_short, R.string.fork_reason_location_unavailable_long,
             false, R.string.fork_action_turn_on_location
         )
+        Reason.LOCATION_ONLY_WHILE_OPEN -> ReasonWords(
+            R.string.fork_reason_location_while_open_short, R.string.fork_reason_location_while_open_long,
+            false, R.string.fork_perm_open_settings
+        )
         Reason.ON_FLIGHT_MODE -> ReasonWords(R.string.fork_reason_on_flight_mode_short, R.string.fork_reason_on_flight_mode_long, true)
         Reason.MONITOR_NOT_LOADED -> ReasonWords(
             R.string.fork_reason_monitor_not_loaded_short, R.string.fork_reason_monitor_not_loaded_long,

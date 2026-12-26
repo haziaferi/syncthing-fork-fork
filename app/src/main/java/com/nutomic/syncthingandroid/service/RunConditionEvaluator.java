@@ -90,6 +90,8 @@ public final class RunConditionEvaluator {
         ON_WHITELISTED_WIFI(R.string.reason_on_whitelisted_wifi, true),
         NOT_ON_WHITELISTED_WIFI(R.string.reason_not_on_whitelisted_wifi, true),
         LOCATION_UNAVAILABLE(R.string.reason_location_unavailable, true),
+        /** Location is on and allowed, but only while the app is open (SPEC:ui-design:R21). */
+        LOCATION_ONLY_WHILE_OPEN(R.string.fork_reason_location_while_open_long, true),
         ON_FLIGHT_MODE(R.string.reason_on_flight_mode, true),
         /** Never returned by {@link #decide}; the run state adds it when the monitor is not loaded. */
         MONITOR_NOT_LOADED(R.string.reason_run_condition_monitor_not_instantiated, false);
@@ -364,7 +366,8 @@ public final class RunConditionEvaluator {
         String ssid = device.wifiSsid;
         if (ssid == null || ssid.equals("<unknown ssid>")) {
             // Android hides the SSID without location access.
-            return new Check(false, Reason.LOCATION_UNAVAILABLE);
+            return new Check(false, device.locationOnlyWhileOpen
+                    ? Reason.LOCATION_ONLY_WHILE_OPEN : Reason.LOCATION_UNAVAILABLE);
         }
         if (whitelistedSsids.contains(ssid)) {
             return new Check(true, Reason.ON_WHITELISTED_WIFI);

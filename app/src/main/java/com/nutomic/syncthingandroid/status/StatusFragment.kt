@@ -31,6 +31,7 @@ import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.model.FolderStatus
 import com.nutomic.syncthingandroid.model.SystemStatus
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.runstate.StateAction
 import com.nutomic.syncthingandroid.runstate.StateButtons
@@ -184,6 +185,8 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
             } catch (e: ActivityNotFoundException) {
                 Log.w(TAG, "No location settings screen", e)
             }
+            R.string.fork_perm_open_settings ->
+                startActivity(PermissionPrompt.appSettingsIntent(requireContext()))
         }
     }
 

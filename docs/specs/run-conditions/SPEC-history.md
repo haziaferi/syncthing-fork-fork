@@ -28,3 +28,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-25 · spec · changed · facts in R01, R03 to R06 and R08: past tense for the old code, a deleted and a withdrawn upstream issue, a log path · builder
 - 2026-12-25 · spec · changed · R10's acceptance names R07's second row, where the no-internet Wi-Fi moved on 2026-12-06 · builder
 - 2026-12-26 · spec · changed · facts in the introduction, R01, R02, R05 and R07: what the old code read under a VPN, and what upstream's reports say · builder
+- 2026-12-26 · R08 · changed · location allowed only while the app is open gives its own reason · builder

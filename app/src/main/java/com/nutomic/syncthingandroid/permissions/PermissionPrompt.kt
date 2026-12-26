@@ -1,10 +1,12 @@
 package com.nutomic.syncthingandroid.permissions
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.core.app.ActivityCompat
@@ -42,6 +44,21 @@ object PermissionPrompt {
             R.string.fork_perm_precise_title, R.string.fork_perm_precise_body,
             R.string.fork_perm_precise_off_title, R.string.fork_perm_precise_off_body,
         ),
+        /** The Wi-Fi row when location is allowed only while the app is open. Bodies take [allTheTimeLabel]. */
+        BACKGROUND_LOCATION_WIFI(
+            R.string.fork_perm_background_title, R.string.fork_perm_background_body,
+            R.string.fork_perm_background_off_title, R.string.fork_perm_background_off_body,
+        ),
+        /** Onboarding. Its page gives the reason, so the first pair is the notice of [continueWithout]. */
+        NOTIFICATIONS(
+            R.string.fork_perm_notifications_without_title, R.string.fork_perm_notifications_without_body,
+            R.string.fork_perm_notifications_off_title, R.string.fork_perm_notifications_off_body,
+        ),
+        /** Onboarding, as [NOTIFICATIONS]. */
+        LOCAL_NETWORK(
+            R.string.fork_perm_local_network_without_title, R.string.fork_perm_local_network_without_body,
+            R.string.fork_perm_local_network_off_title, R.string.fork_perm_local_network_off_body,
+        ),
         STORAGE(
             R.string.fork_perm_storage_title, R.string.fork_perm_storage_body,
             R.string.fork_perm_storage_off_title, R.string.fork_perm_storage_off_body,
@@ -77,26 +94,30 @@ object PermissionPrompt {
     }
 
     /**
-     * Forgets the recorded denial of a permission that is granted now. Android can take the grant
-     * back (an unused app, "ask every time") and then prompts as if for the first time.
+     * Forgets the recorded denial of a permission that is granted now, and the choice to go on
+     * without it. Android can take the grant back (an unused app, "ask every time") and then
+     * prompts as if for the first time.
      */
     @JvmStatic
     fun forgetDenialIfGranted(context: Context, permission: String) {
         if (isGranted(context, permission)) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .remove(DENIED_KEY_PREFIX + permission).apply()
+                .remove(DENIED_KEY_PREFIX + permission)
+                .remove(DECLINED_KEY_PREFIX + permission).apply()
         }
     }
 
     /**
      * Call once per denied request (a non-empty result): records the denial and says whether
-     * Android has stopped prompting.
+     * Android has stopped prompting. From Android 11 location all the time needs no earlier denial:
+     * it is asked on a settings page, and Android shows a rationale for it until it is blocked.
      */
     @JvmStatic
     fun blockedAfterDenial(activity: Activity, permission: String): Boolean {
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = DENIED_KEY_PREFIX + permission
-        val deniedBefore = prefs.getBoolean(key, false)
+        val deniedBefore = prefs.getBoolean(key, false) ||
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && permission == Manifest.permission.ACCESS_BACKGROUND_LOCATION
         prefs.edit().putBoolean(key, true).apply()
         return blocked(isGranted(activity, permission),
             ActivityCompat.shouldShowRequestPermissionRationale(activity, permission), deniedBefore)
@@ -104,9 +125,52 @@ object PermissionPrompt {
 
     private const val PREFS = "permission_prompt"
     private const val DENIED_KEY_PREFIX = "denied_"
+    private const val DECLINED_KEY_PREFIX = "declined_"
 
     private fun isGranted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    /** Whether the user chose to go on without [permission] ([continueWithout]). */
+    @JvmStatic
+    fun declined(context: Context, permission: String): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(DECLINED_KEY_PREFIX + permission, false)
+
+    /**
+     * Says what won't work without [permission], with "Cancel" and "Continue"; Continue remembers
+     * the choice and runs [onContinue]. Said once: after that choice, [onContinue] runs at once.
+     */
+    @JvmStatic
+    fun continueWithout(activity: Activity, use: Use, permission: String, onContinue: Runnable) {
+        if (declined(activity, permission)) {
+            onContinue.run()
+            return
+        }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(use.explainTitle)
+            .setMessage(use.explainBody)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.cont) { _, _ ->
+                // It can have been allowed in Android's settings while this was open.
+                if (!isGranted(activity, permission)) {
+                    activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putBoolean(DECLINED_KEY_PREFIX + permission, true).apply()
+                }
+                onContinue.run()
+            }
+            .show()
+    }
+
+    /** What this phone calls the choice that allows location in the background. */
+    @JvmStatic
+    fun allTheTimeLabel(context: Context): String {
+        val label = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.packageManager.backgroundPermissionOptionLabel.toString()
+        } else {
+            ""
+        }
+        return label.ifBlank { context.getString(R.string.fork_perm_all_the_time) }
+    }
 
     /** The app's page in Android settings, where its permissions are turned on. */
     @JvmStatic

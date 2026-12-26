@@ -26,6 +26,7 @@ class PreferenceWritesTest {
         "Constants.PREF_ENABLE_SYNCTHING_CAMERA" to "the user's consent to the camera folder",
         "Constants.PREF_LOCAL_DEVICE_ID" to "cached when first needed; not in R22's table, so it counts",
         "Constants.PREF_WEBUI_PASSWORD" to "set with a new config.xml; not in R22's table, so it counts",
+        "PermissionPrompt.DECLINED_KEY_PREFIX" to "in a preferences file of its own",
         "PermissionPrompt.DENIED_KEY_PREFIX" to "in a preferences file of its own",
         "PermissionPrompt.key" to "in a preferences file of its own",
         "RecentChangesActivity.PREF_SHOW_EXACT_TIMES" to "the user's choice on that screen",
