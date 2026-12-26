@@ -1027,7 +1027,10 @@ public class SyncthingService extends Service {
 
         // Compress files to zip file.
         try {
-            ConfigArchive.writeZip(targetZip, includePaths, zipEncryptionPassword);
+            // Without the settings copy, the previous export is the better one to keep.
+            if (failSuccess) {
+                ConfigArchive.writeZip(targetZip, includePaths, zipEncryptionPassword);
+            }
 
             if (sharedPreferencesFile.exists()) {
                 sharedPreferencesFile.delete();
