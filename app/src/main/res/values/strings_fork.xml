@@ -264,6 +264,7 @@
     <string name="fork_perm_background_body">With location allowed only while the app is open, Android hides the Wi-Fi network\'s name once you leave the app, and Syncthing pauses. To keep it running on the networks you chose, select \"%1$s\" next. Syncthing-Fork uses location only to read that name.</string>
     <string name="fork_perm_background_off_title">Location is allowed only while the app is open</string>
     <string name="fork_perm_background_off_body">Android hides the Wi-Fi network\'s name once you leave the app, and Syncthing pauses. In Android settings, set location for Syncthing-Fork to \"%1$s\".</string>
+    <string name="fork_perm_background_onboarding_off_body">Android hides the Wi-Fi network\'s name once you leave the app. If you run Syncthing only on selected Wi-Fi networks, it then pauses. In Android settings, set location for Syncthing-Fork to \"%1$s\".</string>
     <string name="fork_perm_notifications_page_desc">Lets Syncthing-Fork tell you when a device wants to connect, a folder is shared with you or something goes wrong.</string>
     <string name="fork_perm_notifications_without_title">Continue without notifications?</string>
     <string name="fork_perm_notifications_without_body">Syncthing still runs, but Syncthing-Fork can\'t tell you when a device wants to connect, a folder is shared with you or something goes wrong. Connection and folder requests then show only in the Web GUI.</string>

@@ -49,6 +49,14 @@ object PermissionPrompt {
             R.string.fork_perm_background_title, R.string.fork_perm_background_body,
             R.string.fork_perm_background_off_title, R.string.fork_perm_background_off_body,
         ),
+        /**
+         * Onboarding's location page, where no networks are chosen yet; [LOCATION_WIFI] and
+         * [PRECISE_LOCATION_WIFI] fit it as they are. The page gives the reason, so the first pair is not shown.
+         */
+        BACKGROUND_LOCATION_ONBOARDING(
+            R.string.fork_perm_background_title, R.string.fork_perm_background_body,
+            R.string.fork_perm_background_off_title, R.string.fork_perm_background_onboarding_off_body,
+        ),
         /** Onboarding. Its page gives the reason, so the first pair is the notice of [continueWithout]. */
         NOTIFICATIONS(
             R.string.fork_perm_notifications_without_title, R.string.fork_perm_notifications_without_body,
@@ -78,9 +86,9 @@ object PermissionPrompt {
 
     /**
      * After a denied request: Android shows no rationale once it will not prompt again
-     * ("Don't ask again", or a second denial since Android 11). It shows none either when the
-     * first prompt was closed without an answer, so a denial counts as blocked only after an
-     * earlier one ([deniedBefore]).
+     * ("Don't ask again", or a second denial since Android 11). From Android 11 it shows none
+     * either when the first prompt was closed without an answer, so there a denial counts as
+     * blocked only after an earlier one ([deniedBefore]).
      */
     @JvmStatic
     fun blocked(granted: Boolean, showRationale: Boolean, deniedBefore: Boolean): Boolean =
@@ -109,18 +117,18 @@ object PermissionPrompt {
 
     /**
      * Call once per denied request (a non-empty result): records the denial and says whether
-     * Android has stopped prompting. From Android 11 location all the time needs no earlier denial:
-     * it is asked on a settings page, and Android shows a rationale for it until it is blocked.
-     * Storage needs none either: it is asked for only up to Android 10, whose prompt cannot be
-     * closed without an answer, and an older version may have been refused without recording it.
+     * Android has stopped prompting. Up to Android 10 that needs no earlier denial: the prompt
+     * cannot be closed without an answer, and an older version may have been refused without
+     * recording it. From Android 11 location all the time needs none either: it is asked on a
+     * settings page, and Android shows a rationale for it until it is blocked.
      */
     @JvmStatic
     fun blockedAfterDenial(activity: Activity, permission: String): Boolean {
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = DENIED_KEY_PREFIX + permission
         val deniedBefore = prefs.getBoolean(key, false) ||
-            permission == Manifest.permission.WRITE_EXTERNAL_STORAGE ||
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && permission == Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+            permission == Manifest.permission.ACCESS_BACKGROUND_LOCATION
         prefs.edit().putBoolean(key, true).apply()
         return blocked(isGranted(activity, permission),
             ActivityCompat.shouldShowRequestPermissionRationale(activity, permission), deniedBefore)
@@ -198,7 +206,8 @@ object PermissionPrompt {
     fun blockedDialog(activity: Activity, use: Use, onClose: Runnable?) {
         MaterialAlertDialogBuilder(activity)
             .setTitle(use.blockedTitle)
-            .setMessage(use.blockedBody)
+            // Only the texts about location all the time have a place for the label.
+            .setMessage(activity.getString(use.blockedBody, allTheTimeLabel(activity)))
             .setNegativeButton(android.R.string.cancel) { _, _ -> onClose?.run() }
             .setPositiveButton(R.string.fork_perm_open_settings) { _, _ ->
                 activity.startActivity(appSettingsIntent(activity))

@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.permissions
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.content.Context
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -66,28 +67,25 @@ class PermissionPromptTest {
         assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isFalse()
     }
 
-    /** Android 10 shows a prompt for it, so the general rule applies. */
+    /** Up to Android 10 the prompt cannot be closed without an answer: no rationale means blocked. */
     // SPEC:ui-design:R44
     @Test
-    @Config(sdk = [29])
-    fun blockedAfterDenial_locationAllTheTime_android10_notOnTheFirst() {
+    @Config(sdk = [24, 29])
+    fun blockedAfterDenial_upToAndroid10_alreadyOnTheFirst() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION
-        assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isFalse()
-        assertThat(PermissionPrompt.blockedAfterDenial(activity, background)).isTrue()
-    }
-
-    /** Storage is asked for up to Android 10, whose prompt cannot be closed without an answer. */
-    // SPEC:ui-design:R44
-    @Test
-    @Config(sdk = [29])
-    fun blockedAfterDenial_storage_alreadyOnTheFirst() {
-        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        val storage = Manifest.permission.WRITE_EXTERNAL_STORAGE
-        assertThat(PermissionPrompt.blockedAfterDenial(activity, storage)).isTrue()
-
-        shadowOf(app.packageManager).setShouldShowRequestPermissionRationale(storage, true)
-        assertThat(PermissionPrompt.blockedAfterDenial(activity, storage)).isFalse()
+        val permissions = listOf(
+            Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.CAMERA,
+            Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        )
+        for (permission in permissions) {
+            shadowOf(app.packageManager).setShouldShowRequestPermissionRationale(permission, true)
+            assertThat(PermissionPrompt.blockedAfterDenial(activity, permission)).isFalse()
+        }
+        app.getSharedPreferences("permission_prompt", Context.MODE_PRIVATE).edit().clear().commit()
+        for (permission in permissions) {
+            shadowOf(app.packageManager).setShouldShowRequestPermissionRationale(permission, false)
+            assertThat(PermissionPrompt.blockedAfterDenial(activity, permission)).isTrue()
+        }
     }
 
     /** Android can take a granted permission back (an unused app, "ask every time") and prompts anew. */
@@ -169,6 +167,13 @@ class PermissionPromptTest {
         assertThat(app.getString(Use.BACKGROUND_LOCATION_WIFI.blockedBody, always)).isEqualTo(
             "Android hides the Wi-Fi network's name once you leave the app, and Syncthing pauses. " +
                 "In Android settings, set location for Syncthing-Fork to \"Allow all the time\"."
+        )
+        assertThat(s(Use.BACKGROUND_LOCATION_ONBOARDING.blockedTitle))
+            .isEqualTo("Location is allowed only while the app is open")
+        assertThat(app.getString(Use.BACKGROUND_LOCATION_ONBOARDING.blockedBody, always)).isEqualTo(
+            "Android hides the Wi-Fi network's name once you leave the app. If you run Syncthing only on selected " +
+                "Wi-Fi networks, it then pauses. In Android settings, set location for Syncthing-Fork to " +
+                "\"Allow all the time\"."
         )
         assertThat(s(Use.NOTIFICATIONS.explainTitle)).isEqualTo("Continue without notifications?")
         assertThat(s(Use.NOTIFICATIONS.explainBody)).isEqualTo(

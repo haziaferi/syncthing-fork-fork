@@ -1,10 +1,12 @@
 package com.nutomic.syncthingandroid.settings.backup
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.os.Environment
 import android.provider.Settings
 import android.util.Log
@@ -69,6 +71,7 @@ import com.nutomic.syncthingandroid.backup.ui.RestoreConfirmModel
 import com.nutomic.syncthingandroid.backup.ui.RestoreOutcome
 import com.nutomic.syncthingandroid.backup.ui.RestoreSources
 import com.nutomic.syncthingandroid.backup.ui.RowKind
+import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.SyncthingService
 import com.nutomic.syncthingandroid.settings.LocalSettingsNavigator
@@ -125,6 +128,23 @@ internal fun openFixScreen(context: Context, activity: Activity?, action: FixAct
         }
         FixAction.OPEN_LOG -> context.startActivity(Intent(context, LogActivity::class.java))
         FixAction.CHANGE_FOLDER, FixAction.SET_PASSWORD, FixAction.CHANGE_PASSWORD -> Unit
+    }
+}
+
+/**
+ * The answer to the storage request of [openFixScreen], which up to Android 10 is a runtime
+ * permission; SyncthingActivity passes it on for every screen with such a button. Once Android no
+ * longer asks, the button would do nothing, so this offers its settings (SPEC:ui-design:R44).
+ */
+fun onFixPermissionResult(activity: Activity, requestCode: Int, grantResults: IntArray) {
+    // An empty result is an interrupted prompt, which is no refusal.
+    if (requestCode != REQUEST_WRITE_STORAGE || grantResults.isEmpty() ||
+        grantResults[0] == PackageManager.PERMISSION_GRANTED
+    ) {
+        return
+    }
+    if (PermissionPrompt.blockedAfterDenial(activity, Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+        PermissionPrompt.blockedDialog(activity, PermissionPrompt.Use.STORAGE, null)
     }
 }
 
