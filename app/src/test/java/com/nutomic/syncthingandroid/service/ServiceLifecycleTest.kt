@@ -61,6 +61,8 @@ class ServiceLifecycleTest {
     private lateinit var controller: ServiceController<TestService>
     private lateinit var service: TestService
     private var destroyed = false
+    private var paused = Pause()
+    private val workers = mutableListOf<Thread>()
 
     @Before
     fun setUp() {
@@ -70,21 +72,31 @@ class ServiceLifecycleTest {
         LiveRunState.resetForTest()
         ShadowEnvironment.addExternalDir("sdcard")
         shadowOf(app).grantPermissions(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
+        createService()
+        idle()
+        shadowOf(app).clearStartedServices()
+    }
+
+    private fun createService() {
         // Decisions come from the tests, so this monitor passes none on.
         monitor = RunConditionMonitor(app, prefs, { }, { })
         controller = Robolectric.buildService(TestService::class.java).create()
         service = controller.get()
         set("mStoragePermissionGranted", true)
         set("mRunConditionMonitor", monitor)
-        idle()
-        shadowOf(app).clearStartedServices()
+        destroyed = false
     }
 
     @After
     fun tearDown() {
+        // Work a failed test left behind would keep every later export and restore out.
+        paused.goOn()
+        pump { workers.none { it.isAlive } }
         if (!destroyed) {
             monitor.shutdown()
         }
+        // The process, and so the hold, outlives a test.
+        set("sImportInProgress", false)
         LiveRunState.resetForTest()
     }
 
@@ -265,21 +277,21 @@ class ServiceLifecycleTest {
         enter(State.ACTIVE)
         advance(5)
         assertThat(service.currentState).isEqualTo(State.ACTIVE)
-        assertThat(get("mImportInProgress")).isEqualTo(false)
+        assertThat(get("sImportInProgress")).isEqualTo(false)
     }
 
     @Test
     fun export_holdsStartsUntilItEnds() {
         decide(false, State.DISABLED)
         val held = CopyOnWriteArrayList<Any?>()
-        service.onFilesRead = { held.add(get("mImportInProgress")) }
+        service.onFilesRead = { held.add(get("sImportInProgress")) }
         val export = Thread { service.exportConfigResult() }
         export.start()
         pump { !export.isAlive }
         idle()
 
         assertThat(held.first()).isEqualTo(true)
-        assertThat(get("mImportInProgress")).isEqualTo(false)
+        assertThat(get("sImportInProgress")).isEqualTo(false)
     }
 
     @Test
@@ -300,6 +312,127 @@ class ServiceLifecycleTest {
         idle()
 
         assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
+    // SPEC:auto-config-backup:R14
+    @Test
+    fun reopenedDuringAnExport_startsOnceTheExportEnds() = reopenDuringAnExport { }
+
+    @Test
+    fun reopenedDuringAnExport_startsAlsoWhenTheExportBreaksOff() = reopenDuringAnExport { error("broken off") }
+
+    private fun reopenDuringAnExport(end: () -> Unit) {
+        val old = service
+        old.onFilesRead = {
+            paused.here()
+            end()
+        }
+        val export = work { runCatching { old.exportConfigResult() } }
+        pump { paused.reached }
+        reopen()
+        decide(true)
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+        // The new service's own export is refused, and that does not end the hold.
+        assertThat(service.exportConfigResult()).isEqualTo(ConfigResult.Failed(null))
+        idle()
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+
+        paused.goOn()
+        pump { !export.isAlive }
+        idle()
+        // The launch, which the missing config.xml ends.
+        assertThat(service.currentState).isEqualTo(State.ERROR)
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun reopenedDuringARestore_leavesTheSwapAlone() {
+        val zip = writeExportFile()
+        val key = Constants.getPrivateKeyFile(app).apply { writeText("replaced key") }
+        decide(false, State.DISABLED)
+        val old = service
+        // The restore saves the settings last, with the files swapped and its rollback still there.
+        set("mPreferences", object : SharedPreferences by prefs {
+            override fun edit(): SharedPreferences.Editor {
+                if (ConfigImporter.isRollbackPending(app.filesDir)) paused.here()
+                return prefs.edit()
+            }
+        })
+        var result: ConfigResult? = null
+        val restore = work { result = old.restoreConfigFrom(zip, "") }
+        pump { paused.reached }
+        reopen()
+        decide(true)
+
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+        assertThat(ConfigImporter.isRollbackPending(app.filesDir)).isTrue()
+
+        decide(false)
+        paused.goOn()
+        pump { !restore.isAlive }
+        idle()
+        assertThat(result).isEqualTo(ConfigResult.Done)
+        assertThat(key.readText()).isEqualTo("key")
+        assertThat(get("sImportInProgress")).isEqualTo(false)
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun restoreThatOutlivesItsService_givesUpBeforeTheSwap() {
+        val zip = writeExportFile()
+        val key = Constants.getPrivateKeyFile(app).apply { writeText("key in use") }
+        // The new service runs Syncthing, or a fault stopped it: neither may change.
+        for (state in listOf(State.ACTIVE, State.DISABLED)) {
+            val old = service
+            paused = Pause()
+            old.onFilesRead = { paused.here() }
+            var result: ConfigResult? = null
+            val restore = work { result = old.restoreConfigFrom(zip, "") }
+            pump { paused.reached }
+            reopen()
+            decide(true, state)
+            paused.goOn()
+            pump { !restore.isAlive }
+            idle()
+
+            assertThat(result).isEqualTo(ConfigResult.Failed(null))
+            assertThat(key.readText()).isEqualTo("key in use")
+            assertThat(service.currentState).isEqualTo(state)
+        }
+    }
+
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun exitWhileARestoreWaitsForAStart_changesNothing() {
+        val zip = writeExportFile()
+        val key = Constants.getPrivateKeyFile(app).apply { writeText("key in use") }
+        decide(true, State.STARTING)
+        var result: ConfigResult? = null
+        val restore = work { result = service.restoreConfigFrom(zip, "") }
+        pump { waitsForAStart(restore) }
+        destroy()
+        pump { !restore.isAlive }
+        idle()
+
+        assertThat(result).isEqualTo(ConfigResult.Failed(null))
+        assertThat(key.readText()).isEqualTo("key in use")
+        assertThat(get("sImportInProgress")).isEqualTo(false)
+    }
+
+    @Test
+    fun holdTheMainThreadSetsTooLate_endsAgain() {
+        decide(false, State.DISABLED)
+        val export = work { service.exportConfigResult() }
+        // The main thread does not run meanwhile. An interrupt ends the wait as its time limit does.
+        while (export.stackTrace.none { it.methodName == "holdStartsOnMainThread" }) {
+            check(export.isAlive)
+            Thread.sleep(5)
+        }
+        export.interrupt()
+        export.join()
+        idle()
+
+        assertThat(get("sImportInProgress")).isEqualTo(false)
     }
 
     @Test
@@ -331,12 +464,12 @@ class ServiceLifecycleTest {
     @Test
     fun resetDatabase_afterALongExport_stillWaitsForTheNextStart() {
         decide(true, State.DISABLED)
-        set("mImportInProgress", true)
+        set("sImportInProgress", true)
         service.onStartCommand(Intent(SyncthingService.ACTION_RESET_DATABASE), 0, 1)
         advance(90)
 
         // The export ends and starts Syncthing, whose minute only begins now.
-        set("mImportInProgress", false)
+        set("sImportInProgress", false)
         enter(State.STARTING)
         advance(5)
 
@@ -347,7 +480,7 @@ class ServiceLifecycleTest {
     @Test
     fun startRequestDuringARestore_leavesConfigXmlAlone() {
         decide(true, State.DISABLED)
-        set("mImportInProgress", true)
+        set("sImportInProgress", true)
 
         // The state buttons send this. There is no config.xml, as in the middle of the swap.
         service.onStartCommand(Intent(SyncthingService.ACTION_START_IF_ALLOWED), 0, 1)
@@ -363,7 +496,7 @@ class ServiceLifecycleTest {
         var result: ConfigResult? = null
         val restore = Thread { result = service.restoreConfigFrom(zip, "") }
         restore.start()
-        pump { get("mImportInProgress") == true }
+        pump { get("sImportInProgress") == true }
         decide(false)
         interruptWait(restore)
 
@@ -380,7 +513,7 @@ class ServiceLifecycleTest {
         decide(true, State.STARTING)
         val restore = Thread { service.restoreConfigFrom(zip, "") }
         restore.start()
-        pump { get("mImportInProgress") == true }
+        pump { get("sImportInProgress") == true }
         assertThat(File(app.filesDir, ConfigImporter.STAGING_DIR).exists()).isTrue()
         interruptWait(restore)
 
@@ -469,13 +602,39 @@ class ServiceLifecycleTest {
 
     /** Ends the wait for a start as its time limit does: both make waitUntil give up. */
     private fun interruptWait(operation: Thread) {
-        pump {
-            get("mImportInProgress") == true &&
-                operation.stackTrace.any { it.methodName == "waitUntil" }
-        }
+        pump { waitsForAStart(operation) }
         operation.interrupt()
         pump { !operation.isAlive }
         idle()
+    }
+
+    private fun waitsForAStart(operation: Thread) = get("sImportInProgress") == true &&
+        operation.stackTrace.any { it.methodName == "waitUntil" }
+
+    /** Runs [block] off the main thread, as the backup screens do. */
+    private fun work(block: () -> Unit) = Thread(block).also {
+        workers.add(it)
+        it.start()
+    }
+
+    /** Holds a background thread at [here] until the test calls [goOn]. */
+    private class Pause {
+        private val arrived = CountDownLatch(1)
+        private val released = CountDownLatch(1)
+        val reached get() = arrived.count == 0L
+
+        fun here() {
+            arrived.countDown()
+            released.await()
+        }
+
+        fun goOn() = released.countDown()
+    }
+
+    /** Exit, and the app opened again in the same process: Android creates a new service. */
+    private fun reopen() {
+        destroy()
+        createService()
     }
 
     /** Runs the main thread until [done] or, failing the test unless told otherwise, [millis]. */

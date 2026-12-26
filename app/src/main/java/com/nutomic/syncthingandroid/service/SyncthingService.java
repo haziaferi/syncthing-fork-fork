@@ -42,6 +42,7 @@ import com.nutomic.syncthingandroid.util.Util;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -285,9 +286,14 @@ public class SyncthingService extends Service {
     /**
      * True while a restore swaps the configuration in or an export reads it. Decisions are
      * recorded but not acted on, and run conditions leave config.xml alone; {@link #releaseHold}
-     * decides once when it ends.
+     * decides once when it ends. One for the process, as that work can outlive its service: after
+     * Exit and a new start, the new service waits for it too. {@link AutoBackupGate} lets one
+     * export or restore run at a time, so the hold never has two owners.
      */
-    private volatile boolean mImportInProgress = false;
+    private static volatile boolean sImportInProgress = false;
+
+    /** The service created last, which {@link #releaseHold} lets decide unless it is destroyed. */
+    private static WeakReference<SyncthingService> sLatest = new WeakReference<>(null);
 
     /** Set first in {@link #onDestroy}: from then on nothing starts, and a stop does not wait. */
     private volatile boolean mDestroyed = false;
@@ -301,6 +307,7 @@ public class SyncthingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        sLatest = new WeakReference<>(this);
         ((SyncthingApp) getApplication()).component().inject(this);
         ENABLE_VERBOSE_LOG = AppPrefs.getPrefVerboseLog(mPreferences);
         LogV("onCreate");
@@ -380,7 +387,7 @@ public class SyncthingService extends Service {
         }
 
         if ((ACTION_RESET_DATABASE.equals(intent.getAction()) || ACTION_RESET_DELTAS.equals(intent.getAction()))
-                && (mCurrentState == State.STARTING || mImportInProgress)) {
+                && (mCurrentState == State.STARTING || sImportInProgress)) {
             resetLater(intent, startId, 0);
             return START_STICKY;
         }
@@ -403,7 +410,7 @@ public class SyncthingService extends Service {
                 launchStartupTask(SyncthingRunnable.Command.main);
             }
         } else if (startsOnRequest(intent.getAction(), mCurrentState, mLastDeterminedShouldRun,
-                mImportInProgress)) {
+                sImportInProgress)) {
             // Fork: "Restart app", or a "Run anyway" or "Follow rules" shortcut, after a fault that left
             // Syncthing stopped though the rules let it run (SPEC:ui-design:R20, R23).
             launchStartupTask(SyncthingRunnable.Command.main);
@@ -512,8 +519,8 @@ public class SyncthingService extends Service {
             if (mDestroyed) {
                 return;
             }
-            if (mImportInProgress || (mCurrentState == State.STARTING && waitedMs < STARTING_WAIT_MS)) {
-                resetLater(reset, startId, mImportInProgress ? 0 : waitedMs + 1000);
+            if (sImportInProgress || (mCurrentState == State.STARTING && waitedMs < STARTING_WAIT_MS)) {
+                resetLater(reset, startId, sImportInProgress ? 0 : waitedMs + 1000);
                 return;
             }
             if (mCurrentState == State.STARTING) {
@@ -532,7 +539,7 @@ public class SyncthingService extends Service {
      */
     private void afterFreshServiceInstanceStart() {
         LogV("afterFreshServiceInstanceStart: Service started from scratch, SyncthingNative is going to STATE_" + mCurrentState + " meanwhilst ...");
-        if (mCurrentState == State.DISABLED && !mImportInProgress) {
+        if (mCurrentState == State.DISABLED && !sImportInProgress) {
             // Read and parse the config from disk.
             ConfigXml configXml = new ConfigXml(this);
             try {
@@ -562,7 +569,7 @@ public class SyncthingService extends Service {
                 // A stop still waiting for the start to end belongs to the old decision.
                 cancelDeferredShutdown();
             }
-            if (mImportInProgress) {
+            if (sImportInProgress) {
                 // The export or restore decides once when it ends, with the restored rules.
                 Log.i(TAG, "An export or a restore is running; the new decision waits for it.");
                 return;
@@ -598,7 +605,7 @@ public class SyncthingService extends Service {
      * unpause devices and folders as defined in per-object sync preferences.
      */
     private void applyCustomRunConditions(RunConditionMonitor runConditionMonitor) {
-        if (mImportInProgress) {
+        if (sImportInProgress) {
             // config.xml is being read or replaced; the hold's release re-decides.
             return;
         }
@@ -693,7 +700,7 @@ public class SyncthingService extends Service {
             Log.w(TAG, "launchStartupTask: The service is gone. Not starting.");
             return;
         }
-        if (mImportInProgress) {
+        if (sImportInProgress) {
             // An export or a restore uses the configuration; it starts Syncthing when it ends.
             Log.w(TAG, "launchStartupTask: An export or a restore is running. Not starting now.");
             return;
@@ -1231,19 +1238,22 @@ public class SyncthingService extends Service {
     private static final long HOLD_WAIT_MS = 10_000;
 
     /**
-     * Sets the hold ({@code mImportInProgress}) of an export or a restore on the main thread,
+     * Sets the hold ({@code sImportInProgress}) of an export or a restore on the main thread,
      * where every start checks it, and waits until it is set. Returns false when the main thread
      * does not run the request within {@code timeoutMs}; the hold may still be set later, and
-     * {@link #releaseHold}, posted after it, ends it.
+     * {@link #releaseHold}, posted after it, ends it. A destroyed service sets none: by then a
+     * newer one may run Syncthing.
      */
     boolean holdStartsOnMainThread(long timeoutMs) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            mImportInProgress = true;
+            sImportInProgress = true;
             return true;
         }
         CountDownLatch held = new CountDownLatch(1);
         new Handler(Looper.getMainLooper()).post(() -> {
-            mImportInProgress = true;
+            if (!mDestroyed) {
+                sImportInProgress = true;
+            }
             held.countDown();
         });
         try {
@@ -1282,7 +1292,7 @@ public class SyncthingService extends Service {
     /**
      * Stops Syncthing and holds it stopped, for an export or a restore. Decisions wait from here
      * until {@link #releaseHold}, which must follow whatever this returns. Returns false when
-     * Syncthing could not be stopped; it is then left as it is.
+     * Syncthing could not be stopped, or when this service is gone; all is then left as it is.
      */
     private boolean holdAndStop(String caller) {
         // Every start runs on the main thread, from its hold check up to State.STARTING, so
@@ -1300,37 +1310,49 @@ public class SyncthingService extends Service {
             Log.e(TAG, caller + ": Syncthing is still starting; nothing changed");
             return false;
         }
+        if (mDestroyed) {
+            Log.w(TAG, caller + ": the app was closed before this could begin; nothing changed");
+            return false;
+        }
         // Also when it reads DISABLED: a stop on the main thread sets that first and may still run.
         shutdown(State.DISABLED);
         return true;
     }
 
     /**
-     * Ends the hold and does what the run conditions now ask for, with the configuration as it
-     * now is. Posted after the decisions that restored prefs queued, so it decides with all of
-     * them.
+     * Ends the hold, and lets the service that lives now, this one or a newer one, decide again.
+     * Posted after the decisions that restored prefs queued, so it decides with all of them.
      */
-    private void releaseHold() {
+    private static void releaseHold() {
         new Handler(Looper.getMainLooper()).post(() -> {
-            mImportInProgress = false;
-            if (mDestroyed) {
+            if (!sImportInProgress) {
+                // Never set, as the service was gone by then: no decision has waited.
                 return;
             }
-            // A restore clears the settings, and Android reports no removed key by its name, so
-            // the monitor's listener misses a force choice that went away.
-            LiveRunState.onForceChoice(mPreferences.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP,
-                    Constants.BTNSTATE_NO_FORCE_START_STOP));
-            if (mRunConditionMonitor != null) {
-                mRunConditionMonitor.updateShouldRunDecision();
-            }
-            // The re-decision tells a changed decision only, so one made during the hold is
-            // carried out here.
-            if (!mLastDeterminedShouldRun) {
-                shutdown(State.DISABLED);
-            } else if (isStopped(mCurrentState)) {
-                launchStartupTask(SyncthingRunnable.Command.main);
+            sImportInProgress = false;
+            SyncthingService service = sLatest.get();
+            if (service != null && !service.mDestroyed) {
+                service.decideAfterHold();
             }
         });
+    }
+
+    /** Does what the run conditions now ask for, with the configuration as it now is. */
+    private void decideAfterHold() {
+        // A restore clears the settings, and Android reports no removed key by its name, so
+        // the monitor's listener misses a force choice that went away.
+        LiveRunState.onForceChoice(mPreferences.getInt(Constants.PREF_BTNSTATE_FORCE_START_STOP,
+                Constants.BTNSTATE_NO_FORCE_START_STOP));
+        if (mRunConditionMonitor != null) {
+            mRunConditionMonitor.updateShouldRunDecision();
+        }
+        // The re-decision tells a changed decision only, so one made during the hold is
+        // carried out here.
+        if (!mLastDeterminedShouldRun) {
+            shutdown(State.DISABLED);
+        } else if (isStopped(mCurrentState)) {
+            launchStartupTask(SyncthingRunnable.Command.main);
+        }
     }
 
     private ConfigResult importConfigGated(File zipFilePath, String zipEncryptionPassword,
