@@ -8,9 +8,14 @@ import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.nutomic.syncthingandroid.TestHosts;
 import com.nutomic.syncthingandroid.model.Device;
 import com.nutomic.syncthingandroid.model.Folder;
+import com.nutomic.syncthingandroid.model.SharedWithDevice;
 import com.nutomic.syncthingandroid.service.Constants;
 
 import org.junit.Before;
@@ -24,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** Characterises ConfigXml as it behaves today: parsing, migration and save. */
 @RunWith(RobolectricTestRunner.class)
@@ -198,5 +204,52 @@ public class ConfigXmlTest {
         assertThat(again.path).isEqualTo("/storage/emulated/0/elsewhere");
         assertThat(again.type).isEqualTo(Constants.FOLDER_TYPE_SEND_ONLY);
         assertThat(again.fsWatcherDelayS).isEqualTo(42.5f);
+    }
+
+    @Test
+    public void updateFolder_versioningTurnedOffAndOnAgain_writesEmptyElementsForNull() throws Exception {
+        ConfigXml config = ConfigXmlTestSupport.loadFixture(ctx, "basic.xml");
+        Folder f = folder(config.getFolders(), "b-id");
+        // What FolderActivity leaves after "None" and then another mode: fsPath and fsType are null.
+        f.versioning = new Folder.Versioning();
+        f.versioning.type = "trashcan";
+        f.versioning.params.put("cleanoutDays", "14");
+        config.updateFolder(f);
+
+        Folder.Versioning saved = folder(config.getFolders(), "b-id").versioning;
+        assertThat(saved.type).isEqualTo("trashcan");
+        assertThat(saved.params).containsExactly("cleanoutDays", "14");
+        // Syncthing reads both as its default: the folder's .stversions, a basic file system.
+        assertThat(saved.fsPath).isEmpty();
+        assertThat(saved.fsType).isEmpty();
+    }
+
+    /** The names of the settings that still have the model's own default. */
+    private static List<String> atDefault(Object model, Object read) {
+        Gson gson = new GsonBuilder().serializeNulls().create();
+        JsonObject defaults = gson.toJsonTree(model).getAsJsonObject();
+        List<String> names = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> setting : gson.toJsonTree(read).getAsJsonObject().entrySet()) {
+            if (setting.getValue().equals(defaults.get(setting.getKey()))) {
+                names.add(setting.getKey());
+            }
+        }
+        return names;
+    }
+
+    @Test
+    public void everySettingOfTheModelsIsRead() throws Exception {
+        // The folder and device screens read config.xml and save through the REST API. A setting
+        // that is not read here goes back to the model's default there, with any change.
+        ConfigXml config = ConfigXmlTestSupport.loadFixture(ctx, "every-setting.xml");
+
+        Folder folder = folder(config.getFolders(), "docs");
+        // "invalid" is a status, and loadConfig() turns ignorePerms on.
+        assertThat(atDefault(new Folder(), folder)).containsExactly("invalid", "ignorePerms");
+        assertThat(atDefault(new Folder.MinDiskFree(), folder.minDiskFree)).isEmpty();
+        assertThat(atDefault(new Folder.Versioning(), folder.versioning)).isEmpty();
+        assertThat(atDefault(new SharedWithDevice(), folder.getSharedWithDevices().get(0))).isEmpty();
+        // Null, so ConfigMerge keeps what Syncthing sent.
+        assertThat(atDefault(new Device(), config.getDevices(false).get(0))).containsExactly("certName");
     }
 }

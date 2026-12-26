@@ -111,6 +111,19 @@ public class NetworkTrackerLegacyTest {
         assertThat(snapshot.get(0).wifiSsid).isEqualTo("\"Home\"");
     }
 
+    // SPEC:run-conditions:R08 — below API 31 the name is read afresh each time: nothing to ask.
+    @Test
+    public void hiddenWifiNameBelowApi31_keepsTheCallback() {
+        shadowOf((android.app.Application) context)
+                .grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION);
+        Network wifi = ShadowNetwork.newInstance(24);
+        connected(wifi, ConnectivityManager.TYPE_WIFI, NetworkCapabilities.TRANSPORT_WIFI);
+        ConnectivityManager.NetworkCallback before = everyNetworkCallback();
+        before.onCapabilitiesChanged(wifi, cm.getNetworkCapabilities(wifi));
+        tracker.refreshHiddenWifiName();
+        assertThat(everyNetworkCallback()).isSameInstanceAs(before);
+    }
+
     // SPEC:run-conditions:R03
     @Test
     @Config(sdk = 24)

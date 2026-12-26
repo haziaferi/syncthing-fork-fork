@@ -23,7 +23,7 @@ public class AutoBackupJobService extends JobService {
         new Thread(() -> {
             try {
                 AutoBackupJob.Result result =
-                        AutoBackupJob.execute(getApplicationContext(), Clock.SYSTEM, ConfigArchive::writeZip);
+                        AutoBackupJob.execute(getApplicationContext(), Clock.SYSTEM, ConfigArchive::writeZipDirect);
                 Log.i(TAG, "Automatic backup: " + result);
             } catch (RuntimeException e) {
                 Log.e(TAG, "Automatic backup crashed", e);

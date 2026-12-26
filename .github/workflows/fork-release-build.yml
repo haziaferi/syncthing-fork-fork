@@ -1,0 +1,87 @@
+# Builds the release variant, which no other workflow of this fork does: only it runs R8 and
+# resource shrinking, so a class or resource they break would first show in a release.
+# The APK is unsigned, holds no Syncthing binary and is not kept.
+name: Fork release build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Unsigned release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Code checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Get versions from gradle catalog
+        id: versions
+        run: |
+          set -eu
+          echo "ndk=$(grep '^ndk-version = ' gradle/libs.versions.toml | cut -d '"' -f 2)" >> $GITHUB_OUTPUT
+          echo "cmdline_tools=$(grep '^android-cmdline-tools = ' gradle/libs.versions.toml | cut -d '"' -f 2)" >> $GITHUB_OUTPUT
+
+      # Both caches belong to common-build.yaml; this job reads them and never writes them.
+      - name: Restore Gradle and Android user home
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/.gradle/caches
+            ${{ runner.temp }}/.gradle/wrapper
+            ${{ runner.temp }}/.android
+          key: ${{ runner.os }}-gradle-android-Debug-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-android-Debug-
+
+      - name: Restore Android SDK
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/android-sdk
+          key: android-sdk-${{ runner.os }}-ndk${{ steps.versions.outputs.ndk }}
+
+      - name: Set Gradle and Android home environment variables
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/.gradle" "$RUNNER_TEMP/.android"
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/.gradle" >> $GITHUB_ENV
+          echo "ANDROID_USER_HOME=$RUNNER_TEMP/.android" >> $GITHUB_ENV
+          echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> $GITHUB_ENV
+
+      - name: Install Android SDK
+        env:
+          SDK_TOOLS_VERSION: ${{ steps.versions.outputs.cmdline_tools }}
+        run: |
+          set -eu
+          if [ -d "$HOME/android-sdk/cmdline-tools/latest" ]; then
+            echo "Android SDK found in cache - skipping installation"
+          else
+            SDK_TOOLS_FILE="commandlinetools-linux-${SDK_TOOLS_VERSION}_latest.zip"
+            mkdir -p "$HOME/android-sdk/cmdline-tools"
+            cd "$HOME/android-sdk/cmdline-tools"
+            wget -q "https://dl.google.com/android/repository/${SDK_TOOLS_FILE}"
+            unzip -q "${SDK_TOOLS_FILE}"
+            rm "${SDK_TOOLS_FILE}"
+            mv cmdline-tools latest
+            yes | "$HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager" --licenses
+          fi
+
+      # IS_COPILOT=true skips the Go build of Syncthing, so neither Go nor the submodule is needed.
+      # Without signing keys in the environment the release variant builds unsigned.
+      - name: Build unsigned release
+        env:
+          IS_COPILOT: 'true'
+        run: ./gradlew --no-daemon :app:assembleRelease

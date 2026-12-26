@@ -1,7 +1,10 @@
 package com.nutomic.syncthingandroid.service;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -19,14 +22,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
+import androidx.core.content.ContextCompat;
+import androidx.core.location.LocationManagerCompat;
 
 import com.nutomic.syncthingandroid.service.DeviceConditions.Transport;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +46,12 @@ import java.util.Set;
 final class NetworkTracker {
 
     private static final String TAG = "NetworkTracker";
+
+    /**
+     * Stands for networks Android refuses to say anything about. Something may be connected, so it
+     * must not read as flight mode (R07), and no condition allows a network of an unknown kind.
+     */
+    private static final NetworkState UNKNOWN = new NetworkState(Transport.OTHER, false, false, true, true, false, null);
 
     interface Listener {
         /** Called on the main thread after any network appeared, changed or was lost. */
@@ -84,17 +97,7 @@ final class NetworkTracker {
             return;
         }
         mStarted = true;
-        mCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ? new Callback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO)
-                : new Callback();
-        try {
-            mConnectivityManager.registerNetworkCallback(new NetworkRequest.Builder().build(), mCallback);
-        } catch (RuntimeException e) {
-            // Android limits the callbacks per app. Without one, the screen-on and 15-minute
-            // re-checks still read the networks afresh through snapshot().
-            Log.e(TAG, "registerNetworkCallback failed", e);
-            mCallback = null;
-        }
+        mCallback = registerCallback();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             mDefaultCallback = new DefaultCallback();
             try {
@@ -105,6 +108,65 @@ final class NetworkTracker {
                 mDefaultCallback = null;
             }
         }
+    }
+
+    /** Registers a callback for every network, or returns null when Android refuses it. */
+    @Nullable
+    private ConnectivityManager.NetworkCallback registerCallback() {
+        ConnectivityManager.NetworkCallback callback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ? new Callback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO)
+                : new Callback();
+        try {
+            mConnectivityManager.registerNetworkCallback(new NetworkRequest.Builder().build(), callback);
+            return callback;
+        } catch (RuntimeException e) {
+            // Android limits the callbacks per app. Without one, the screen-on and 15-minute
+            // re-checks still read the networks afresh through snapshot().
+            Log.e(TAG, "registerNetworkCallback failed", e);
+            return null;
+        }
+    }
+
+    /**
+     * Asks Android again for a Wi-Fi name it hid, once location is allowed and on (R08). From API
+     * 31 the name comes only with the callback's capabilities, and Android does not send them
+     * again when location is allowed or turned on; a newly registered callback is told every
+     * connected network at once. Not for a change the callback itself reports: if the name stays
+     * hidden, each answer would ask again.
+     */
+    void refreshHiddenWifiName() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mCallback == null
+                || !isWifiNameHidden() || !canReadWifiName()) {
+            return;
+        }
+        // The new one first, so that a network lost in between is still reported.
+        ConnectivityManager.NetworkCallback previous = mCallback;
+        ConnectivityManager.NetworkCallback next = registerCallback();
+        if (next != null) {
+            mCallback = next;
+            unregister(previous);
+        }
+    }
+
+    /** Whether the callback delivered a Wi-Fi without its name. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private boolean isWifiNameHidden() {
+        synchronized (mNetworks) {
+            for (NetworkCapabilities caps : mNetworks.values()) {
+                WifiInfo info = wifiInfoFromCaps(caps);
+                if (info != null && (info.getSSID() == null || WifiManager.UNKNOWN_SSID.equals(info.getSSID()))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean canReadWifiName() {
+        LocationManager locationManager = (LocationManager) mContext.getSystemService(Context.LOCATION_SERVICE);
+        return locationManager != null && LocationManagerCompat.isLocationEnabled(locationManager)
+                && ContextCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION)
+                        == PackageManager.PERMISSION_GRANTED;
     }
 
     void stop() {
@@ -134,7 +196,7 @@ final class NetworkTracker {
             all = mConnectivityManager.getAllNetworks();
         } catch (RuntimeException e) {
             Log.w(TAG, "getAllNetworks failed", e);
-            all = new Network[0];
+            return Collections.singletonList(UNKNOWN);
         }
         Map<Network, NetworkCapabilities> fromCallback;
         Set<Network> lost;
@@ -165,20 +227,144 @@ final class NetworkTracker {
             fromCallback = new HashMap<>(mNetworks);
             lost = stillLost;
         }
-        Network active = mConnectivityManager.getActiveNetwork();
+        Network active = activeNetwork();
+        NetworkCapabilities activeVpn = null;
         List<NetworkState> states = new ArrayList<>(all.length);
+        Map<Network, NetworkCapabilities> physical = new LinkedHashMap<>();
         for (Network network : all) {
-            NetworkCapabilities caps = mConnectivityManager.getNetworkCapabilities(network);
-            if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || lost.contains(network)) {
+            if (lost.contains(network)) {
                 continue;
             }
+            NetworkCapabilities caps;
+            try {
+                caps = mConnectivityManager.getNetworkCapabilities(network);
+            } catch (RuntimeException e) {
+                // Android 11 can refuse it for every network, and the callback's registration too
+                // ("Package android does not belong to ..."). A network left out would read as
+                // flight mode, so it counts with what is still known about it.
+                Log.w(TAG, "getNetworkCapabilities failed", e);
+                caps = fromCallback.get(network);
+                if (caps == null) {
+                    NetworkState state = stateFromInfo(network, network.equals(active));
+                    if (state != null) {
+                        states.add(state);
+                    }
+                    continue;
+                }
+            }
+            if (caps == null) {
+                continue;
+            }
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                physical.put(network, caps);
+            } else if (network.equals(active)) {
+                activeVpn = caps;
+            }
+        }
+        if (activeVpn != null) {
+            active = networkBeneath(activeVpn, physical);
+        }
+        for (Map.Entry<Network, NetworkCapabilities> entry : physical.entrySet()) {
+            Network network = entry.getKey();
+            NetworkCapabilities caps = entry.getValue();
             NetworkCapabilities nameSource = fromCallback.containsKey(network) ? fromCallback.get(network) : caps;
             states.add(toState(network, caps, nameSource, network.equals(active)));
         }
         return states;
     }
 
-    /** R05's table. VPNs never reach here; anything unknown is OTHER. */
+    @Nullable
+    private Network activeNetwork() {
+        try {
+            return mConnectivityManager.getActiveNetwork();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "getActiveNetwork failed", e);
+            return null;
+        }
+    }
+
+    /**
+     * A network whose capabilities Android refuses, read from {@link NetworkInfo}: its kind and
+     * roaming. What that does not say is taken as the stricter answer, so that Syncthing does not
+     * use data the user disallowed: not validated, and metered unless Android calls the default
+     * network unmetered. Null for a VPN or for a network that is gone, {@link #UNKNOWN} when this
+     * fails too.
+     */
+    @Nullable
+    @SuppressWarnings("deprecation")
+    private NetworkState stateFromInfo(Network network, boolean isDefault) {
+        NetworkInfo info;
+        boolean metered;
+        try {
+            info = mConnectivityManager.getNetworkInfo(network);
+            metered = !isDefault || mConnectivityManager.isActiveNetworkMetered();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "getNetworkInfo failed", e);
+            return UNKNOWN;
+        }
+        if (info == null || info.getType() == ConnectivityManager.TYPE_VPN) {
+            return null;
+        }
+        Transport kind;
+        switch (info.getType()) {
+            case ConnectivityManager.TYPE_WIFI:
+                kind = Transport.WIFI;
+                break;
+            case ConnectivityManager.TYPE_ETHERNET:
+                kind = Transport.ETHERNET;
+                break;
+            case ConnectivityManager.TYPE_MOBILE:
+            case ConnectivityManager.TYPE_BLUETOOTH:
+                kind = Transport.MOBILE;
+                break;
+            default:
+                kind = Transport.OTHER;
+                break;
+        }
+        WifiInfo wifi = kind == Transport.WIFI ? wifiInfo(null) : null;
+        return new NetworkState(kind, isDefault, false, metered, info.isRoaming(),
+                wifi != null, wifi != null ? wifi.getSSID() : null);
+    }
+
+    /**
+     * The physical network a VPN runs over (R07). Android does not name it to apps, but the VPN's
+     * own capabilities carry the transports beneath it next to TRANSPORT_VPN (R06). Of two networks
+     * of that kind, a validated one counts. Null when the VPN shows no transport beneath it or
+     * several kinds: the order in {@link NetworkSnapshot} then decides.
+     */
+    @Nullable
+    private static Network networkBeneath(NetworkCapabilities vpn, Map<Network, NetworkCapabilities> physical) {
+        int kinds = 0;
+        if (vpn.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            kinds++;
+        }
+        if (vpn.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+            kinds++;
+        }
+        if (vpn.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                || vpn.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) {
+            kinds++;
+        }
+        if (kinds != 1) {
+            return null;
+        }
+        Transport kind = kindOf(vpn);
+        Network beneath = null;
+        for (Map.Entry<Network, NetworkCapabilities> entry : physical.entrySet()) {
+            if (kindOf(entry.getValue()) != kind) {
+                continue;
+            }
+            if (entry.getValue().hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                return entry.getKey();
+            }
+            if (beneath == null) {
+                beneath = entry.getKey();
+            }
+        }
+        return beneath;
+    }
+
+    /** R05's table, for a VPN the kind of network it runs over. Anything unknown is OTHER. */
     @VisibleForTesting
     static Transport kindOf(NetworkCapabilities caps) {
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
@@ -217,8 +403,14 @@ final class NetworkTracker {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING);
         }
-        NetworkInfo info = mConnectivityManager.getNetworkInfo(network);
-        return info != null && info.isRoaming();
+        try {
+            NetworkInfo info = mConnectivityManager.getNetworkInfo(network);
+            return info != null && info.isRoaming();
+        } catch (RuntimeException e) {
+            // Unknown counts as roaming: it must not cost the user roaming data.
+            Log.w(TAG, "getNetworkInfo failed", e);
+            return true;
+        }
     }
 
     /**
@@ -228,7 +420,7 @@ final class NetworkTracker {
     @Nullable
     @SuppressLint("MissingPermission")
     @SuppressWarnings("deprecation")
-    private WifiInfo wifiInfo(NetworkCapabilities caps) {
+    private WifiInfo wifiInfo(@Nullable NetworkCapabilities caps) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return wifiInfoFromCaps(caps);
         }
@@ -238,8 +430,8 @@ final class NetworkTracker {
 
     @Nullable
     @RequiresApi(Build.VERSION_CODES.S)
-    private static WifiInfo wifiInfoFromCaps(NetworkCapabilities caps) {
-        TransportInfo info = caps.getTransportInfo();
+    private static WifiInfo wifiInfoFromCaps(@Nullable NetworkCapabilities caps) {
+        TransportInfo info = caps != null ? caps.getTransportInfo() : null;
         return info instanceof WifiInfo ? (WifiInfo) info : null;
     }
 
