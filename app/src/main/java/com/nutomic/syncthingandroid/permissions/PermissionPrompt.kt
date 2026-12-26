@@ -70,9 +70,23 @@ object PermissionPrompt {
         !granted && !showRationale && deniedBefore
 
     @JvmStatic
-    fun step(activity: Activity, permission: String): Step =
-        step(isGranted(activity, permission),
+    fun step(activity: Activity, permission: String): Step {
+        forgetDenialIfGranted(activity, permission)
+        return step(isGranted(activity, permission),
             ActivityCompat.shouldShowRequestPermissionRationale(activity, permission))
+    }
+
+    /**
+     * Forgets the recorded denial of a permission that is granted now. Android can take the grant
+     * back (an unused app, "ask every time") and then prompts as if for the first time.
+     */
+    @JvmStatic
+    fun forgetDenialIfGranted(context: Context, permission: String) {
+        if (isGranted(context, permission)) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(DENIED_KEY_PREFIX + permission).apply()
+        }
+    }
 
     /**
      * Call once per denied request (a non-empty result): records the denial and says whether

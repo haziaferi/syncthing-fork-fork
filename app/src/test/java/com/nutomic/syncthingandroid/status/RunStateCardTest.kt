@@ -190,4 +190,19 @@ class RunStateCardTest {
         assertThat(m.word).isEqualTo("Syncing")
         assertThat(m.oneLine).isEqualTo("Syncing · On Wi-Fi")
     }
+
+    // SPEC:ui-design:R43: "Run anyway" starts the app, but a folder's own conditions still pause it.
+    @Test
+    fun forObject_objectPaused_whileRunningAnyway() {
+        val m = RunStateCards.forObject(res, snapshot(RunState.RUNNING_ANYWAY, onWifi), onMobileDataNotAllowed)
+        assertThat(m.oneLine).isEqualTo("Paused by your rules · On mobile data")
+        assertThat(m.colourRole).isEqualTo(StateColour.MUTED)
+    }
+
+    // SPEC:ui-design:R43
+    @Test
+    fun forObject_objectMayRun_whileRunningAnyway_keepsYourChoice() {
+        val m = RunStateCards.forObject(res, snapshot(RunState.RUNNING_ANYWAY, onMobileDataNotAllowed), onWifi)
+        assertThat(m.oneLine).isEqualTo("Running anyway · You chose Run anyway")
+    }
 }

@@ -1,0 +1,101 @@
+package com.nutomic.syncthingandroid.settings
+
+import android.app.Application
+import android.content.SharedPreferences
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.preference.PreferenceManager
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import com.nutomic.syncthingandroid.ComposeTree
+import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.SyncthingApp
+import com.nutomic.syncthingandroid.activities.SyncConditionsActivity
+import com.nutomic.syncthingandroid.activities.ThemedAppCompatActivity
+import com.nutomic.syncthingandroid.service.Constants
+import com.nutomic.syncthingandroid.util.LocalActivityScope
+import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * A restored configuration can hold a theme or power source this build does not know, because the
+ * restore checks only the type of a value. Each screen then shows the default entry.
+ */
+@RunWith(RobolectricTestRunner::class)
+// Tall, so the lists compose every row.
+@Config(application = Application::class, sdk = [37], qualifiers = "en-w411dp-h4000dp")
+class UnknownListValueTest {
+
+    class ThemedScreen : ThemedAppCompatActivity()
+
+    private object NoNavigator : Navigator<SettingsRoute> {
+        override fun navigateTo(route: SettingsRoute) = Unit
+        override fun navigateBack() = Unit
+        override fun navigateUp() = Unit
+    }
+
+    private val prefs: SharedPreferences
+        get() = PreferenceManager.getDefaultSharedPreferences(ApplicationProvider.getApplicationContext<Application>())
+
+    @After
+    fun resetNightMode() = AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_UNSPECIFIED)
+
+    private fun words(content: @Composable () -> Unit): List<String> {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val flow = createPreferenceFlow(prefs, activity.lifecycleScope)
+        activity.setContent {
+            CompositionLocalProvider(
+                LocalActivityScope provides activity.lifecycleScope,
+                LocalSettingsNavigator provides NoNavigator,
+            ) {
+                ProvidePreferenceLocals(flow = flow) { content() }
+            }
+        }
+        ComposeTree.settle()
+        return ComposeTree.words(activity.window)
+    }
+
+    @Test
+    fun userInterface_unknownTheme_showsFollowSystem() {
+        prefs.edit().putString(Constants.PREF_APP_THEME, "7").commit()
+        assertThat(words { SettingsUserInterfaceScreen() }).contains("Follow system")
+    }
+
+    @Test
+    fun runConditions_unknownPowerSource_showsAnySource() {
+        prefs.edit().putString(Constants.PREF_POWER_SOURCE, "solar").commit()
+        val any = ApplicationProvider.getApplicationContext<Application>()
+            .getString(R.string.power_source_ac_and_battery_power)
+        assertThat(words { SettingsRunConditionsScreen() }).contains(any)
+    }
+
+    @Test
+    fun anyScreen_themeThatIsNoNumber_opens() {
+        prefs.edit().putString(Constants.PREF_APP_THEME, "sepia").commit()
+        val screen = Robolectric.buildActivity(ThemedScreen::class.java)
+        screen.get().setTheme(R.style.Theme_SyncthingFork)
+        screen.setup()
+        assertThat(AppCompatDelegate.getDefaultNightMode()).isEqualTo(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+    }
+
+    @Test
+    @Config(application = SyncthingApp::class)
+    fun objectConditions_unknownPowerSource_savesAnySource() {
+        prefs.edit().putString(Constants.PREF_POWER_SOURCE, "solar").commit()
+        val id = "folder-photos"
+        val intent = SyncConditionsActivity.createIntent(ApplicationProvider.getApplicationContext(), id, "Photos")
+        Robolectric.buildActivity(SyncConditionsActivity::class.java, intent)
+            .create().start().postCreate(null).pause()
+        assertThat(prefs.getString(Constants.DYN_PREF_OBJECT_SYNC_ON_POWER_SOURCE(id), null))
+            .isEqualTo(Constants.PowerSource.CHARGER_BATTERY)
+    }
+}

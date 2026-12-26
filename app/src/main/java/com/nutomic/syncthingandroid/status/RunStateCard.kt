@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.status
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -123,7 +124,9 @@ object RunStateCards {
 
     /** While the app runs, the object card shows the object's own decision, else the app's state. */
     private fun showsObjectDecision(s: RunSnapshot) =
-        s.serviceRunning && (s.state == RunState.RUNNING || s.state == RunState.SYNCING)
+        s.serviceRunning && (s.state == RunState.RUNNING || s.state == RunState.SYNCING ||
+            // "Run anyway" overrides the app's rules, not the object's own.
+            s.state == RunState.RUNNING_ANYWAY)
 
     private fun build(
         res: Resources,
@@ -209,7 +212,11 @@ fun RunStateCard(
                 val reasonAction = model.reasonAction
                 val action = model.action
                 if (reasonAction != null || action != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Wraps: in a Row the second button gets only what the first leaves (SPEC:ui-design:R36).
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         if (reasonAction != null) {
                             Button(onClick = { onReasonAction(reasonAction) }) { Text(stringResource(reasonAction)) }
                         }
