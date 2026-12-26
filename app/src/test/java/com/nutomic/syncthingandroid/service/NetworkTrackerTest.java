@@ -3,12 +3,16 @@ package com.nutomic.syncthingandroid.service;
 import static com.google.common.truth.Truth.assertThat;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.Manifest;
+import android.app.Application;
 import android.content.Context;
+import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
 import android.os.Looper;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -389,6 +393,91 @@ public class NetworkTrackerTest {
         List<NetworkState> snapshot = tracker.snapshot();
         assertThat(snapshot).hasSize(1);
         assertThat(snapshot.get(0).wifiSsid).isEqualTo("\"Home\"");
+    }
+
+    private static void location(boolean allowed, boolean on) {
+        Application app = ApplicationProvider.getApplicationContext();
+        if (allowed) {
+            shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        } else {
+            shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+        shadowOf(app.getSystemService(LocationManager.class)).setLocationEnabled(on);
+    }
+
+    /** A connected Wi-Fi whose name Android hid from the callback. */
+    private Network wifiWithHiddenName() {
+        Network wifi = ShadowNetwork.newInstance(9);
+        NetworkCapabilities caps = caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        shadowOf(caps).setTransportInfo(ShadowWifiInfo.newInstance());
+        connected(wifi, ConnectivityManager.TYPE_WIFI, caps);
+        callback().onCapabilitiesChanged(wifi, caps);
+        assertThat(tracker.snapshot().get(0).wifiSsid).isEqualTo(WifiManager.UNKNOWN_SSID);
+        return wifi;
+    }
+
+    // SPEC:run-conditions:R08 — from API 31 Android tells the name only to a callback, and tells it
+    // nothing new when location is allowed or turned on: a new callback has to ask.
+    @Test
+    public void hiddenWifiName_isAskedAgainOnceLocationIsAllowedAndOn() {
+        location(false, true);
+        tracker.start();
+        Network wifi = wifiWithHiddenName();
+        ConnectivityManager.NetworkCallback first = callback();
+
+        tracker.refreshHiddenWifiName();
+        assertThat(callback()).isSameInstanceAs(first);
+        location(true, false);
+        tracker.refreshHiddenWifiName();
+        assertThat(callback()).isSameInstanceAs(first);
+
+        location(true, true);
+        tracker.refreshHiddenWifiName();
+        // Exactly one callback is registered, a new one.
+        ConnectivityManager.NetworkCallback second = callback();
+        assertThat(second).isNotSameInstanceAs(first);
+        assertThat(tracker.snapshot()).hasSize(1);
+
+        // Android tells a new callback every connected network at once.
+        second.onAvailable(wifi);
+        second.onCapabilitiesChanged(wifi, namedWifi("Home"));
+        assertThat(tracker.snapshot().get(0).wifiSsid).isEqualTo("\"Home\"");
+
+        // The name is known: nothing to ask.
+        tracker.refreshHiddenWifiName();
+        assertThat(callback()).isSameInstanceAs(second);
+    }
+
+    // SPEC:run-conditions:R03 — a network lost before the callback is replaced stays lost while
+    // Android still lists it.
+    @Test
+    public void askingAgainForTheName_keepsLostNetworksLost() {
+        location(true, true);
+        tracker.start();
+        wifiWithHiddenName();
+        Network mobile = ShadowNetwork.newInstance(10);
+        connected(mobile, ConnectivityManager.TYPE_MOBILE, caps(NetworkCapabilities.TRANSPORT_CELLULAR));
+        callback().onLost(mobile);
+
+        ConnectivityManager.NetworkCallback first = callback();
+        tracker.refreshHiddenWifiName();
+        assertThat(callback()).isNotSameInstanceAs(first);
+        List<NetworkState> snapshot = tracker.snapshot();
+        assertThat(snapshot).hasSize(1);
+        assertThat(snapshot.get(0).kind).isEqualTo(Transport.WIFI);
+    }
+
+    // A tracker that is stopped, or was never started, registers nothing.
+    @Test
+    public void askingAgainForTheName_whenStopped_registersNothing() {
+        location(true, true);
+        tracker.refreshHiddenWifiName();
+        assertThat(shadowOf(cm).getNetworkCallbacks()).isEmpty();
+        tracker.start();
+        wifiWithHiddenName();
+        tracker.stop();
+        tracker.refreshHiddenWifiName();
+        assertThat(shadowOf(cm).getNetworkCallbacks()).isEmpty();
     }
 
     // SPEC:run-conditions:R04 — the name cache still forgets a network whose onLost was missed.

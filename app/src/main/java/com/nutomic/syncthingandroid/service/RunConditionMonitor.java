@@ -52,7 +52,7 @@ public class RunConditionMonitor {
     @Nullable private volatile DeviceConditions mEvaluating;
     /** The Run anyway / Pause / Follow rules choice the last evaluation saw. */
     private int mLastForceState = Integer.MIN_VALUE;
-    private final Runnable mReevaluate = this::updateShouldRunDecision;
+    private final Runnable mReevaluate = this::recheck;
     private final Runnable mHoldEnd = this::updateShouldRunDecision;
     private NetworkTracker mNetworkTracker;
     private boolean mShutdown = false;
@@ -322,7 +322,7 @@ public class RunConditionMonitor {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
-                updateShouldRunDecision();
+                recheck();
             }
         }
     }
@@ -431,6 +431,19 @@ public class RunConditionMonitor {
             LogV("UpdateShouldRunDecisionReceiver: onReceive");
             updateShouldRunDecision();
         }
+    }
+
+    /**
+     * Re-evaluates when no network callback asked for it: on screen on, after 15 minutes, when the
+     * app opens or location was just allowed. First asks Android again for a Wi-Fi name it hid;
+     * once the name is there, the callback re-evaluates again (spec R04, R08).
+     */
+    public void recheck() {
+        if (mShutdown) {
+            return;
+        }
+        mNetworkTracker.refreshHiddenWifiName();
+        updateShouldRunDecision();
     }
 
     /**

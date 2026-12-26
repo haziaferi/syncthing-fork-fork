@@ -1,7 +1,10 @@
 package com.nutomic.syncthingandroid.service;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -19,6 +22,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
+import androidx.core.content.ContextCompat;
+import androidx.core.location.LocationManagerCompat;
 
 import com.nutomic.syncthingandroid.service.DeviceConditions.Transport;
 
@@ -85,17 +90,7 @@ final class NetworkTracker {
             return;
         }
         mStarted = true;
-        mCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ? new Callback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO)
-                : new Callback();
-        try {
-            mConnectivityManager.registerNetworkCallback(new NetworkRequest.Builder().build(), mCallback);
-        } catch (RuntimeException e) {
-            // Android limits the callbacks per app. Without one, the screen-on and 15-minute
-            // re-checks still read the networks afresh through snapshot().
-            Log.e(TAG, "registerNetworkCallback failed", e);
-            mCallback = null;
-        }
+        mCallback = registerCallback();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             mDefaultCallback = new DefaultCallback();
             try {
@@ -106,6 +101,65 @@ final class NetworkTracker {
                 mDefaultCallback = null;
             }
         }
+    }
+
+    /** Registers a callback for every network, or returns null when Android refuses it. */
+    @Nullable
+    private ConnectivityManager.NetworkCallback registerCallback() {
+        ConnectivityManager.NetworkCallback callback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ? new Callback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO)
+                : new Callback();
+        try {
+            mConnectivityManager.registerNetworkCallback(new NetworkRequest.Builder().build(), callback);
+            return callback;
+        } catch (RuntimeException e) {
+            // Android limits the callbacks per app. Without one, the screen-on and 15-minute
+            // re-checks still read the networks afresh through snapshot().
+            Log.e(TAG, "registerNetworkCallback failed", e);
+            return null;
+        }
+    }
+
+    /**
+     * Asks Android again for a Wi-Fi name it hid, once location is allowed and on (R08). From API
+     * 31 the name comes only with the callback's capabilities, and Android does not send them
+     * again when location is allowed or turned on; a newly registered callback is told every
+     * connected network at once. Not for a change the callback itself reports: if the name stays
+     * hidden, each answer would ask again.
+     */
+    void refreshHiddenWifiName() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mCallback == null
+                || !isWifiNameHidden() || !canReadWifiName()) {
+            return;
+        }
+        // The new one first, so that a network lost in between is still reported.
+        ConnectivityManager.NetworkCallback previous = mCallback;
+        ConnectivityManager.NetworkCallback next = registerCallback();
+        if (next != null) {
+            mCallback = next;
+            unregister(previous);
+        }
+    }
+
+    /** Whether the callback delivered a Wi-Fi without its name. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private boolean isWifiNameHidden() {
+        synchronized (mNetworks) {
+            for (NetworkCapabilities caps : mNetworks.values()) {
+                WifiInfo info = wifiInfoFromCaps(caps);
+                if (info != null && (info.getSSID() == null || WifiManager.UNKNOWN_SSID.equals(info.getSSID()))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean canReadWifiName() {
+        LocationManager locationManager = (LocationManager) mContext.getSystemService(Context.LOCATION_SERVICE);
+        return locationManager != null && LocationManagerCompat.isLocationEnabled(locationManager)
+                && ContextCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION)
+                        == PackageManager.PERMISSION_GRANTED;
     }
 
     void stop() {

@@ -3,13 +3,17 @@ package com.nutomic.syncthingandroid.service;
 import static com.google.common.truth.Truth.assertThat;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.Manifest;
+import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
+import android.net.wifi.WifiInfo;
 import android.os.Looper;
 import android.os.PowerManager;
 
@@ -20,13 +24,16 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowNetwork;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.shadows.ShadowNetworkInfo;
+import org.robolectric.shadows.ShadowWifiInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -327,6 +334,90 @@ public class RunConditionMonitorTest {
         monitor.clearObjectHolds();
         wifiLost();
         assertThat(monitor.checkObjectSyncConditions(folder)).isFalse();
+    }
+
+    /** What the callback is told about the Wi-Fi; Android hides its name when ssid is null. */
+    private static NetworkCapabilities namedWifi(String ssid) {
+        NetworkCapabilities caps = ShadowNetworkCapabilities.newInstance();
+        shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+        WifiInfo info = ShadowWifiInfo.newInstance();
+        if (ssid != null) {
+            shadowOf(info).setSSID(ssid);
+        }
+        shadowOf(caps).setTransportInfo(info);
+        return caps;
+    }
+
+    /** Syncthing may run on the Wi-Fi "Home" only; it is connected, but location is off. */
+    private void onListedWifiWithoutLocation() {
+        prefs.edit()
+                .putBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, true)
+                .putStringSet(Constants.PREF_WIFI_SSID_WHITELIST, Collections.singleton("\"Home\""))
+                .commit();
+        Application app = (Application) context;
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        shadowOf(app.getSystemService(LocationManager.class)).setLocationEnabled(false);
+        wifiUp();
+        callback().onCapabilitiesChanged(WIFI, namedWifi(null));
+        idle();
+        assertThat(decisions).isEmpty();
+        assertThat(monitor.getLastDecision().reasons).contains(RunConditionEvaluator.Reason.LOCATION_UNAVAILABLE);
+    }
+
+    private void turnOnLocation() {
+        shadowOf(context.getSystemService(LocationManager.class)).setLocationEnabled(true);
+    }
+
+    /** Android tells a newly registered callback every connected network at once. */
+    private void answerNewCallback(ConnectivityManager.NetworkCallback previous) {
+        assertThat(callback()).isNotSameInstanceAs(previous);
+        callback().onCapabilitiesChanged(WIFI, namedWifi("Home"));
+        idle();
+    }
+
+    // SPEC:run-conditions:R08 — back in the app after turning location on, the Wi-Fi name is
+    // read again and Syncthing starts, with no change of the network itself.
+    @Test
+    public void locationTurnedOn_openingTheAppBringsTheWifiNameBack() throws Exception {
+        onListedWifiWithoutLocation();
+        ConnectivityManager.NetworkCallback before = callback();
+        turnOnLocation();
+
+        SyncthingService service = Robolectric.buildService(SyncthingService.class).get();
+        java.lang.reflect.Field field = SyncthingService.class.getDeclaredField("mRunConditionMonitor");
+        field.setAccessible(true);
+        field.set(service, monitor);
+        service.evaluateRunConditions();
+        answerNewCallback(before);
+        assertThat(decisions).containsExactly(true);
+    }
+
+    // SPEC:run-conditions:R04 — the screen-on and 15-minute re-checks ask again too.
+    @Test
+    public void locationTurnedOn_recheckBringsTheWifiNameBack() {
+        onListedWifiWithoutLocation();
+        ConnectivityManager.NetworkCallback before = callback();
+        turnOnLocation();
+        idleFor(TimeUnit.MINUTES.toMillis(15));
+        assertThat(callback()).isNotSameInstanceAs(before);
+
+        before = callback();
+        context.sendBroadcast(new Intent(Intent.ACTION_SCREEN_ON));
+        idle();
+        answerNewCallback(before);
+        assertThat(decisions).containsExactly(true);
+    }
+
+    // SPEC:run-conditions:R08 — a callback that again hides the name does not ask again by itself,
+    // or it would register callbacks without end.
+    @Test
+    public void nameStillHidden_theCallbackDoesNotAskAgain() {
+        onListedWifiWithoutLocation();
+        turnOnLocation();
+        ConnectivityManager.NetworkCallback before = callback();
+        before.onCapabilitiesChanged(WIFI, namedWifi(null));
+        idle();
+        assertThat(callback()).isSameInstanceAs(before);
     }
 
     // Every folder and device checked in one evaluation sees the conditions read at its start,
