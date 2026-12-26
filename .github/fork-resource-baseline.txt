@@ -9,11 +9,9 @@ colour-literal	app/src/main/res/drawable/fork_ic_shortcut_follow_rules.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_shortcut_pause.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_shortcut_run_anyway.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_state_fault.xml	1
-colour-literal	app/src/main/res/drawable/fork_ic_state_forced.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_state_paused.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_state_running.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_state_starting.xml	1
-colour-literal	app/src/main/res/drawable/fork_ic_state_syncing.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_widget_open.xml	1
 colour-literal	app/src/main/res/drawable/ic_monochrome.xml	3
 colour-literal	app/src/main/res/drawable/ic_monochrome_ui.xml	3

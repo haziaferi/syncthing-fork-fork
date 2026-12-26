@@ -121,7 +121,7 @@ class WidgetModelTest {
         val m = model(snapshot(RunState.PAUSED_BY_YOU))
         assertThat(m.word).isEqualTo("Paused by you")
         assertThat(m.line).isEqualTo("You chose Pause")
-        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_forced)
+        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_paused_by_you)
         assertThat(m.tint).isEqualTo(WidgetTint.PRIMARY)
         assertThat(m.action).isEqualTo(StateAction.FOLLOW_RULES)
     }
@@ -133,7 +133,7 @@ class WidgetModelTest {
         val m = model(snapshot(RunState.RUNNING_ANYWAY, completion = 42, decision = decision))
         assertThat(m.word).isEqualTo("Running anyway")
         assertThat(m.line).isEqualTo("You chose Run anyway")
-        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_forced)
+        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_running_anyway)
         assertThat(m.tint).isEqualTo(WidgetTint.PRIMARY)
         assertThat(m.action).isEqualTo(StateAction.FOLLOW_RULES)
     }

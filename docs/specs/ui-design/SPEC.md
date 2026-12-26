@@ -196,9 +196,10 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 | State | Icon (`Icons.Outlined`) | Colour role |
 |---|---|---|
 | running, up to date | `Icons.Outlined.CheckCircle` | primary |
-| syncing | `Icons.Outlined.Sync` | primary |
+| syncing | `Icons.Outlined.SwapHorizontalCircle` | primary |
 | paused by your rules | `Icons.Outlined.PauseCircle` | muted |
-| running anyway, paused by you | `Icons.Outlined.BackHand` | primary |
+| running anyway | `Icons.Outlined.PlayCircle` | primary |
+| paused by you | `Icons.Outlined.BackHand` | primary |
 | needs attention (an action the user can take, no fault) | `Icons.Outlined.Info` | warning |
 | fault | `Icons.Outlined.ErrorOutline` | error |
 | starting | `Icons.Outlined.HourglassEmpty` | muted |
@@ -207,7 +208,9 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 
 **Acceptance:** On each glance surface and Status, every state carries its icon and word, and TalkBack reads the word.
 
-**Since:** 2026-12-26 · owner · icon colour and word on a bar filled with primary
+**Not:** One hand for "running anyway" and "paused by you": where no word is drawn, opposite states look the same. `Sync` for syncing: on the Folders toolbar it is the "Rescan all" button in a mirror.
+
+**Since:** 2026-12-26 · owner · an icon of its own for each state; icon colour and word on a bar filled with primary
 
 ### D-R07 · Typography
 
@@ -287,7 +290,7 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 
 ### D-R11 · Icons
 
-**Rule:** Icons are Material Icons, outlined, from `material-icons-extended`, as vectors. Emoji and symbol characters never carry meaning in the UI. PNG icons are replaced by vectors when their screen is reworked; the notification icon becomes a vector.
+**Rule:** Icons are Material Icons, outlined, from `material-icons-extended`, as vectors; a control focused by D-pad may show its solid form. Emoji and symbol characters never carry meaning in the UI. PNG icons are replaced by vectors when their screen is reworked; the notification icon becomes a vector.
 
 **Evidence:** On 2026-11-25, 148 PNGs beside 46 vectors under `res/drawable*`; emoji in `backup_password_*` strings (`strings.xml:638-642`).
 
@@ -295,7 +298,7 @@ Before this spec the app had grown two visual systems: Compose screens on Materi
 
 **Not:** Material Symbols: adds assets the existing set already covers.
 
-**Since:** 2026-11-25 · owner · agreed rewording
+**Since:** 2026-12-26 · owner · solid form for a focused control
 
 ## 3. Navigation and structure
 

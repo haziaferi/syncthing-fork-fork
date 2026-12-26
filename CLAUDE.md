@@ -52,7 +52,8 @@ unchanged, so upstream syncs stay clean.
   only while it differs from upstream's in capitals alone. If upstream renames or drops one of
   the overridden names, delete the fork's override too.
 - In a sync conflict in `widget_toolbar.xml` or the toolbar menus, keep the fork's `forkRunState`
-  view, `app:popupTheme` and the tint lines; `ToolbarContrastTest` checks them.
+  view, `app:popupTheme`, its `fork_btn_add_…` icons and the tint lines; `ToolbarContrastTest`
+  checks them.
 
 ### Which merge method
 

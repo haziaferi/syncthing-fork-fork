@@ -56,12 +56,11 @@ class ToolbarContrastTest {
     private fun fill(toolbar: Toolbar): Int = (toolbar.background as ColorDrawable).color
 
     private fun mostOpaquePixel(icon: Drawable): Int {
-        val size = 96
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        icon.setBounds(0, 0, size, size)
+        val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, ICON_PX, ICON_PX)
         icon.draw(Canvas(bitmap))
-        val pixels = IntArray(size * size)
-        bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+        val pixels = IntArray(ICON_PX * ICON_PX)
+        bitmap.getPixels(pixels, 0, ICON_PX, 0, 0, ICON_PX, ICON_PX)
         return pixels.maxBy { it ushr 24 }
     }
 
@@ -129,9 +128,31 @@ class ToolbarContrastTest {
     @Config(qualifiers = "night")
     fun webView_icons_night() = checkMenu(R.menu.webview_options)
 
+    /** Which pixels of a 96 x 96 drawing of [icon] are more than half opaque. */
+    private fun shape(icon: Drawable): BooleanArray {
+        val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, ICON_PX, ICON_PX)
+        icon.draw(Canvas(bitmap))
+        val pixels = IntArray(ICON_PX * ICON_PX)
+        bitmap.getPixels(pixels, 0, ICON_PX, 0, 0, ICON_PX, ICON_PX)
+        return BooleanArray(pixels.size) { pixels[it] ushr 24 > 127 }
+    }
+
+    /** The part of two shapes drawn in only one of them: 0 for the same shape, 1 for no overlap. */
+    private fun difference(a: BooleanArray, b: BooleanArray): Double =
+        a.indices.count { a[it] != b[it] }.toDouble() / a.indices.count { a[it] || b[it] }
+
+    /** The left, top, right and bottom edge of [shape], in pixels. */
+    private fun edges(shape: BooleanArray): List<Int> {
+        val drawn = shape.indices.filter { shape[it] }
+        val x = drawn.map { it % ICON_PX }
+        val y = drawn.map { it / ICON_PX }
+        return listOf(x.min(), y.min(), x.max(), y.max())
+    }
+
     /**
-     * D-pad focus: the toolbar's focus highlight is only 1.1:1, so the add icons show it themselves,
-     * by a colour as far from the icon at rest as an icon has to be from its background.
+     * D-pad focus: the toolbar's focus highlight is only 1.1:1, so the add icons show it themselves.
+     * They turn solid in the same colour: a dimmer colour would read as a button that is off.
      */
     private fun checkAddIconsShowFocus() {
         val toolbar = toolbar()
@@ -141,10 +162,18 @@ class ToolbarContrastTest {
             val item = toolbar.menu.findItem(id)
             val icon = item.icon!!
             icon.state = states.getValue("at rest")
-            val atRest = drawnColour(icon)
+            val atRest = shape(icon)
+            val colour = drawnColour(icon)
             icon.state = states.getValue("focused")
-            assertWithMessage("\"${item.title}\" focused against at rest")
-                .that(Contrast.ratio(drawnColour(icon), atRest)).isAtLeast(3.0)
+            val focused = shape(icon)
+            assertWithMessage("\"${item.title}\" focused: part of the icon that changes")
+                .that(difference(focused, atRest)).isAtLeast(0.15)
+            // Two pixels are half a dp: an edge further off makes the icon twitch as focus moves.
+            for ((edge, edgeAtRest) in edges(focused).zip(edges(atRest))) {
+                assertWithMessage("\"${item.title}\" focused: an edge of the icon").that(edge.toDouble())
+                    .isWithin(2.0).of(edgeAtRest.toDouble())
+            }
+            assertWithMessage("\"${item.title}\" focused: colour").that(drawnColour(icon)).isEqualTo(colour)
         }
     }
 
@@ -198,6 +227,31 @@ class ToolbarContrastTest {
     @Config(qualifiers = "night")
     fun runState_icon_night() = checkRunState()
 
+    /**
+     * No word is drawn beside the icon here, so the icon alone has to tell one state from another,
+     * and from the button for rescanning on the same bar, seen in a mirror too.
+     */
+    // SPEC:ui-design:R06
+    @Test
+    fun runState_icons_doNotLookAlike() {
+        val toolbar = toolbar()
+        val view = toolbar.findViewById<ImageView>(R.id.forkRunState)
+        val shapes = RunState.entries.associate { state ->
+            ToolbarRunState.show(view, RunSnapshot(true, state, null, -1, 0))
+            state.name to shape(view.drawable)
+        }
+        toolbar.inflateMenu(R.menu.folder_list)
+        val rescan = shape(toolbar.menu.findItem(R.id.rescan_all).icon!!)
+        val mirrored = BooleanArray(rescan.size) { rescan[it - it % ICON_PX + ICON_PX - 1 - it % ICON_PX] }
+        val others = shapes + mapOf("the rescan button" to rescan, "the rescan button mirrored" to mirrored)
+        for ((state, icon) in shapes) {
+            for ((other, otherIcon) in others) {
+                if (other == state) continue
+                assertWithMessage("$state against $other").that(difference(icon, otherIcon)).isAtLeast(0.10)
+            }
+        }
+    }
+
     private fun checkSyncRing() {
         val toolbar = toolbar()
         val ring = toolbar.findViewById<ProgressBar>(R.id.pbTotalSyncComplete)
@@ -250,4 +304,8 @@ class ToolbarContrastTest {
     @Test
     @Config(qualifiers = "night")
     fun overflowMenu_text_night() = checkOverflowText()
+
+    private companion object {
+        const val ICON_PX = 96
+    }
 }

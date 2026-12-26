@@ -48,10 +48,8 @@
     <color name="fork_tertiary_fixed_dim">#5b4f71</color>
     <color name="fork_on_tertiary_fixed">#ffffff</color>
     <color name="fork_on_tertiary_fixed_variant">#ffffff</color>
-    <!-- XML toolbar (SPEC:ui-design:R36). A focused add icon keeps 3:1 against the bar and against the
-         icon at rest. The sync ring's track is this tint on upstream's half-transparent black ring:
-         untinted, the filled part has 2.96:1 on it at night. -->
-    <color name="fork_toolbar_focused_icon">#4a99d1</color>
+    <!-- The track of the toolbar's sync ring: this tint on upstream's half-transparent black ring.
+         Untinted, the filled part has 2.96:1 on it at night (SPEC:ui-design:R36). -->
     <color name="fork_sync_ring_track">#f0000000</color>
     <!-- Home-screen widget (SPEC:ui-design:R04): surface is surfaceContainer, the rest the text and icon roles. -->
     <color name="fork_widget_surface">#eaedf2</color>
