@@ -405,5 +405,16 @@ class CountLiteralsTest(unittest.TestCase):
         })
 
 
+class BuildStepsTest(unittest.TestCase):
+    """`Build / Build Debug` is the only required check, and common-build.yaml is upstream's file."""
+
+    def test_the_required_build_still_runs_lint_and_unit_tests(self):
+        root = Path(__file__).resolve().parents[2]
+        lines = (root / ".github/workflows/common-build.yaml").read_text(encoding="utf-8").splitlines()
+        commands = [line for line in lines if "gradlew" in line and not line.lstrip().startswith("#")]
+        for task in (" lint", " testDebugUnitTest ", " assemble"):
+            self.assertTrue(any(task in line for line in commands), "no gradlew call runs" + task)
+
+
 if __name__ == "__main__":
     unittest.main()
