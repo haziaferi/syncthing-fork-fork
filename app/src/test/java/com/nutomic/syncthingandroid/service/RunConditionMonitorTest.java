@@ -27,6 +27,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowApplication;
 import org.robolectric.shadows.ShadowNetwork;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.shadows.ShadowNetworkInfo;
@@ -364,6 +365,7 @@ public class RunConditionMonitorTest {
         assertThat(monitor.getLastDecision().reasons).contains(RunConditionEvaluator.Reason.LOCATION_UNAVAILABLE);
     }
 
+    /** Location goes on. The broadcast about it arrives with the next {@link #idle()}. */
     private void turnOnLocation() {
         shadowOf(context.getSystemService(LocationManager.class)).setLocationEnabled(true);
     }
@@ -388,6 +390,35 @@ public class RunConditionMonitorTest {
         service.evaluateRunConditions();
         answerNewCallback(before);
         assertThat(decisions).containsExactly(true);
+    }
+
+    // SPEC:run-conditions:R08 — location turned on from the quick settings, which leaves the app
+    // open and the network as it is: Android's broadcast alone brings the name back.
+    @Test
+    public void locationTurnedOn_theBroadcastBringsTheWifiNameBack() {
+        onListedWifiWithoutLocation();
+        ConnectivityManager.NetworkCallback before = callback();
+        turnOnLocation();
+        idle();
+        answerNewCallback(before);
+        assertThat(decisions).containsExactly(true);
+    }
+
+    private int locationReceivers() {
+        int count = 0;
+        for (ShadowApplication.Wrapper w : shadowOf((Application) context).getRegisteredReceivers()) {
+            if (w.getIntentFilter().hasAction(LocationManager.MODE_CHANGED_ACTION)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Test
+    public void shutdown_unregistersTheLocationReceiver() {
+        assertThat(locationReceivers()).isEqualTo(1);
+        monitor.shutdown();
+        assertThat(locationReceivers()).isEqualTo(0);
     }
 
     // SPEC:run-conditions:R08 — location was just allowed for the Wi-Fi list, and the screen asks
@@ -424,8 +455,10 @@ public class RunConditionMonitorTest {
     @Test
     public void locationTurnedOn_recheckBringsTheWifiNameBack() {
         onListedWifiWithoutLocation();
-        ConnectivityManager.NetworkCallback before = callback();
         turnOnLocation();
+        idle();
+        // The name is still hidden after the broadcast.
+        ConnectivityManager.NetworkCallback before = callback();
         idleFor(TimeUnit.MINUTES.toMillis(15));
         assertThat(callback()).isNotSameInstanceAs(before);
 
@@ -442,6 +475,7 @@ public class RunConditionMonitorTest {
     public void nameStillHidden_theCallbackDoesNotAskAgain() {
         onListedWifiWithoutLocation();
         turnOnLocation();
+        idle();
         ConnectivityManager.NetworkCallback before = callback();
         before.onCapabilitiesChanged(WIFI, namedWifi(null));
         idle();
