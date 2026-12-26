@@ -80,11 +80,14 @@ object BackupOverdue {
         val enabled = AutoBackupPrefs.isEnabled(prefs)
         val pendingChangeAt = AutoBackupScheduler.pendingChangeAt(context)
         val now = clock.nowMillis()
+        // A success from the future was recorded while the clock was ahead; counting from it
+        // would hold the notification back until a week after that date.
+        val countFrom = if (lastSuccess > now) 0L else lastSuccess
         val manager = context.getSystemService(NotificationManager::class.java)
         val jobs = context.getSystemService(JobScheduler::class.java)
-        if (!due(enabled, lastSuccess, pendingChangeAt, now)) {
+        if (!due(enabled, countFrom, pendingChangeAt, now)) {
             manager.cancel(NOTIFICATION_ID)
-            val at = dueAt(enabled, lastSuccess, pendingChangeAt)
+            val at = dueAt(enabled, countFrom, pendingChangeAt)
             if (at == null) jobs.cancel(CHECK_JOB_ID) else scheduleCheck(context, jobs, at, now)
             return
         }
