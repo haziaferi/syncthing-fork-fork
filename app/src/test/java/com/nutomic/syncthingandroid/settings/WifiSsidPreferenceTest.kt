@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +24,8 @@ import com.nutomic.syncthingandroid.permissions.PermissionPrompt
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.SyncthingService
 import com.nutomic.syncthingandroid.util.LocalActivityScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import me.zhanghai.compose.preference.Preferences
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import org.junit.Before
 import org.junit.Test
@@ -321,5 +324,35 @@ class WifiSsidPreferenceTest {
         choose(activity)
         assertThat(asked(activity)).isNull()
         assertThat(dialogWords()).contains("Home")
+    }
+
+    /** The Wi-Fi networks row alone, made again when Android recreates the screen. */
+    class Screen : ComponentActivity() {
+        lateinit var flow: MutableStateFlow<Preferences>
+        /** The settings as they were before the row was shown. */
+        lateinit var stored: Preferences
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            flow = createPreferenceFlow(PreferenceManager.getDefaultSharedPreferences(this), lifecycleScope)
+            stored = flow.value
+            setContent {
+                ProvidePreferenceLocals(flow = flow) {
+                    WifiSsidPreference(enabled = true, setPendingEvaluation = {})
+                }
+            }
+        }
+    }
+
+    /** The late report of a needless save could undo the change the user makes right after. */
+    @Test
+    fun opening_withNothingChanged_savesNothing() {
+        PreferenceManager.getDefaultSharedPreferences(app).edit()
+            .putStringSet(Constants.PREF_KNOWN_WIFI_SSIDS, setOf("Home")).commit()
+        val screen = Robolectric.buildActivity(Screen::class.java).setup().get()
+        ComposeTree.settle()
+        assertThat(ComposeTree.words(screen.window))
+            .contains(app.getString(R.string.specify_wifi_ssid_whitelist))
+        assertThat(screen.flow.value).isSameInstanceAs(screen.stored)
     }
 }
