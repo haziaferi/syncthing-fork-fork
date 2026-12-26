@@ -20,6 +20,9 @@ import android.os.PowerManager;
 import androidx.preference.PreferenceManager;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.nutomic.syncthingandroid.runstate.RunReasons;
+import com.nutomic.syncthingandroid.runstate.RunState;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -412,6 +415,55 @@ public class RunConditionMonitorTest {
         service.onStartCommand(refresh, 0, 2);
         answerNewCallback(before);
         assertThat(decisions).containsExactly(true);
+    }
+
+    // SPEC:ui-design:R21 — the list was set up with location allowed only while the app is open.
+    // Once the app leaves the screen, Android reports the same Wi-Fi without its name: Syncthing
+    // stops, and location, which is on, must not be blamed for being off.
+    @Test
+    public void allowedOnlyWhileOpen_appLeavesTheScreen_doesNotBlameLocationBeingOff() {
+        prefs.edit()
+                .putBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, true)
+                .putStringSet(Constants.PREF_WIFI_SSID_WHITELIST, Collections.singleton("\"Home\""))
+                .commit();
+        Application app = (Application) context;
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+        turnOnLocation();
+        wifiUp();
+        callback().onCapabilitiesChanged(WIFI, namedWifi("Home"));
+        idle();
+        assertThat(decisions).containsExactly(true);
+
+        callback().onCapabilitiesChanged(WIFI, namedWifi(null));
+        idleFor(11_000);
+        assertThat(decisions).containsExactly(true, false).inOrder();
+        RunConditionEvaluator.Decision decision = monitor.getLastDecision();
+        List<String> shown = new ArrayList<>();
+        for (RunConditionEvaluator.Reason reason : RunReasons.INSTANCE.shown(decision, RunState.PAUSED_BY_RULES)) {
+            shown.add(RunReasons.INSTANCE.longText(context.getResources(), reason, decision));
+        }
+        assertThat(shown).containsExactly("You run Syncthing on selected Wi-Fi networks only, and Android hides "
+                + "the Wi-Fi name while the app isn't open. To change that, allow location all the time.");
+    }
+
+    // SPEC:ui-design:R21 — with location allowed all the time, a name that is still hidden (the
+    // network was not read again yet) has another cause than the app being closed.
+    @Test
+    public void allowedAllTheTime_nameStillHidden_doesNotBlameTheClosedApp() {
+        prefs.edit()
+                .putBoolean(Constants.PREF_USE_WIFI_SSID_WHITELIST, true)
+                .putStringSet(Constants.PREF_WIFI_SSID_WHITELIST, Collections.singleton("\"Home\""))
+                .commit();
+        shadowOf((Application) context).grantPermissions(
+                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+        turnOnLocation();
+        wifiUp();
+        callback().onCapabilitiesChanged(WIFI, namedWifi(null));
+        idle();
+        assertThat(monitor.getLastDecision().reasons).contains(RunConditionEvaluator.Reason.LOCATION_UNAVAILABLE);
+        assertThat(monitor.getLastDecision().reasons)
+                .doesNotContain(RunConditionEvaluator.Reason.LOCATION_ONLY_WHILE_OPEN);
     }
 
     private static void set(SyncthingService service, String name, Object value) throws Exception {

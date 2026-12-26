@@ -657,7 +657,8 @@ public class RunConditionMonitor {
         DeviceConditions.Builder builder = new DeviceConditions.Builder()
                 .charging(isCharging(context, verbose))
                 .powerSaving(isPowerSaving(context))
-                .masterSyncEnabled(ContentResolver.getMasterSyncAutomatically());
+                .masterSyncEnabled(ContentResolver.getMasterSyncAutomatically())
+                .locationOnlyWhileOpen(tracker.canReadWifiNameOnlyWhileOpen());
         // DO NOT RELEASE WITH A LOG LINE PRINTING THE SSID.
         NetworkSnapshot.fill(builder, tracker.snapshot());
         return builder.build();

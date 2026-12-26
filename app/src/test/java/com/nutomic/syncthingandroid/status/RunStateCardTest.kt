@@ -83,6 +83,17 @@ class RunStateCardTest {
         assertThat(res.getString(m.reasonAction!!)).isEqualTo("Turn on location")
     }
 
+    // SPEC:ui-design:R21
+    @Test
+    fun locationOnlyWhileOpen_info_warning_openSettings() {
+        val decision = Decision(false, listOf(Reason.LOCATION_ONLY_WHILE_OPEN), false, 0)
+        val m = RunStateCards.of(res, snapshot(RunState.PAUSED_BY_RULES, decision))
+        assertThat(m.icon).isEqualTo(Icons.Outlined.Info)
+        assertThat(m.colourRole).isEqualTo(StateColour.WARNING)
+        assertThat(m.oneLine).isEqualTo("Paused by your rules · Location allowed only while the app is open")
+        assertThat(res.getString(m.reasonAction!!)).isEqualTo("Open settings")
+    }
+
     // SPEC:ui-design:R23
     @Test
     fun pausedByYou_noDecision_showsYourChoice() {

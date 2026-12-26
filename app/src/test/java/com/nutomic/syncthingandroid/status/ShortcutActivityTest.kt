@@ -3,6 +3,7 @@ package com.nutomic.syncthingandroid.status
 import android.Manifest
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
@@ -200,6 +201,23 @@ class ShortcutActivityTest {
         }
         assertThat(force()).isEqualTo(-1)
         assertThat(shadowOf(app).nextStartedService).isNull()
+    }
+
+    /** Left out in onboarding, which the launcher icon then skips too (OnboardingOptionalPermissionTest). */
+    // SPEC:ui-design:R44
+    @Test
+    fun notificationsAndLocalNetworkLeftOut_theShortcutsWork() {
+        finishOnboarding()
+        val optional = arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.ACCESS_LOCAL_NETWORK)
+        shadowOf(app).denyPermissions(*optional)
+        val choices = app.getSharedPreferences("permission_prompt", Context.MODE_PRIVATE)
+        choices.edit().putBoolean("declined_" + optional[0], true).commit()
+        assertThat(shadowOf(launch("state_PAUSE")).nextStartedActivity.component)
+            .isEqualTo(ComponentName(app, OnboardingActivity::class.java))
+
+        choices.edit().putBoolean("declined_" + optional[1], true).commit()
+        assertThat(shadowOf(launch("state_PAUSE")).nextStartedActivity).isNull()
+        assertThat(force()).isEqualTo(Constants.BTNSTATE_FORCE_STOP)
     }
 
     // SPEC:ui-design:R27
