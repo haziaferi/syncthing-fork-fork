@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Upstream's English strings in sentence case (SPEC:ui-design:R17), under upstream's own names, so
+     that its translations stay (SPEC:ui-design:R41). minSdk is 23, so values-v23 always wins over
+     upstream's values/strings.xml, and a language folder such as values-de wins over both. Only a
+     change of capitals belongs here: other wording needs a new key in values/strings_fork.xml. -->
+<resources>
+    <string name="run_conditions_title">Run conditions</string>
+    <string name="category_user_interface">User interface</string>
+    <string name="category_syncthing_options">Syncthing options</string>
+</resources>

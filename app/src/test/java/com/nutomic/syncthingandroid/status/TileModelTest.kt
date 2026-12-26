@@ -70,7 +70,7 @@ class TileModelTest {
         val m = model(RunState.RUNNING_ANYWAY)
         assertThat(m.subtitle).isEqualTo("Follow rules")
         assertThat(m.state).isEqualTo(Tile.STATE_ACTIVE)
-        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_forced)
+        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_running_anyway)
         assertThat(m.action).isEqualTo(StateAction.FOLLOW_RULES)
     }
 
@@ -93,7 +93,7 @@ class TileModelTest {
         assertThat(m.label).isEqualTo("Paused by you")
         assertThat(m.subtitle).isEqualTo("Follow rules")
         assertThat(m.state).isEqualTo(Tile.STATE_INACTIVE)
-        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_forced)
+        assertThat(m.icon).isEqualTo(R.drawable.fork_ic_state_paused_by_you)
         assertThat(m.action).isEqualTo(StateAction.FOLLOW_RULES)
         assertThat(m.opensApp).isFalse()
     }

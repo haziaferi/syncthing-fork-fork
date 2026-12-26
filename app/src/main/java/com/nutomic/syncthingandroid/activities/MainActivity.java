@@ -18,7 +18,6 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -47,6 +46,7 @@ import com.nutomic.syncthingandroid.fragments.DeviceListFragment;
 import com.nutomic.syncthingandroid.fragments.DrawerFragment;
 import com.nutomic.syncthingandroid.fragments.FolderListFragment;
 import com.nutomic.syncthingandroid.status.ForkStatusFragment;
+import com.nutomic.syncthingandroid.status.ToolbarRunState;
 import com.nutomic.syncthingandroid.model.Device;
 import com.nutomic.syncthingandroid.onboarding.OnboardingActivity;
 import com.nutomic.syncthingandroid.service.AppPrefs;
@@ -159,16 +159,6 @@ public class MainActivity extends SyncthingActivity
             showStatusIfAsked();
         }
 
-        // Update status light indicating if syncthing is running.
-        Button btnDisabled = (Button) findViewById(R.id.btnDisabled);
-        Button btnStarting = (Button) findViewById(R.id.btnStarting);
-        Button btnActive = (Button) findViewById(R.id.btnActive);
-        if (btnDisabled != null && btnStarting != null && btnActive != null) {
-            btnActive.setVisibility(currentState == SyncthingService.State.ACTIVE ? View.VISIBLE : View.GONE);
-            btnStarting.setVisibility(currentState == SyncthingService.State.STARTING ? View.VISIBLE : View.GONE);
-            btnDisabled.setVisibility(currentState != SyncthingService.State.ACTIVE && currentState != SyncthingService.State.STARTING ? View.VISIBLE : View.GONE);
-        }
-
         switch (currentState) {
             case ACTIVE:
                 // Check if the usage reporting minimum delay passed by.
@@ -221,6 +211,7 @@ public class MainActivity extends SyncthingActivity
         setContentView(R.layout.activity_main);
         mDrawerLayout = findViewById(R.id.drawer_layout);
         mViewPager = findViewById(R.id.pager);
+        ToolbarRunState.follow(this, findViewById(R.id.forkRunState));
         
         // Initialize the exit FloatingActionButton
         mExitFab = findViewById(R.id.fabExit);

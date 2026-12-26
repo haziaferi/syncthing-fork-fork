@@ -14,7 +14,8 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PauseCircle
-import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.SwapHorizontalCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -159,9 +160,10 @@ object RunStateCards {
     /** The R06 icon and colour role of a state. */
     private fun look(state: RunState): Pair<ImageVector, StateColour> = when (state) {
         RunState.RUNNING -> Icons.Outlined.CheckCircle to StateColour.PRIMARY
-        RunState.SYNCING -> Icons.Outlined.Sync to StateColour.PRIMARY
+        RunState.SYNCING -> Icons.Outlined.SwapHorizontalCircle to StateColour.PRIMARY
         RunState.PAUSED_BY_RULES -> Icons.Outlined.PauseCircle to StateColour.MUTED
-        RunState.RUNNING_ANYWAY, RunState.PAUSED_BY_YOU -> Icons.Outlined.BackHand to StateColour.PRIMARY
+        RunState.RUNNING_ANYWAY -> Icons.Outlined.PlayCircle to StateColour.PRIMARY
+        RunState.PAUSED_BY_YOU -> Icons.Outlined.BackHand to StateColour.PRIMARY
         RunState.STARTING -> Icons.Outlined.HourglassEmpty to StateColour.MUTED
         RunState.STOPPED -> Icons.Outlined.ErrorOutline to StateColour.ERROR
     }

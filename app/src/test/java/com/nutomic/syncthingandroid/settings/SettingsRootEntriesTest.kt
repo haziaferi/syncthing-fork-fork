@@ -72,4 +72,52 @@ class SettingsRootEntriesTest {
             .isEqualTo(R.string.fork_settings_syncthing_options_summary)
         assertThat(RootEntry.ABOUT.summary(false)).isEqualTo(R.string.fork_settings_about_summary)
     }
+
+    // SPEC:ui-design:R15, SPEC:ui-design:R17
+    @Test
+    @Config(qualifiers = "en")
+    fun titles_areR15sWords_inSentenceCase() {
+        assertThat(RootEntry.entries.map { context.getString(it.title) }).containsExactly(
+            "Run conditions", "Backup and restore", "User interface", "Behaviour",
+            "Syncthing options", "Troubleshooting", "Experimental", "About",
+        ).inOrder()
+    }
+
+    // SPEC:ui-design:R15, SPEC:ui-design:R41
+    @Test
+    @Config(qualifiers = "it")
+    fun titles_italian() {
+        assertThat(RootEntry.entries.map { context.getString(it.title) }).containsExactly(
+            "Condizioni di funzionamento", "Backup e ripristino", "Interfaccia utente", "Comportamento",
+            "Opzioni di Syncthing", "Risoluzione problemi", "Sperimentale", "Info",
+        ).inOrder()
+    }
+
+    /** The screen a row opens and the text that names its path use upstream's name for it. */
+    private fun checkRowsMatchTheirScreens() {
+        val screens = mapOf(
+            RootEntry.RUN_CONDITIONS to R.string.run_conditions_title,
+            RootEntry.USER_INTERFACE to R.string.category_user_interface,
+            RootEntry.SYNCTHING_OPTIONS to R.string.category_syncthing_options,
+        )
+        for ((entry, screen) in screens) {
+            assertWithMessage("$entry").that(context.getString(entry.title)).isEqualTo(context.getString(screen))
+        }
+    }
+
+    // SPEC:ui-design:R15
+    @Test
+    @Config(qualifiers = "en")
+    fun rows_matchTheirScreens() = checkRowsMatchTheirScreens()
+
+    // SPEC:ui-design:R15
+    @Test
+    @Config(qualifiers = "de")
+    fun rows_matchTheirScreens_andKeepUpstreamsTranslation() {
+        checkRowsMatchTheirScreens()
+        assertThat(context.getString(RootEntry.RUN_CONDITIONS.title)).isEqualTo("Ausf\u00fchrungsbedingungen")
+        assertWithMessage("the hint about local discovery names the row")
+            .that(context.getString(R.string.local_discovery_disabled))
+            .contains(context.getString(RootEntry.SYNCTHING_OPTIONS.title))
+    }
 }
