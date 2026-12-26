@@ -29,6 +29,7 @@ import com.nutomic.syncthingandroid.service.DeviceConditions.Transport;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -45,6 +46,12 @@ import java.util.Set;
 final class NetworkTracker {
 
     private static final String TAG = "NetworkTracker";
+
+    /**
+     * Stands for networks Android refuses to say anything about. Something may be connected, so it
+     * must not read as flight mode (R07), and no condition allows a network of an unknown kind.
+     */
+    private static final NetworkState UNKNOWN = new NetworkState(Transport.OTHER, false, false, true, true, false, null);
 
     interface Listener {
         /** Called on the main thread after any network appeared, changed or was lost. */
@@ -189,7 +196,7 @@ final class NetworkTracker {
             all = mConnectivityManager.getAllNetworks();
         } catch (RuntimeException e) {
             Log.w(TAG, "getAllNetworks failed", e);
-            all = new Network[0];
+            return Collections.singletonList(UNKNOWN);
         }
         Map<Network, NetworkCapabilities> fromCallback;
         Set<Network> lost;
@@ -280,7 +287,8 @@ final class NetworkTracker {
      * A network whose capabilities Android refuses, read from {@link NetworkInfo}: its kind and
      * roaming. What that does not say is taken as the stricter answer, so that Syncthing does not
      * use data the user disallowed: not validated, and metered unless Android calls the default
-     * network unmetered. Null for a VPN, for a network that is gone, or when this fails too.
+     * network unmetered. Null for a VPN or for a network that is gone, {@link #UNKNOWN} when this
+     * fails too.
      */
     @Nullable
     @SuppressWarnings("deprecation")
@@ -292,7 +300,7 @@ final class NetworkTracker {
             metered = !isDefault || mConnectivityManager.isActiveNetworkMetered();
         } catch (RuntimeException e) {
             Log.w(TAG, "getNetworkInfo failed", e);
-            return null;
+            return UNKNOWN;
         }
         if (info == null || info.getType() == ConnectivityManager.TYPE_VPN) {
             return null;

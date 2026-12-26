@@ -4,6 +4,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -11,6 +12,7 @@ import android.net.NetworkInfo;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 
+import androidx.preference.PreferenceManager;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.nutomic.syncthingandroid.service.DeviceConditions.Transport;
@@ -44,6 +46,7 @@ public class NetworkTrackerRefusedTest {
     /** Throws from the calls a test names. */
     @Implements(ConnectivityManager.class)
     public static class RefusingConnectivityManager extends ShadowConnectivityManager {
+        static boolean refuseAllNetworks;
         static boolean refuseCapabilities;
         static boolean refuseActiveNetwork;
         static boolean refuseNetworkInfo;
@@ -53,6 +56,13 @@ public class NetworkTrackerRefusedTest {
             if (refuse) {
                 throw new SecurityException("Package android does not belong to 10123");
             }
+        }
+
+        @Implementation
+        @Override
+        protected Network[] getAllNetworks() {
+            check(refuseAllNetworks);
+            return super.getAllNetworks();
         }
 
         @Implementation
@@ -89,6 +99,7 @@ public class NetworkTrackerRefusedTest {
 
     @Before
     public void setUp() {
+        RefusingConnectivityManager.refuseAllNetworks = false;
         RefusingConnectivityManager.refuseCapabilities = false;
         RefusingConnectivityManager.refuseActiveNetwork = false;
         RefusingConnectivityManager.refuseNetworkInfo = false;
@@ -193,12 +204,48 @@ public class NetworkTrackerRefusedTest {
         assertThat(snapshot.get(0).metered).isFalse();
     }
 
-    // SPEC:run-conditions:R05
+    /** Whether Syncthing runs when the user allows it without a network, and on none. */
+    private boolean runsWithoutANetwork() {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        prefs.edit().clear()
+                .putBoolean(Constants.PREF_RUN_ON_WIFI, false)
+                .putBoolean(Constants.PREF_RUN_IN_FLIGHT_MODE, true)
+                .commit();
+        DeviceConditions.Builder b = new DeviceConditions.Builder();
+        NetworkSnapshot.fill(b, tracker.snapshot());
+        return RunConditionEvaluator.decide(prefs, b.build(), 0, true).shouldRun;
+    }
+
+    // SPEC:run-conditions:R07 — flight mode means no physical network is connected. One that
+    // Android lists but says nothing about is connected, and may be mobile data.
     @Test
-    public void everythingRefused_leavesTheNetworkOut() {
-        wifi();
+    public void everythingRefused_isNotFlightMode() {
+        assertThat(runsWithoutANetwork()).isTrue();
+
+        connected(ConnectivityManager.TYPE_MOBILE, caps(NetworkCapabilities.TRANSPORT_CELLULAR));
+        makeActive(ConnectivityManager.TYPE_MOBILE);
         RefusingConnectivityManager.refuseCapabilities = true;
         RefusingConnectivityManager.refuseNetworkInfo = true;
+        assertThat(runsWithoutANetwork()).isFalse();
+        List<NetworkState> snapshot = tracker.snapshot();
+        assertThat(snapshot).hasSize(1);
+        assertThat(snapshot.get(0).kind).isEqualTo(Transport.OTHER);
+    }
+
+    // SPEC:run-conditions:R07 — a refused list of networks does not mean there is none.
+    @Test
+    public void networkListRefused_isNotFlightMode() {
+        connected(ConnectivityManager.TYPE_MOBILE, caps(NetworkCapabilities.TRANSPORT_CELLULAR));
+        makeActive(ConnectivityManager.TYPE_MOBILE);
+        RefusingConnectivityManager.refuseAllNetworks = true;
+        assertThat(runsWithoutANetwork()).isFalse();
+    }
+
+    // SPEC:run-conditions:R05 — a network Android has nothing on any more is gone, not unknown.
+    @Test
+    public void capabilitiesRefused_networkGone_isLeftOut() {
+        shadowOf(cm).addNetwork(ShadowNetwork.newInstance(9), null);
+        RefusingConnectivityManager.refuseCapabilities = true;
         assertThat(tracker.snapshot()).isEmpty();
     }
 
