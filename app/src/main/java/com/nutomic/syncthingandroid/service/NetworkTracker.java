@@ -166,12 +166,32 @@ final class NetworkTracker {
             fromCallback = new HashMap<>(mNetworks);
             lost = stillLost;
         }
-        Network active = mConnectivityManager.getActiveNetwork();
+        Network active = activeNetwork();
         NetworkCapabilities activeVpn = null;
+        List<NetworkState> states = new ArrayList<>(all.length);
         Map<Network, NetworkCapabilities> physical = new LinkedHashMap<>();
         for (Network network : all) {
-            NetworkCapabilities caps = mConnectivityManager.getNetworkCapabilities(network);
-            if (caps == null || lost.contains(network)) {
+            if (lost.contains(network)) {
+                continue;
+            }
+            NetworkCapabilities caps;
+            try {
+                caps = mConnectivityManager.getNetworkCapabilities(network);
+            } catch (RuntimeException e) {
+                // Android 11 can refuse it for every network, and the callback's registration too
+                // ("Package android does not belong to ..."). A network left out would read as
+                // flight mode, so it counts with what is still known about it.
+                Log.w(TAG, "getNetworkCapabilities failed", e);
+                caps = fromCallback.get(network);
+                if (caps == null) {
+                    NetworkState state = stateFromInfo(network, network.equals(active));
+                    if (state != null) {
+                        states.add(state);
+                    }
+                    continue;
+                }
+            }
+            if (caps == null) {
                 continue;
             }
             if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
@@ -183,7 +203,6 @@ final class NetworkTracker {
         if (activeVpn != null) {
             active = networkBeneath(activeVpn, physical);
         }
-        List<NetworkState> states = new ArrayList<>(physical.size());
         for (Map.Entry<Network, NetworkCapabilities> entry : physical.entrySet()) {
             Network network = entry.getKey();
             NetworkCapabilities caps = entry.getValue();
@@ -191,6 +210,58 @@ final class NetworkTracker {
             states.add(toState(network, caps, nameSource, network.equals(active)));
         }
         return states;
+    }
+
+    @Nullable
+    private Network activeNetwork() {
+        try {
+            return mConnectivityManager.getActiveNetwork();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "getActiveNetwork failed", e);
+            return null;
+        }
+    }
+
+    /**
+     * A network whose capabilities Android refuses, read from {@link NetworkInfo}: its kind and
+     * roaming. What that does not say is taken as the stricter answer, so that Syncthing does not
+     * use data the user disallowed: not validated, and metered unless Android calls the default
+     * network unmetered. Null for a VPN, for a network that is gone, or when this fails too.
+     */
+    @Nullable
+    @SuppressWarnings("deprecation")
+    private NetworkState stateFromInfo(Network network, boolean isDefault) {
+        NetworkInfo info;
+        boolean metered;
+        try {
+            info = mConnectivityManager.getNetworkInfo(network);
+            metered = !isDefault || mConnectivityManager.isActiveNetworkMetered();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "getNetworkInfo failed", e);
+            return null;
+        }
+        if (info == null || info.getType() == ConnectivityManager.TYPE_VPN) {
+            return null;
+        }
+        Transport kind;
+        switch (info.getType()) {
+            case ConnectivityManager.TYPE_WIFI:
+                kind = Transport.WIFI;
+                break;
+            case ConnectivityManager.TYPE_ETHERNET:
+                kind = Transport.ETHERNET;
+                break;
+            case ConnectivityManager.TYPE_MOBILE:
+            case ConnectivityManager.TYPE_BLUETOOTH:
+                kind = Transport.MOBILE;
+                break;
+            default:
+                kind = Transport.OTHER;
+                break;
+        }
+        WifiInfo wifi = kind == Transport.WIFI ? wifiInfo(null) : null;
+        return new NetworkState(kind, isDefault, false, metered, info.isRoaming(),
+                wifi != null, wifi != null ? wifi.getSSID() : null);
     }
 
     /**
@@ -270,8 +341,14 @@ final class NetworkTracker {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING);
         }
-        NetworkInfo info = mConnectivityManager.getNetworkInfo(network);
-        return info != null && info.isRoaming();
+        try {
+            NetworkInfo info = mConnectivityManager.getNetworkInfo(network);
+            return info != null && info.isRoaming();
+        } catch (RuntimeException e) {
+            // Unknown counts as roaming: it must not cost the user roaming data.
+            Log.w(TAG, "getNetworkInfo failed", e);
+            return true;
+        }
     }
 
     /**
@@ -281,7 +358,7 @@ final class NetworkTracker {
     @Nullable
     @SuppressLint("MissingPermission")
     @SuppressWarnings("deprecation")
-    private WifiInfo wifiInfo(NetworkCapabilities caps) {
+    private WifiInfo wifiInfo(@Nullable NetworkCapabilities caps) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return wifiInfoFromCaps(caps);
         }
@@ -291,8 +368,8 @@ final class NetworkTracker {
 
     @Nullable
     @RequiresApi(Build.VERSION_CODES.S)
-    private static WifiInfo wifiInfoFromCaps(NetworkCapabilities caps) {
-        TransportInfo info = caps.getTransportInfo();
+    private static WifiInfo wifiInfoFromCaps(@Nullable NetworkCapabilities caps) {
+        TransportInfo info = caps != null ? caps.getTransportInfo() : null;
         return info instanceof WifiInfo ? (WifiInfo) info : null;
     }
 
