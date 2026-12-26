@@ -9,11 +9,9 @@ colour-literal	app/src/main/res/drawable/fork_ic_shortcut_follow_rules.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_shortcut_pause.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_shortcut_run_anyway.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_state_fault.xml	1
-colour-literal	app/src/main/res/drawable/fork_ic_state_forced.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_state_paused.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_state_running.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_state_starting.xml	1
-colour-literal	app/src/main/res/drawable/fork_ic_state_syncing.xml	1
 colour-literal	app/src/main/res/drawable/fork_ic_widget_open.xml	1
 colour-literal	app/src/main/res/drawable/ic_monochrome.xml	3
 colour-literal	app/src/main/res/drawable/ic_monochrome_ui.xml	3
@@ -26,7 +24,7 @@ colour-literal	app/src/main/res/drawable/ic_visibility_off_black_24dp_active.xml
 colour-literal	app/src/main/res/drawable/ic_visibility_off_black_24dp_inactive.xml	1
 colour-literal	app/src/main/res/drawable/terminal_24dp.xml	1
 colour-literal	app/src/main/res/layout/fragment_status.xml	7
-colour-literal	app/src/main/res/layout/widget_toolbar.xml	4
+colour-literal	app/src/main/res/layout/widget_toolbar.xml	1
 colour-literal	app/src/main/res/values/styles.xml	1
 emoji-string	app/src/main/java/com/nutomic/syncthingandroid/settings/SettingsCustomCertificateScreen.kt	1
 emoji-string	app/src/main/java/com/nutomic/syncthingandroid/settings/SettingsImportExportScreen.kt	4

@@ -53,11 +53,11 @@ object TileModels {
             RunState.SYNCING ->
                 TileModel(label, subtitle, Tile.STATE_ACTIVE, R.drawable.fork_ic_state_syncing, button, false)
             RunState.RUNNING_ANYWAY ->
-                TileModel(label, subtitle, Tile.STATE_ACTIVE, R.drawable.fork_ic_state_forced, button, false)
+                TileModel(label, subtitle, Tile.STATE_ACTIVE, R.drawable.fork_ic_state_running_anyway, button, false)
             RunState.PAUSED_BY_RULES ->
                 TileModel(label, subtitle, Tile.STATE_INACTIVE, R.drawable.fork_ic_state_paused, button, false)
             RunState.PAUSED_BY_YOU ->
-                TileModel(label, subtitle, Tile.STATE_INACTIVE, R.drawable.fork_ic_state_forced, button, false)
+                TileModel(label, subtitle, Tile.STATE_INACTIVE, R.drawable.fork_ic_state_paused_by_you, button, false)
             RunState.STARTING ->
                 TileModel(label, null, Tile.STATE_UNAVAILABLE, R.drawable.fork_ic_state_starting, null, false)
             // The button's "Open" opens the app on Status; nothing is stored.

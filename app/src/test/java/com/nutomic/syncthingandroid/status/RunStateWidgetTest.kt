@@ -426,6 +426,37 @@ class RunStateWidgetTest {
         }
     }
 
+    /** The outline of a vector drawable. */
+    private fun pathOf(res: Int): String {
+        val xml = context.resources.getXml(res)
+        while (xml.next() != android.content.res.XmlResourceParser.END_DOCUMENT) {
+            if (xml.eventType == android.content.res.XmlResourceParser.START_TAG && xml.name == "path") {
+                return xml.getAttributeValue("http://schemas.android.com/apk/res/android", "pathData")
+            }
+        }
+        error("no path in $res")
+    }
+
+    /** Each state's copy for Android 11 and below: the same outline as its icon, in its role colour. */
+    // SPEC:ui-design:R04, SPEC:ui-design:R06
+    @Test
+    @Config(sdk = [30])
+    fun below12_everyStateHasACopyOfItsIcon() {
+        for (state in RunState.entries) {
+            val m = model(snapshot(state))
+            val copy = RunStateWidget.coloured(m)
+            val role = when (m.tint) {
+                WidgetTint.PRIMARY -> R.color.fork_widget_primary
+                WidgetTint.MUTED -> R.color.fork_widget_on_surface_variant
+                WidgetTint.ERROR -> R.color.fork_widget_error
+            }
+
+            assertWithMessage("$state has a copy").that(copy).isNotEqualTo(m.icon)
+            assertWithMessage("$state outline").that(pathOf(copy)).isEqualTo(pathOf(m.icon))
+            assertWithMessage("$state colour").that(fillOf(copy)).isEqualTo(context.getColor(role))
+        }
+    }
+
     // SPEC:ui-design:R04
     @Test
     @Config(sdk = [30], qualifiers = "night")

@@ -1,6 +1,7 @@
 package com.nutomic.syncthingandroid.theme
 
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.widget.Button
 import android.widget.FrameLayout
@@ -88,4 +89,34 @@ class UpstreamColourOverrideTest {
         assertWithMessage("button on intro background")
             .that(Contrast.ratio(fill, colour(R.color.bg_screen4))).isAtLeast(3.0)
     }
+
+    private val xmlScreens = listOf(
+        R.layout.activity_device,
+        R.layout.activity_folder,
+        R.layout.activity_folder_picker,
+        R.layout.activity_log,
+        R.layout.activity_photo_shoot_intro,
+        R.layout.activity_share,
+        R.layout.activity_sync_conditions,
+        R.layout.activity_web_gui,
+    )
+
+    /** From Android 15 the root shows behind the status bar, where it was upstream's blue. */
+    private fun checkRoots() {
+        val activity = Robolectric.buildActivity(ForkThemedActivity::class.java).setup().get()
+        for (layout in xmlScreens) {
+            val root = activity.layoutInflater.inflate(layout, FrameLayout(activity), false)
+            assertWithMessage(context.resources.getResourceEntryName(layout))
+                .that((root.background as ColorDrawable).color).isEqualTo(colour(R.color.fork_surface))
+        }
+    }
+
+    // SPEC:ui-design:R10
+    @Test
+    fun xmlRoots_areSurface() = checkRoots()
+
+    // SPEC:ui-design:R10
+    @Test
+    @Config(qualifiers = "night")
+    fun xmlRoots_areSurface_night() = checkRoots()
 }

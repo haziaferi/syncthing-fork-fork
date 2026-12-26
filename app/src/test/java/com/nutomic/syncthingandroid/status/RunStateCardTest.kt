@@ -8,7 +8,8 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PauseCircle
-import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.SwapHorizontalCircle
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -133,9 +134,9 @@ class RunStateCardTest {
     fun everyState_hasItsIconAndColour() {
         val looks = mapOf(
             RunState.RUNNING to (Icons.Outlined.CheckCircle to StateColour.PRIMARY),
-            RunState.SYNCING to (Icons.Outlined.Sync to StateColour.PRIMARY),
+            RunState.SYNCING to (Icons.Outlined.SwapHorizontalCircle to StateColour.PRIMARY),
             RunState.PAUSED_BY_RULES to (Icons.Outlined.PauseCircle to StateColour.MUTED),
-            RunState.RUNNING_ANYWAY to (Icons.Outlined.BackHand to StateColour.PRIMARY),
+            RunState.RUNNING_ANYWAY to (Icons.Outlined.PlayCircle to StateColour.PRIMARY),
             RunState.PAUSED_BY_YOU to (Icons.Outlined.BackHand to StateColour.PRIMARY),
             RunState.STARTING to (Icons.Outlined.HourglassEmpty to StateColour.MUTED),
             RunState.STOPPED to (Icons.Outlined.ErrorOutline to StateColour.ERROR),

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Add folder" on the toolbar. The toolbar's own D-pad focus highlight is hard to see (1.1:1), so the
+     focused icon turns solid (SPEC:ui-design:R37), in the same colour as at rest. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/fork_ic_add_folder_focused" android:state_focused="true" android:state_pressed="false" />
+    <item android:drawable="@drawable/ic_add_folder_24dp_white" />
+</selector>

@@ -109,7 +109,8 @@ class RunStateWidget : AppWidgetProvider() {
         internal fun coloured(model: WidgetModel): Int = when (model.icon) {
             R.drawable.fork_ic_state_running -> R.drawable.fork_widget_ic_running_primary
             R.drawable.fork_ic_state_syncing -> R.drawable.fork_widget_ic_syncing_primary
-            R.drawable.fork_ic_state_forced -> R.drawable.fork_widget_ic_forced_primary
+            R.drawable.fork_ic_state_running_anyway -> R.drawable.fork_widget_ic_running_anyway_primary
+            R.drawable.fork_ic_state_paused_by_you -> R.drawable.fork_widget_ic_paused_by_you_primary
             R.drawable.fork_ic_state_paused -> R.drawable.fork_widget_ic_paused_muted
             R.drawable.fork_ic_state_starting -> R.drawable.fork_widget_ic_starting_muted
             R.drawable.fork_ic_state_fault -> R.drawable.fork_widget_ic_fault_error
