@@ -103,6 +103,8 @@ class BackupFaultTest {
             val sentence = BackupFault.reasonSentence(res, reason)
             assertWithMessage(reason.name).that(sentence).isNotEmpty()
             assertWithMessage(reason.name).that(seen.add(sentence)).isTrue()
+            // Each on its own: PASSWORD_REMOVED stays while no password is set.
+            prefs.edit().clear().commit()
             val card = card(0, failure(at(21, 10, 2), reason))!!
             assertWithMessage(reason.name).that(card.text).startsWith(sentence + " ")
         }

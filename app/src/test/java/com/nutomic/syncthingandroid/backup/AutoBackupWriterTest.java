@@ -488,6 +488,25 @@ public class AutoBackupWriterTest {
                 AutoBackupPrefs.lastFailure(prefs))).isTrue();
     }
 
+    // SPEC:auto-config-backup:R19 (as above, when that run then fails)
+    @Test
+    public void run_passwordRemovedMeanwhileThenFails_keepsThatFailure() {
+        assertThat(run((target, paths, password) -> {
+            prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "").commit();
+            AutoBackupScheduler.onPreferenceChanged(ApplicationProvider.getApplicationContext(), prefs,
+                    Constants.PREF_BACKUP_PASSWORD, clock);
+            throw new IOException("write failed: ENOSPC");
+        })).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
+
+        // With a password set again, a failure is recorded as before.
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "pw").commit();
+        assertThat(run((target, paths, password) -> {
+            throw new IOException("write failed: ENOSPC");
+        })).isEqualTo(AutoBackupWriter.Outcome.FAILED);
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.OUT_OF_SPACE);
+    }
+
     // SPEC:auto-config-backup:R19 (as above, when the run finds its content already backed up)
     @Test
     public void clearFixedFailure_noPasswordSet_keepsPasswordRemoved() {

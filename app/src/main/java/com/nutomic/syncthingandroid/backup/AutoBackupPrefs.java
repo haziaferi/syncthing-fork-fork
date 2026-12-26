@@ -155,7 +155,11 @@ public final class AutoBackupPrefs {
                 && prefs.getString(Constants.PREF_BACKUP_PASSWORD, "").isEmpty();
     }
 
+    /** Keeps PASSWORD_REMOVED while no password is set: automatic backup is off until then (R19). */
     public static void recordFailure(SharedPreferences prefs, long timeMillis, FailureReason reason) {
+        if (reason != FailureReason.PASSWORD_REMOVED && isPasswordStillRemoved(prefs, lastFailure(prefs))) {
+            return;
+        }
         prefs.edit().putString(KEY_LAST_FAILURE,
                 timeMillis + ";" + reason.name() + ";" + prefs.getLong(KEY_LAST_SUCCESS, 0L)).commit();
     }
