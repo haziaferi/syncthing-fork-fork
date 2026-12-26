@@ -5,8 +5,10 @@ import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.os.Looper
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -19,16 +21,19 @@ import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
 import com.nutomic.syncthingandroid.runstate.RunState
 import com.nutomic.syncthingandroid.status.ToolbarRunState
+import com.nutomic.syncthingandroid.status.WidgetModels
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
  * Everything drawn on the XML screens' toolbar, which is filled with the primary colour, against
- * R36's floors: 3:1 for icons, 7:1 for the small text in the sync ring. Icons are drawn and their
+ * the floors of SPEC:ui-design:R36: 3:1 for icons, 7:1 for the small text in the sync ring. Icons are drawn and their
  * pixels read, so a tint, a selector or an untinted PNG all count as the user sees them.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -50,15 +55,19 @@ class ToolbarContrastTest {
 
     private fun fill(toolbar: Toolbar): Int = (toolbar.background as ColorDrawable).color
 
-    /** The colour of a one-coloured icon: that of its most opaque pixel. */
-    private fun drawnColour(icon: Drawable): Int {
+    private fun mostOpaquePixel(icon: Drawable): Int {
         val size = 96
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         icon.setBounds(0, 0, size, size)
         icon.draw(Canvas(bitmap))
         val pixels = IntArray(size * size)
         bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
-        val pixel = pixels.maxBy { it ushr 24 }
+        return pixels.maxBy { it ushr 24 }
+    }
+
+    /** The colour of a one-coloured icon: that of its most opaque pixel. */
+    private fun drawnColour(icon: Drawable): Int {
+        val pixel = mostOpaquePixel(icon)
         assertWithMessage("alpha of the most opaque pixel").that(pixel ushr 24).isAtLeast(200)
         return ColorUtils.setAlphaComponent(pixel, 255)
     }
@@ -120,7 +129,10 @@ class ToolbarContrastTest {
     @Config(qualifiers = "night")
     fun webView_icons_night() = checkMenu(R.menu.webview_options)
 
-    /** D-pad focus: the toolbar's focus highlight is only 1.1:1, so the add icons show it themselves. */
+    /**
+     * D-pad focus: the toolbar's focus highlight is only 1.1:1, so the add icons show it themselves,
+     * by a colour as far from the icon at rest as an icon has to be from its background.
+     */
     private fun checkAddIconsShowFocus() {
         val toolbar = toolbar()
         toolbar.inflateMenu(R.menu.device_list)
@@ -132,7 +144,7 @@ class ToolbarContrastTest {
             val atRest = drawnColour(icon)
             icon.state = states.getValue("focused")
             assertWithMessage("\"${item.title}\" focused against at rest")
-                .that(Contrast.ratio(drawnColour(icon), atRest)).isAtLeast(1.5)
+                .that(Contrast.ratio(drawnColour(icon), atRest)).isAtLeast(3.0)
         }
     }
 
@@ -163,8 +175,12 @@ class ToolbarContrastTest {
     private fun checkRunState() {
         val toolbar = toolbar()
         val view = toolbar.findViewById<ImageView>(R.id.forkRunState)
+        assertWithMessage("shown before a screen follows the run state").that(view.isVisible).isFalse()
         for (state in RunState.entries) {
-            ToolbarRunState.show(view, RunSnapshot(true, state, null, -1, 0))
+            val snapshot = RunSnapshot(true, state, null, -1, 0)
+            ToolbarRunState.show(view, snapshot)
+            assertWithMessage("$state icon").that(shadowOf(view.drawable).createdFromResId)
+                .isEqualTo(WidgetModels.of(view.resources, snapshot).icon)
             assertWithMessage("$state shown").that(view.isVisible).isTrue()
             assertWithMessage("$state for TalkBack").that(view.contentDescription.toString())
                 .isEqualTo(view.resources.getString(state.word))
@@ -188,6 +204,10 @@ class ToolbarContrastTest {
         ring.progress = 100
         assertWithMessage("sync ring on the toolbar")
             .that(Contrast.ratio(drawnColour(ring.progressDrawable), fill(toolbar))).isAtLeast(3.0)
+        // The filled part lies on the ring's own track, a half-transparent ring in the same place.
+        val track = ColorUtils.compositeColors(mostOpaquePixel(ring.background), fill(toolbar))
+        assertWithMessage("sync ring on its track")
+            .that(Contrast.ratio(drawnColour(ring.progressDrawable), track)).isAtLeast(3.0)
         val percent = toolbar.findViewById<TextView>(R.id.tvTotalSyncComplete)
         assertWithMessage("percentage in the ring")
             .that(Contrast.ratio(ColorUtils.compositeColors(percent.currentTextColor, fill(toolbar)), fill(toolbar)))
@@ -202,4 +222,32 @@ class ToolbarContrastTest {
     @Test
     @Config(qualifiers = "night")
     fun syncRing_andItsNumber_night() = checkSyncRing()
+
+    /** The overflow menu opens from the toolbar but is filled like any other menu. */
+    private fun checkOverflowText() {
+        val activity = Robolectric.buildActivity(ForkThemedActivity::class.java).setup().get()
+        activity.setContentView(R.layout.widget_toolbar)
+        val toolbar = activity.findViewById<Toolbar>(R.id.toolbar)
+        toolbar.inflateMenu(R.menu.log_list)
+        shadowOf(Looper.getMainLooper()).idle()
+        toolbar.showOverflowMenu()
+        shadowOf(Looper.getMainLooper()).idle()
+        val popup = shadowOf(RuntimeEnvironment.getApplication()).latestPopupWindow
+        val list = popup.contentView as ListView
+        assertWithMessage("entries in the menu").that(list.adapter.count).isEqualTo(2)
+        for (i in 0 until list.adapter.count) {
+            val title = list.adapter.getView(i, null, list).findViewById<TextView>(androidx.appcompat.R.id.title)
+            assertWithMessage("\"${title.text}\" on the menu")
+                .that(Contrast.ratio(title.currentTextColor, drawnColour(popup.background))).isAtLeast(7.0)
+        }
+    }
+
+    // SPEC:ui-design:R36
+    @Test
+    fun overflowMenu_text() = checkOverflowText()
+
+    // SPEC:ui-design:R36
+    @Test
+    @Config(qualifiers = "night")
+    fun overflowMenu_text_night() = checkOverflowText()
 }

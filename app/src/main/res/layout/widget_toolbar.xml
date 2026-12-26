@@ -11,14 +11,14 @@
     android:elevation="@dimen/toolbar_elevation"
     app:titleMarginStart="16dp"
     android:theme="@style/ThemeOverlay.Syncthing.Toolbar"
-    android:popupTheme="@style/ThemeOverlay.AppCompat.Light" >
+    app:popupTheme="@style/ThemeOverlay.AppCompat.DayNight" >
 
     <RelativeLayout
         android:id="@+id/topRel1"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content">
 
-        <!-- Fork: one icon and word per run state, filled by ToolbarRunState (spec ui-design R06). -->
+        <!-- Fork: one icon and word per run state, filled by ToolbarRunState (SPEC:ui-design:R06). -->
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/forkRunState"
             android:layout_width="32dp"
@@ -41,6 +41,7 @@
             android:id="@+id/pbTotalSyncComplete"
             style="?android:attr/progressBarStyleHorizontal"
             android:background="@drawable/circular_shape"
+            android:backgroundTint="@color/fork_sync_ring_track"
             android:ellipsize="end"
             android:indeterminate="false"
             android:layout_width="match_parent"

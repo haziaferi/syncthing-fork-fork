@@ -13,7 +13,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The run state on the main screen's toolbar: the state's own icon in the toolbar's icon colour,
- * with its word for TalkBack (SPEC:ui-design:R06). It replaces upstream's three coloured dots,
+ * with its word for TalkBack (SPEC:ui-design:R06). The state's role colour is left out: on a bar
+ * filled with primary it would have about 1.1:1 (SPEC:ui-design:R36). It replaces upstream's three coloured dots,
  * which had no name and could not be seen on the night toolbar.
  */
 object ToolbarRunState {
