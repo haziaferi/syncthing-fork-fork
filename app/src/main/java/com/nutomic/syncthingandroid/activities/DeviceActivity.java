@@ -641,9 +641,17 @@ public class DeviceActivity extends SyncthingActivity {
                 continue;
             }
             EditText encryptPassView = (EditText) folderView.getChildAt(1);
+            String encryptionPassword = encryptPassView.getText().toString();
+            // Fork: skip a folder this screen did not change, it may have changed elsewhere since the screen opened.
+            SharedWithDevice before = folder.getDevice(mDevice.deviceID);
+            if (folderSharedWithDevice
+                    ? before != null && encryptionPassword.equals(before.encryptionPassword)
+                    : before == null) {
+                continue;
+            }
             if (folderSharedWithDevice) {
                 folder.addDevice(mDevice);
-                folder.getDevice(mDevice.deviceID).encryptionPassword = encryptPassView.getText().toString();
+                folder.getDevice(mDevice.deviceID).encryptionPassword = encryptionPassword;
             } else {
                 folder.removeDevice(mDevice.deviceID);
             }

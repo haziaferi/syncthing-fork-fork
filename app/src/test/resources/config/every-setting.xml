@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration version="52">
+    <folder id="docs" label="Docs" path="/storage/emulated/0/Docs" type="sendonly" rescanIntervalS="7200" fsWatcherEnabled="false" fsWatcherDelayS="12.5" fsWatcherTimeoutS="0" ignorePerms="false" autoNormalize="false" group="Work">
+        <filesystemType>fake</filesystemType>
+        <device id="AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA" introducedBy="">
+            <encryptionPassword></encryptionPassword>
+        </device>
+        <device id="BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB" introducedBy="CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC">
+            <encryptionPassword>secret</encryptionPassword>
+        </device>
+        <minDiskFree unit="MB">250</minDiskFree>
+        <versioning type="staggered">
+            <param key="maxAge" val="31536000"></param>
+            <cleanupIntervalS>86400</cleanupIntervalS>
+            <fsPath>.old-versions</fsPath>
+            <fsType>basic</fsType>
+        </versioning>
+        <copiers>2</copiers>
+        <pullerMaxPendingKiB>65536</pullerMaxPendingKiB>
+        <hashers>1</hashers>
+        <order>newestFirst</order>
+        <ignoreDelete>true</ignoreDelete>
+        <scanProgressIntervalS>-1</scanProgressIntervalS>
+        <pullerPauseS>30</pullerPauseS>
+        <pullerDelayS>1</pullerDelayS>
+        <maxConflicts>5</maxConflicts>
+        <disableSparseFiles>true</disableSparseFiles>
+        <paused>true</paused>
+        <markerName>.my-marker</markerName>
+        <copyOwnershipFromParent>true</copyOwnershipFromParent>
+        <modTimeWindowS>2</modTimeWindowS>
+        <maxConcurrentWrites>4</maxConcurrentWrites>
+        <disableFsync>true</disableFsync>
+        <blockPullOrder>inOrder</blockPullOrder>
+        <copyRangeMethod>all</copyRangeMethod>
+        <caseSensitiveFS>true</caseSensitiveFS>
+        <junctionsAsDirs>false</junctionsAsDirs>
+        <syncOwnership>true</syncOwnership>
+        <sendOwnership>true</sendOwnership>
+        <syncXattrs>true</syncXattrs>
+        <sendXattrs>true</sendXattrs>
+        <blockIndexing>false</blockIndexing>
+    </folder>
+    <device id="AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA" name="phone" compression="metadata" introducer="false" skipIntroductionRemovals="false" introducedBy="">
+        <address>dynamic</address>
+        <paused>false</paused>
+    </device>
+    <device id="BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB" name="laptop" compression="always" introducer="true" skipIntroductionRemovals="false" introducedBy="CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC">
+        <address>dynamic</address>
+        <paused>true</paused>
+        <allowedNetwork>192.168.0.0/16</allowedNetwork>
+        <autoAcceptFolders>true</autoAcceptFolders>
+        <maxSendKbps>100</maxSendKbps>
+        <maxRecvKbps>200</maxRecvKbps>
+        <ignoredFolder time="2026-05-01T10:20:30+02:00" id="abcde-fghij" label="Music"></ignoredFolder>
+        <maxRequestKiB>0</maxRequestKiB>
+        <untrusted>true</untrusted>
+        <remoteGUIPort>0</remoteGUIPort>
+        <numConnections>3</numConnections>
+    </device>
+    <gui enabled="true" tls="true">
+        <address>127.0.0.1:8384</address>
+        <user>syncthing</user>
+        <apikey>test-api-key</apikey>
+        <theme>default</theme>
+    </gui>
+    <options>
+        <listenAddress>default</listenAddress>
+        <startBrowser>false</startBrowser>
+        <natEnabled>true</natEnabled>
+    </options>
+</configuration>
