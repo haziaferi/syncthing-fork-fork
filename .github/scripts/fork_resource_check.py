@@ -62,7 +62,7 @@ _WORDING_RE = re.compile(r"\b(?:click(?:s|ed|ing)?|tap(?:s|ped|ping)?)\b|\bpleas
 # The same wording in Italian. "Non tocca" (does not touch) and "i premi" (prizes) are fine.
 _WORDING_IT_RE = re.compile(
     r"(?<!\bnon )\btocca\b|\btocca(?:re|ndo)\b|\bclicc(?:a|are|ando)\b|\bfa(?:i|re) clic\b"
-    r"|(?<!\bi )(?<!\bdei )(?<!\bai )\bpremi\b|\bpremere\b"
+    r"|(?<!\bi )(?<!\bdei )(?<!\bai )\bpremi\b|\bprem(?:ere|endo)\b"
     r"|\bper (?:favore|piacere)\b|\bsi prega\b|\bvai (?:a|alle|in|nelle) impostazioni\b",
     re.I,
 )

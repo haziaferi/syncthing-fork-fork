@@ -131,7 +131,7 @@ class StringRuleTest(unittest.TestCase):
         def rules(value):
             return {f.rule for f in frc.check_strings(strings_file(Path(self.dir) / "values-it", value))}
 
-        for value in ("Tocca qui", "Toccando la riga", "Clicca qui", "Fai clic su Salva", "Premi Salva",
+        for value in ("Tocca qui", "Toccando la riga", "Clicca qui", "Fai clic su Salva", "Premi Salva", "Premendo Salva",
                       "Per favore riprova", "Si prega di riprovare", "Vai alle impostazioni", "Tap qui"):
             with self.subTest(value=value):
                 self.assertIn("wording", rules(value))
