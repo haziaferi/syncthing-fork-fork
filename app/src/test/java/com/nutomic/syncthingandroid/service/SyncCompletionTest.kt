@@ -28,8 +28,8 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 /**
- * The sync percentage goes when the folder it came from is paused or removed: here another device
- * pulls from this one, so the folder is idle and Syncthing sends no new summary for it.
+ * The sync percentage goes when the folder it came from is paused, removed or no longer shared: here
+ * another device pulls from this one, so the folder is idle and Syncthing sends no new summary for it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = SyncthingApp::class, sdk = [37])
@@ -41,6 +41,7 @@ class SyncCompletionTest {
     }
 
     private val device = "AAAAAAA-BBBBBBB"
+    private val tablet = "CCCCCCC-DDDDDDD"
     private lateinit var api: RestApi
 
     @Before
@@ -60,11 +61,16 @@ class SyncCompletionTest {
         LiveRunState.resetForTest()
     }
 
-    private fun loadConfig(vararg folderIds: String) {
-        val folders = folderIds.joinToString {
-            """{"id":"$it","label":"$it","path":"/sdcard/$it","devices":[{"deviceID":"$device"}]}"""
+    private fun loadConfig(vararg folderIds: String) = loadConfig(folderIds.associateWith { listOf(device) })
+
+    /** Each folder with the devices it is shared with. */
+    private fun loadConfig(sharing: Map<String, List<String>>) {
+        val folders = sharing.entries.joinToString { (id, devices) ->
+            val sharedWith = devices.joinToString { """{"deviceID":"$it"}""" }
+            """{"id":"$id","label":"$id","path":"/sdcard/$id","devices":[$sharedWith]}"""
         }
-        val json = """{"version":37,"folders":[$folders],"devices":[{"deviceID":"$device","name":"Laptop"}]}"""
+        val json = """{"version":37,"folders":[$folders],"devices":[{"deviceID":"$device","name":"Laptop"},
+            {"deviceID":"$tablet","name":"Tablet"}]}"""
         ReflectionHelpers.callInstanceMethod<Void>(api, "onReloadConfigComplete",
             ClassParameter.from(String::class.java, json))
     }
@@ -110,6 +116,34 @@ class SyncCompletionTest {
 
         assertThat(LiveRunState.current().state).isEqualTo(RunState.RUNNING)
         assertThat(LiveRunState.current().syncCompletion).isEqualTo(100)
+    }
+
+    // SPEC:ui-design:R20
+    @Test
+    fun folderNoLongerShared_percentageGoes() {
+        laptopPulls()
+
+        loadConfig(mapOf("photos" to listOf(), "music" to listOf(device)))
+
+        assertThat(LiveRunState.current().state).isEqualTo(RunState.RUNNING)
+        assertThat(LiveRunState.current().syncCompletion).isEqualTo(100)
+    }
+
+    // SPEC:ui-design:R20
+    @Test
+    fun folderStillSharedWithAnotherDevice_onlyThatPercentageStays() {
+        for ((left, percentage) in listOf(tablet to 60, device to 42)) {
+            loadConfig(mapOf("photos" to listOf(device, tablet)))
+            for ((id, completion) in listOf(device to 42.0, tablet to 60.0)) {
+                api.updateRemoteDeviceConnected(id, true)
+                api.setRemoteCompletionInfo(id, "photos", 58.0, completion)
+            }
+            assertThat(LiveRunState.current().syncCompletion).isEqualTo(51)
+
+            loadConfig(mapOf("photos" to listOf(left)))
+
+            assertThat(LiveRunState.current().syncCompletion).isEqualTo(percentage)
+        }
     }
 
     /** SyncthingService draws the notification once per run-state change; the API draws none. */
