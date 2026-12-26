@@ -363,12 +363,14 @@ class CountLiteralsTest(unittest.TestCase):
                 'v.setTextColor(Color.RED);\n'
                 'v.setTextSize(13);\n',
             "java/com/x/B.kt": "Surface(color = Color.White) { view.textSize = 13f }\n",
+            "java/com/x/C.kt": 'view.setTextColor("#ff0000".toColorInt())\nval c = Color(\n    0xFF112233,\n)\n',
         })
         self.assertEqual(counts, {
             ("colour-literal", "java/com/x/A.java"): 3,
             ("font-size", "java/com/x/A.java"): 1,
             ("colour-literal", "java/com/x/B.kt"): 1,
             ("font-size", "java/com/x/B.kt"): 1,
+            ("colour-literal", "java/com/x/C.kt"): 2,
         })
 
     # SPEC:ui-design:R07, SPEC:ui-design:R10

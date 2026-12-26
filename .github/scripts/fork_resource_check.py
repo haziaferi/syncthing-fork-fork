@@ -143,7 +143,7 @@ _FONT_SIZE_RE = re.compile(r"\bfontSize\s*=(?!=)|(?<!val )(?<!var )\btextSize\s*
 # Transparent and Unspecified are no colour, and Color.red(c) only reads one, so they are not listed.
 _COLOUR_NAMES = "Black White Red Green Blue Yellow Cyan Magenta Gray DarkGray LightGray"
 _COLOR_CODE_RE = re.compile(
-    r"\bColor\(0x|\bset\w*Color\w*\(\s*0x|\bColor\.(?:parseColor|rgb|argb|hsv|HSVToColor)\("
+    r"\bColor\(\s*0x|\bset\w*Color\w*\(\s*0x|\bColor\.(?:parseColor|rgb|argb|hsv|HSVToColor)\(|\.toColorInt\(\)"
     r"|\bColor\.(?:%s|DKGRAY|LTGRAY)\b" % "|".join((_COLOUR_NAMES + " " + _COLOUR_NAMES.upper()).split())
 )
 
