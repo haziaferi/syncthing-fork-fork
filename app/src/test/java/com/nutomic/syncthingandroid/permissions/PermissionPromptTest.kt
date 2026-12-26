@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -48,6 +49,23 @@ class PermissionPromptTest {
         assertThat(PermissionPrompt.blockedAfterDenial(activity, camera)).isTrue()
         // Each permission keeps its own record.
         assertThat(PermissionPrompt.blockedAfterDenial(activity, Manifest.permission.ACCESS_FINE_LOCATION)).isFalse()
+    }
+
+    /** Android can take a granted permission back (an unused app, "ask every time") and prompts anew. */
+    // SPEC:ui-design:R44
+    @Test
+    fun deniedThenGranted_theNextDenialCountsAsTheFirst() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val camera = Manifest.permission.CAMERA
+        PermissionPrompt.blockedAfterDenial(activity, camera)
+        shadowOf(app).grantPermissions(camera)
+        assertThat(PermissionPrompt.step(activity, camera)).isEqualTo(Step.GO)
+
+        shadowOf(app).denyPermissions(camera)
+        assertThat(PermissionPrompt.step(activity, camera)).isEqualTo(Step.ASK)
+
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, camera)).isFalse()
+        assertThat(PermissionPrompt.blockedAfterDenial(activity, camera)).isTrue()
     }
 
     // SPEC:ui-design:R44

@@ -376,6 +376,7 @@ private fun WifiSsidPreference(
     val isLocationEnabled = LocationManagerCompat.isLocationEnabled(locationManager)
 
     LaunchedEffect(isPermissionGranted) {
+        PermissionPrompt.forgetDenialIfGranted(context, permission)
         val currentSsid = getCurrentWifiSsid(context)
         var updatedKnown = knownSsids
         var updatedSelection = specifiedSsids

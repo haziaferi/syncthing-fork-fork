@@ -50,6 +50,19 @@ class StateActionReceiver : BroadcastReceiver() {
             return PendingIntent.getBroadcast(context, action.ordinal + 2, intent(context, action), flags)
         }
 
+        /** Opens the app as its launcher icon does, so onboarding runs when it is not finished. */
+        fun launchIntent(context: Context): Intent =
+            (context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?: Intent(context, MainActivity::class.java))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** [launchIntent] for the widget's text and the tile while the app is exited. */
+        fun launchPendingIntent(context: Context): PendingIntent =
+            PendingIntent.getActivity(
+                context, REQUEST_OPEN_APP, launchIntent(context),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+
         /**
          * The notification's state button. The notification can show on the lock screen, and a
          * broadcast would run there without unlocking, so the button starts ShortcutActivity
@@ -75,6 +88,7 @@ class StateActionReceiver : BroadcastReceiver() {
         }
 
         private const val REQUEST_OPEN_STATUS = 1
+        private const val REQUEST_OPEN_APP = 10
 
         /** Past the broadcasts' 2 + ordinal, so no two pending intents share a code. */
         private const val REQUEST_NOTIFICATION = 20

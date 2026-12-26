@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.IBinder;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
+import android.text.TextUtils;
 import android.util.Log;
 import androidx.annotation.RequiresApi;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
@@ -140,9 +141,6 @@ public class QuickSettingsTileSchedule extends TileService implements ServiceCon
     private void updateTile(int newState) {
         Tile tile = getQsTile();
         if (tile == null) return;
-        if (newState == tile.getState()) return;
-
-        tile.setState(newState);
 
         String label;
         Resources res = mContext.getResources();
@@ -151,6 +149,10 @@ public class QuickSettingsTileSchedule extends TileService implements ServiceCon
         } else {
             label = res.getString(R.string.qs_schedule_disabled);
         }
+        // Fork: a new sync duration changes the label while the state stays the same.
+        if (newState == tile.getState() && TextUtils.equals(label, tile.getLabel())) return;
+
+        tile.setState(newState);
         tile.setLabel(label);
 
         tile.updateTile();
