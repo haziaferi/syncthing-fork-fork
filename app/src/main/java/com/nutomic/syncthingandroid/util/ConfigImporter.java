@@ -67,10 +67,11 @@ public final class ConfigImporter {
         @Nullable
         public final AutoBackupPrefs.FailureReason reason;
 
+        /** An archive that was read, but is not a whole and usable backup. */
         ImportException(List<String> problems) {
             super(String.join("; ", problems));
             this.problems = Collections.unmodifiableList(new ArrayList<>(problems));
-            this.reason = null;
+            this.reason = AutoBackupPrefs.FailureReason.CHECK_FAILED;
         }
 
         ImportException(String problem) {
@@ -119,7 +120,10 @@ public final class ConfigImporter {
             ConfigArchive.extractAll(zip, password, stagingDir);
         } catch (IOException e) {
             deleteQuietly(stagingDir);
-            throw new ImportException("Cannot extract the archive: " + e.getMessage(), extractFailureReason(e));
+            // The phone is not full, so the archive is damaged: the password was checked before.
+            AutoBackupPrefs.FailureReason full = extractFailureReason(e);
+            throw new ImportException("Cannot extract the archive: " + e.getMessage(),
+                    full != null ? full : AutoBackupPrefs.FailureReason.CHECK_FAILED);
         }
 
         List<String> problems = new ArrayList<>();

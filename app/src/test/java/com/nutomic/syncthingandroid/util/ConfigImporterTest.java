@@ -183,6 +183,33 @@ public class ConfigImporterTest {
         assertThat(String.join("\n", problemsOf(e))).contains(Constants.HTTPS_KEY_FILE);
     }
 
+    // SPEC:ui-design:R32: the check before a restore reads only the config and the device keys.
+    @Test
+    public void stage_damagedOrIncompleteArchive_failsItsCheck() throws Exception {
+        writeLiveSet(source, "new", VALID_CONFIG);
+        for (String damaged : new String[]{Constants.SHARED_PREFS_FILE, Constants.HTTPS_KEY_FILE,
+                Constants.INDEX_DB_FOLDER + "/main.db"}) {
+            archive(new HashMap<>(), ALL);
+            ConfigArchiveTest.damageEntry(zip, damaged);
+            assertThat(ConfigArchive.check(zip, "", Arrays.asList(THREE), tmp.getRoot()))
+                    .isEqualTo(ConfigArchive.Check.OK);
+            assertThat(refusalReason()).isEqualTo(AutoBackupPrefs.FailureReason.CHECK_FAILED);
+        }
+
+        // These read back whole.
+        archive(null, Constants.CONFIG_FILE, Constants.PUBLIC_KEY_FILE, Constants.PRIVATE_KEY_FILE,
+                Constants.HTTPS_CERT_FILE);
+        assertThat(refusalReason()).isEqualTo(AutoBackupPrefs.FailureReason.CHECK_FAILED);
+        writeLiveSet(source, "new", "not xml");
+        archive(null, THREE);
+        assertThat(refusalReason()).isEqualTo(AutoBackupPrefs.FailureReason.CHECK_FAILED);
+    }
+
+    private AutoBackupPrefs.FailureReason refusalReason() {
+        return assertThrows(ConfigImporter.ImportException.class,
+                () -> ConfigImporter.stage(zip, "", filesDir)).reason;
+    }
+
     @Test
     public void stage_disallowedPrefsClass_rejected() throws Exception {
         writeLiveSet(source, "new", VALID_CONFIG);
