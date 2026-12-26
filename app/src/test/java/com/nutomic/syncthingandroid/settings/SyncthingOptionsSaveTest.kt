@@ -2,6 +2,8 @@ package com.nutomic.syncthingandroid.settings
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -132,10 +134,12 @@ class SyncthingOptionsSaveTest {
 
     /** Runs composition and layout to their end. */
     private fun settle() {
-        // Robolectric can drop the message Compose's one dispatcher per process waits for when it
-        // empties the main looper between tests. Without it nothing recomposes any more.
+        // Robolectric can drop the message or the frame that Compose's one dispatcher per process
+        // waits for when it empties the main looper between tests. Without them nothing recomposes any
+        // more. The dispatcher's frame callback does the work of both.
         val dispatcher = AndroidUiDispatcher.Main[ContinuationInterceptor]!!
-        Handler(Looper.getMainLooper()).post(ReflectionHelpers.getField<Runnable>(dispatcher, "dispatchCallback"))
+        val callback = ReflectionHelpers.getField<Choreographer.FrameCallback>(dispatcher, "dispatchCallback")
+        Handler(Looper.getMainLooper()).post { callback.doFrame(SystemClock.uptimeMillis() * 1_000_000) }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
     }
 
