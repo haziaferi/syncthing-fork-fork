@@ -240,22 +240,54 @@ public class RunConditionMonitorTest {
         assertThat(decisions).containsExactly(true, false).inOrder();
     }
 
-    // SPEC:run-conditions:R05
-    @Test
+    /**
+     * A VPN as the default network, listing the transport it runs over too, as on the A6013
+     * (Android 11). Metered, unlike the Wi-Fi of {@link #wifiUp}. Its id is its legacy type:
+     * that is how Robolectric's getActiveNetwork() finds it.
+     */
     @SuppressWarnings("deprecation")
-    public void vpnOverWifi_decidesOnTheWifi() {
-        // As on the A6013 (Android 11): the VPN lists the transport it runs over too.
-        Network vpn = ShadowNetwork.newInstance(13);
+    private void vpnOver(int transport) {
+        Network vpn = ShadowNetwork.newInstance(ConnectivityManager.TYPE_VPN);
         NetworkCapabilities vpnCaps = ShadowNetworkCapabilities.newInstance();
         shadowOf(vpnCaps).addTransportType(NetworkCapabilities.TRANSPORT_VPN);
-        shadowOf(vpnCaps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
-        shadowOf(cm).addNetwork(vpn, ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED,
-                ConnectivityManager.TYPE_VPN, 0, true, NetworkInfo.State.CONNECTED));
+        shadowOf(vpnCaps).addTransportType(transport);
+        shadowOf(vpnCaps).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        NetworkInfo info = ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED,
+                ConnectivityManager.TYPE_VPN, 0, true, NetworkInfo.State.CONNECTED);
+        shadowOf(cm).setActiveNetworkInfo(info);
+        shadowOf(cm).addNetwork(vpn, info);
         shadowOf(cm).setNetworkCapabilities(vpn, vpnCaps);
-        // "Unmetered Wi-Fi only" (the default) and a metered-looking VPN must not matter.
+        for (ConnectivityManager.NetworkCallback c : shadowOf(cm).getNetworkCallbacks()) {
+            if (c instanceof NetworkTracker.DefaultCallback) {
+                c.onCapabilitiesChanged(vpn, vpnCaps);
+            }
+        }
+        idle();
+    }
+
+    // SPEC:run-conditions:R05
+    @Test
+    public void vpnOverWifi_decidesOnTheWifi() {
+        // "Unmetered Wi-Fi only" (the default): counting the metered VPN as a Wi-Fi would stop it.
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        assertThat(decisions).isEmpty();
         wifiUp();
         assertThat(decisions).containsExactly(true);
         wifiLost();
+        idleFor(11_000);
+        assertThat(decisions).containsExactly(true, false).inOrder();
+    }
+
+    // SPEC:run-conditions:R07 — Android moves the VPN's traffic to mobile data while the Wi-Fi
+    // stays connected and validated: under "Wi-Fi only" Syncthing stops.
+    @Test
+    public void vpnMovesFromWifiToMobileData_stops() {
+        wifiUp();
+        mobileUp();
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        assertThat(decisions).containsExactly(true);
+
+        vpnOver(NetworkCapabilities.TRANSPORT_CELLULAR);
         idleFor(11_000);
         assertThat(decisions).containsExactly(true, false).inOrder();
     }

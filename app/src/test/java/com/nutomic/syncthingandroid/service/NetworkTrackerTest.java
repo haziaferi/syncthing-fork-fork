@@ -68,6 +68,54 @@ public class NetworkTrackerTest {
         shadowOf(cm).setNetworkCapabilities(network, caps);
     }
 
+    /**
+     * Makes the network of this legacy type the default one. Robolectric's getActiveNetwork()
+     * returns the network whose id equals the active NetworkInfo's type, so tests that use this
+     * give each network its legacy type as its id.
+     */
+    @SuppressWarnings("deprecation")
+    private void makeActive(int legacyType) {
+        shadowOf(cm).setActiveNetworkInfo(ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED,
+                legacyType, 0, true, NetworkInfo.State.CONNECTED));
+    }
+
+    /** Connects a network whose id is its legacy type, see {@link #makeActive}. */
+    private void connectedAs(int legacyType, NetworkCapabilities caps) {
+        connected(ShadowNetwork.newInstance(legacyType), legacyType, caps);
+    }
+
+    /** A validated Wi-Fi, mobile data, and a VPN as the default network with these transports beneath it. */
+    private void vpnOver(int... transports) {
+        connectedAs(ConnectivityManager.TYPE_WIFI,
+                caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        connectedAs(ConnectivityManager.TYPE_MOBILE,
+                caps(NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        NetworkCapabilities vpn = caps(NetworkCapabilities.TRANSPORT_VPN, NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        for (int t : transports) {
+            shadowOf(vpn).addTransportType(t);
+        }
+        connectedAs(ConnectivityManager.TYPE_VPN, vpn);
+        makeActive(ConnectivityManager.TYPE_VPN);
+    }
+
+    /** The kinds of the networks the snapshot marks as the default one. */
+    private List<Transport> defaultKinds() {
+        List<Transport> kinds = new ArrayList<>();
+        for (NetworkState n : tracker.snapshot()) {
+            if (n.isDefault) {
+                kinds.add(n.kind);
+            }
+        }
+        return kinds;
+    }
+
+    /** What the run conditions see as the network that carries the traffic. */
+    private Transport countedTransport() {
+        DeviceConditions.Builder b = new DeviceConditions.Builder();
+        NetworkSnapshot.fill(b, tracker.snapshot());
+        return b.build().transport;
+    }
+
     /** The callback for every network; the default-network one is left out. */
     private ConnectivityManager.NetworkCallback callback() {
         List<ConnectivityManager.NetworkCallback> callbacks = new ArrayList<>();
@@ -139,6 +187,83 @@ public class NetworkTrackerTest {
         assertThat(snapshot).hasSize(1);
         assertThat(snapshot.get(0).kind).isEqualTo(Transport.WIFI);
         assertThat(notified).isEqualTo(0);
+    }
+
+    // SPEC:run-conditions:R07 — the default network is the one Android names, not the first or
+    // the best-looking one.
+    @Test
+    public void snapshot_marksTheActiveNetworkAsDefault() {
+        connectedAs(ConnectivityManager.TYPE_WIFI,
+                caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        connectedAs(ConnectivityManager.TYPE_MOBILE,
+                caps(NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+
+        makeActive(ConnectivityManager.TYPE_MOBILE);
+        assertThat(defaultKinds()).containsExactly(Transport.MOBILE);
+        assertThat(countedTransport()).isEqualTo(Transport.MOBILE);
+
+        makeActive(ConnectivityManager.TYPE_WIFI);
+        assertThat(defaultKinds()).containsExactly(Transport.WIFI);
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
+    // SPEC:run-conditions:R07 — with a VPN, the physical network it runs over counts: mobile data
+    // carries the traffic although a validated Wi-Fi is connected.
+    @Test
+    public void vpnOverMobileData_besideAValidatedWifi_countsAsMobileData() {
+        vpnOver(NetworkCapabilities.TRANSPORT_CELLULAR);
+        assertThat(defaultKinds()).containsExactly(Transport.MOBILE);
+        assertThat(countedTransport()).isEqualTo(Transport.MOBILE);
+    }
+
+    // SPEC:run-conditions:R07
+    @Test
+    public void vpnOverWifi_marksTheWifi() {
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        assertThat(defaultKinds()).containsExactly(Transport.WIFI);
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
+    // SPEC:run-conditions:R07 — a VPN that shows no transport beneath it, or several kinds, names
+    // no network: the order in NetworkSnapshot decides, as before.
+    @Test
+    public void vpnThatNamesNoSingleKind_leavesTheOrderToDecide() {
+        vpnOver();
+        assertThat(defaultKinds()).isEmpty();
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_CELLULAR);
+        assertThat(defaultKinds()).isEmpty();
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
+    // SPEC:run-conditions:R07 — the VPN's transport names a network that is gone.
+    @Test
+    public void vpnOverANetworkNoLongerConnected_leavesTheOrderToDecide() {
+        vpnOver(NetworkCapabilities.TRANSPORT_CELLULAR);
+        shadowOf(cm).removeNetwork(ShadowNetwork.newInstance(ConnectivityManager.TYPE_MOBILE));
+        assertThat(defaultKinds()).isEmpty();
+        assertThat(countedTransport()).isEqualTo(Transport.WIFI);
+    }
+
+    // SPEC:run-conditions:R08 — of two Wi-Fi networks a VPN can run over, the validated one counts.
+    @Test
+    public void vpnOverWifi_withTwoWifi_marksTheValidatedOne() {
+        vpnOver(NetworkCapabilities.TRANSPORT_WIFI);
+        // The validated one is neither the first nor the last Android lists.
+        shadowOf(cm).setNetworkCapabilities(ShadowNetwork.newInstance(ConnectivityManager.TYPE_WIFI),
+                caps(NetworkCapabilities.TRANSPORT_WIFI));
+        connected(ShadowNetwork.newInstance(2), ConnectivityManager.TYPE_WIFI,
+                caps(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        connected(ShadowNetwork.newInstance(3), ConnectivityManager.TYPE_WIFI, caps(NetworkCapabilities.TRANSPORT_WIFI));
+        int marked = 0;
+        for (NetworkState n : tracker.snapshot()) {
+            if (n.isDefault) {
+                marked++;
+                assertThat(n.validated).isTrue();
+            }
+        }
+        assertThat(marked).isEqualTo(1);
     }
 
     // SPEC:run-conditions:R03

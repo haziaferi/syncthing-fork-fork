@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -166,19 +167,71 @@ final class NetworkTracker {
             lost = stillLost;
         }
         Network active = mConnectivityManager.getActiveNetwork();
-        List<NetworkState> states = new ArrayList<>(all.length);
+        NetworkCapabilities activeVpn = null;
+        Map<Network, NetworkCapabilities> physical = new LinkedHashMap<>();
         for (Network network : all) {
             NetworkCapabilities caps = mConnectivityManager.getNetworkCapabilities(network);
-            if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || lost.contains(network)) {
+            if (caps == null || lost.contains(network)) {
                 continue;
             }
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                physical.put(network, caps);
+            } else if (network.equals(active)) {
+                activeVpn = caps;
+            }
+        }
+        if (activeVpn != null) {
+            active = networkBeneath(activeVpn, physical);
+        }
+        List<NetworkState> states = new ArrayList<>(physical.size());
+        for (Map.Entry<Network, NetworkCapabilities> entry : physical.entrySet()) {
+            Network network = entry.getKey();
+            NetworkCapabilities caps = entry.getValue();
             NetworkCapabilities nameSource = fromCallback.containsKey(network) ? fromCallback.get(network) : caps;
             states.add(toState(network, caps, nameSource, network.equals(active)));
         }
         return states;
     }
 
-    /** R05's table. VPNs never reach here; anything unknown is OTHER. */
+    /**
+     * The physical network a VPN runs over (R07). Android does not name it to apps, but the VPN's
+     * own capabilities carry the transports beneath it next to TRANSPORT_VPN (R06). Of two networks
+     * of that kind, a validated one counts. Null when the VPN shows no transport beneath it or
+     * several kinds: the order in {@link NetworkSnapshot} then decides.
+     */
+    @Nullable
+    private static Network networkBeneath(NetworkCapabilities vpn, Map<Network, NetworkCapabilities> physical) {
+        int kinds = 0;
+        if (vpn.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            kinds++;
+        }
+        if (vpn.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+            kinds++;
+        }
+        if (vpn.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                || vpn.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) {
+            kinds++;
+        }
+        if (kinds != 1) {
+            return null;
+        }
+        Transport kind = kindOf(vpn);
+        Network beneath = null;
+        for (Map.Entry<Network, NetworkCapabilities> entry : physical.entrySet()) {
+            if (kindOf(entry.getValue()) != kind) {
+                continue;
+            }
+            if (entry.getValue().hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                return entry.getKey();
+            }
+            if (beneath == null) {
+                beneath = entry.getKey();
+            }
+        }
+        return beneath;
+    }
+
+    /** R05's table, for a VPN the kind of network it runs over. Anything unknown is OTHER. */
     @VisibleForTesting
     static Transport kindOf(NetworkCapabilities caps) {
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
