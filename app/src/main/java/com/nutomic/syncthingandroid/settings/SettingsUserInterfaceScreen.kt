@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.navigation3.runtime.EntryProviderScope
 import com.nutomic.syncthingandroid.R
+import com.nutomic.syncthingandroid.backup.ui.RestoreOutcome
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.theme.UiDensity
 import com.nutomic.syncthingandroid.theme.UiPrefs
@@ -45,7 +46,9 @@ fun SettingsUserInterfaceScreen() {
     val themeNames = stringArrayResource(R.array.app_theme_names)
     val themeValues = stringArrayResource(R.array.app_theme_values)
 
-    var theme by rememberPreferenceState(Constants.PREF_APP_THEME, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM.toString())
+    // Read as Any?, as a restored theme can be of any type; the entry shown is the theme in use.
+    var storedTheme by rememberPreferenceState<Any?>(Constants.PREF_APP_THEME, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM.toString())
+    val theme = RestoreOutcome.themeModeOf(storedTheme).toString()
     val expertMode = rememberPreferenceState(Constants.PREF_EXPERT_MODE, false)
     val startInWebGui = rememberPreferenceState(Constants.PREF_START_INTO_WEB_GUI, false)
     val hideFromRecents = rememberPreferenceState(Constants.PREF_HIDE_FROM_RECENTS, false)
@@ -69,7 +72,7 @@ fun SettingsUserInterfaceScreen() {
                 onValueChange = { newTheme ->
                     val newThemeInt = newTheme.toIntOrNull()
                     if (newTheme != theme && newThemeInt != null) {
-                        theme = newTheme
+                        storedTheme = newTheme
                         AppCompatDelegate.setDefaultNightMode(newThemeInt)
                         scope.launch(Dispatchers.IO) {
                             withContext(NonCancellable) {
