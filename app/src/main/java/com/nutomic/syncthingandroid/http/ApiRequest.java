@@ -38,6 +38,7 @@ import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
@@ -65,6 +66,15 @@ public abstract class ApiRequest {
     public interface OnErrorListener {
         void onError(VolleyError error);
     }
+
+    private static final String LOOPBACK_HOST = "127.0.0.1";
+
+    /**
+     * Checks that a request still goes to this phone. The name in the certificate is not compared:
+     * it is the phone's or the user's own host name, not the loopback address, and
+     * {@link SyncthingTrustManager} already accepts nothing but Syncthing's own certificate.
+     */
+    static final HostnameVerifier LOOPBACK_ONLY = (hostname, session) -> LOOPBACK_HOST.equals(hostname);
 
     private static RequestQueue sVolleyQueue;
 
@@ -102,19 +112,18 @@ public abstract class ApiRequest {
      *       "listen on all interfaces" setting). {@code 0.0.0.0} always includes loopback, so the
      *       local instance is reachable on {@code 127.0.0.1} in every app-managed config.</li>
      *   <li>It keeps the API key and configuration off any routable interface.</li>
-     *   <li>It is the precondition that makes the two TLS relaxations safe: disabling hostname
-     *       verification ({@link NetworkStack#createConnection}) and falling back to the OS trust
-     *       store / user-installed CAs ({@link SyncthingTrustManager}). On loopback there is no
-     *       network position for a MITM to occupy, so neither relaxation can be abused.</li>
+     *   <li>It does not say who answers. Any app on the phone can listen on the port while Syncthing
+     *       is not running, so {@link SyncthingTrustManager} accepts only the certificate in
+     *       https-cert.pem, before the API key is sent.</li>
      * </ul>
      * Do not "simplify" this by connecting to the configured address directly: {@code 0.0.0.0} is
      * not a valid destination (and modern WebView blocks it), and targeting a routable address
-     * would break the trust model above.
+     * would send the API key over the network.
      */
     private static URL forceLoopbackHost(URL url) {
         try {
             int port = url.getPort() != -1 ? url.getPort() : Constants.DEFAULT_WEBGUI_TCP_PORT;
-            return new URL(url.getProtocol(), "127.0.0.1", port, url.getFile());
+            return new URL(url.getProtocol(), LOOPBACK_HOST, port, url.getFile());
         } catch (MalformedURLException e) {
             Log.w(TAG, "forceLoopbackHost: Failed to rewrite host, using original URL", e);
             return url;
@@ -224,8 +233,7 @@ public abstract class ApiRequest {
     }
 
     /**
-     * Extends {@link HurlStack}, uses {@link #getSslSocketFactory()} and disables hostname
-     * verification.
+     * Extends {@link HurlStack}, uses {@link #getSslSocketFactory()} and {@link #LOOPBACK_ONLY}.
      */
     private class NetworkStack extends HurlStack {
 
@@ -236,13 +244,7 @@ public abstract class ApiRequest {
         protected HttpURLConnection createConnection(URL url) throws IOException {
             if (mUrl.toString().startsWith("https://")) {
                 HttpsURLConnection connection = (HttpsURLConnection) super.createConnection(url);
-                // Safe to skip hostname verification: the connection is pinned to the loopback
-                // interface (see forceLoopbackHost), so there is no network MITM surface and the
-                // certificate's SAN/CN need not match 127.0.0.1 (a user-supplied CA cert is
-                // typically issued for a real hostname, not the loopback address). Trust is still
-                // enforced by SyncthingTrustManager: the self-signed pin first, then the OS trust
-                // store.
-                connection.setHostnameVerifier((hostname, session) -> true);
+                connection.setHostnameVerifier(LOOPBACK_ONLY);
                 return connection;
             }
             return super.createConnection(url);
