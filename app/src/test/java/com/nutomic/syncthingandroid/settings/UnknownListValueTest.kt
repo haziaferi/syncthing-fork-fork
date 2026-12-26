@@ -28,7 +28,8 @@ import org.robolectric.annotation.Config
 
 /**
  * A restored configuration can hold a theme or power source this build does not know, because the
- * restore checks only the type of a value. Each screen then shows the default entry.
+ * restore checks neither the value nor that it has the type its key needs. Each screen then shows
+ * the default entry.
  */
 @RunWith(RobolectricTestRunner::class)
 // Tall, so the lists compose every row.
@@ -78,12 +79,40 @@ class UnknownListValueTest {
         assertThat(words { SettingsRunConditionsScreen() }).contains(any)
     }
 
-    @Test
-    fun anyScreen_themeThatIsNoNumber_opens() {
-        prefs.edit().putString(Constants.PREF_APP_THEME, "sepia").commit()
+    private fun openAnyScreen() {
         val screen = Robolectric.buildActivity(ThemedScreen::class.java)
         screen.get().setTheme(R.style.Theme_SyncthingFork)
         screen.setup()
+    }
+
+    @Test
+    fun anyScreen_themeThatIsNoNumber_opens() {
+        prefs.edit().putString(Constants.PREF_APP_THEME, "sepia").commit()
+        openAnyScreen()
+        assertThat(AppCompatDelegate.getDefaultNightMode()).isEqualTo(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+    }
+
+    @Test
+    fun themeStoredAsNumber_isUsedAndShown() {
+        val dark = ApplicationProvider.getApplicationContext<Application>()
+            .getString(R.string.preference_app_theme_follow_dark)
+        // The restore accepts both kinds of number.
+        for (store in listOf<SharedPreferences.Editor.() -> Unit>(
+            { putInt(Constants.PREF_APP_THEME, AppCompatDelegate.MODE_NIGHT_YES) },
+            { putLong(Constants.PREF_APP_THEME, AppCompatDelegate.MODE_NIGHT_YES.toLong()) },
+        )) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+            prefs.edit().apply(store).commit()
+            openAnyScreen()
+            assertThat(AppCompatDelegate.getDefaultNightMode()).isEqualTo(AppCompatDelegate.MODE_NIGHT_YES)
+            assertThat(words { SettingsUserInterfaceScreen() }).contains(dark)
+        }
+    }
+
+    @Test
+    fun anyScreen_themeOfAnotherType_followsTheSystem() {
+        prefs.edit().putBoolean(Constants.PREF_APP_THEME, true).commit()
+        openAnyScreen()
         assertThat(AppCompatDelegate.getDefaultNightMode()).isEqualTo(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
     }
 
