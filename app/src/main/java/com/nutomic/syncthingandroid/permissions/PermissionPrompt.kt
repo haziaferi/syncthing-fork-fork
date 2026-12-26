@@ -119,7 +119,7 @@ object PermissionPrompt {
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = DENIED_KEY_PREFIX + permission
         val deniedBefore = prefs.getBoolean(key, false) ||
-            permission == Manifest.permission.WRITE_EXTERNAL_STORAGE ||
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R && permission == Manifest.permission.WRITE_EXTERNAL_STORAGE ||
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && permission == Manifest.permission.ACCESS_BACKGROUND_LOCATION
         prefs.edit().putBoolean(key, true).apply()
         return blocked(isGranted(activity, permission),
