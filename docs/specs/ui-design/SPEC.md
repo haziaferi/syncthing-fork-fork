@@ -946,13 +946,13 @@ The words above are each shortcut's long label. Its short label, which launchers
 | last good backup | "Last good backup 20 Nov 2026, 09:14." or "No good backup yet." |
 | when the 7 days count | from the last good backup, or from the first waiting change when there was none; the waiting change must also be older than the job's longest wait (60 minutes, `AutoBackupScheduler.MAX_WAIT_MS`), so a change the job still covers raises nothing |
 
-The card shows while a failure is current (backup R17). "Change folder" and "Set password" open the backup screen, because their dialogs live there; the other actions run as in R30. A tap on the notification opens the backup screen.
+The card shows while a failure is current (backup R17). While automatic backup is on, a backup that failed for lack of storage access runs at once when Status comes back into view with access granted (backup R13), and the card goes away as soon as a backup succeeds, whether Syncthing runs or not. "Change folder" and "Set password" open the backup screen, because their dialogs live there; the other actions run as in R30. A tap on the notification opens the backup screen.
 
-**Evidence:** Owner ruling 14, 2026-11-25.
+**Evidence:** Owner ruling 14, 2026-11-25. Running the backup again from Status: owner, 2026-12-27; until then only the backup screen did, so the card stayed after storage was allowed and its button could not clear it.
 
-**Acceptance:** With a failure recorded, Status shows the card; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
+**Acceptance:** With a failure recorded, Status shows the card; with the feature on, a "no storage access" failure recorded and access granted, returning to Status schedules the backup with no delay, and the card goes away when a backup succeeds while Syncthing is stopped; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
 
-**Since:** 2026-12-02 · owner · reason sentences, waiting text, 7-day count, fix actions
+**Since:** 2026-12-27 · owner · Status runs the backup again once storage is allowed
 
 ### D-R35 · Changes to other specs
 
@@ -1064,7 +1064,7 @@ The card shows while a failure is current (backup R17). "Change folder" and "Set
 - R31 · Restore list and dialogs: A unit test lists backups of this phone, of another phone and untagged, and gets each row's second line from the values table. On the device run, restoring the second-newest backup onto a cleared debug install shows the confirmation with the password field and ends with "Backup restored".
 - R32 · Manual export and import feedback: After an export the backup screen is still shown with the new date; after a failure the row shows the reason until the next success. Export asks "Replace the export file?" only when the export file already exists.
 - R33 · Backup password dialog: Both fields mask their input until the toggle is selected; a unit test finds "Save" refused for 3 characters and for two different entries, and allowed for 4 matching characters; removing the password turns automatic backup off (backup R19).
-- R34 · Backup on Status and in the notification: With a failure recorded, Status shows the card; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
+- R34 · Backup on Status and in the notification: With a failure recorded, Status shows the card; with the feature on, a "no storage access" failure recorded and access granted, returning to Status schedules the backup with no delay, and the card goes away when a backup succeeds while Syncthing is stopped; with the feature on and no good backup for 7 days with a change waiting, the notification shows these words.
 - R36 · Floors and targets: Compose UI tests at 320 dp and font scale 2.0 find no clipped text on the backup screen and Status; `dk audit` passes on the theme; a unit test finds onSurface, onSurfaceVariant, primary, error, secondary and tertiary at 7:1 on surface, every surface container step and surfaceVariant, every label at 7:1 on its fill (the snackbar action, inversePrimary on inverseSurface, included), and outline and the status icons at 3:1 on the same backgrounds, for the brand scheme and wallpaper schemes from six seeds (blue, red, grey, green, yellow, purple) at levels 0.5 and 1.0, light and dark.
 - R37 · TV parity: On a TV build, every row of the backup screen and every navigation rail item is reached by D-pad up and down alone.
 - R38 · Test plan: CI's Build / Build Debug check passes on each plan's pull request, and the phone runs are logged in the plan's progress section.

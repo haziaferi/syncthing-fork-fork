@@ -113,3 +113,4 @@ Not a source of current rules: `SPEC.md` is. One line per change, newest at the 
 - 2026-12-26 · R21 · changed · a hidden Wi-Fi name has its own reason when location is allowed only while the app is open · builder
 - 2026-12-26 · R44 · changed · onboarding's storage page offers the app's settings once Android 6 to 10 no longer asks, without waiting for a second denial; storage stays required · builder
 - 2026-12-26 · R44 · changed · "Allow storage access" after a failed backup, export or restore, up to Android 10, and onboarding's location page offer the app's settings once Android no longer asks; up to Android 10 a first denial with no reason is enough for every permission, not only storage · builder
+- 2026-12-27 · R34 · changed · with automatic backup on, Status retries a backup that failed for lack of storage access once it is granted; the card goes away on success · owner

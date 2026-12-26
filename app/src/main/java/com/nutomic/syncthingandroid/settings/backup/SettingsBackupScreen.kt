@@ -148,6 +148,17 @@ fun onFixPermissionResult(activity: Activity, requestCode: Int, grantResults: In
     }
 }
 
+/**
+ * Backs up at once if the last backup failed for lack of storage access and access is granted now
+ * (backup R13). A screen that shows that failure calls this when it resumes.
+ */
+internal fun retryAfterStorageFix(context: Context, prefs: SharedPreferences) {
+    if (AutoBackupPrefs.lastFailure(prefs)?.reason == AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS) {
+        AutoBackupScheduler.backupAfterFix(
+            context, Clock.SYSTEM, PermissionUtil.haveStoragePermission(context))
+    }
+}
+
 /** Reads what the rows show; [BackupScreenState.serviceBound] is set by the caller. */
 private fun readState(context: Context, prefs: SharedPreferences, root: File): BackupScreenState =
     BackupScreenState(
@@ -213,12 +224,7 @@ fun SettingsBackupScreen() {
                 reload++
                 // Only storage access is fixed on another screen; the folder and password
                 // fixes call backupAfterFix themselves.
-                if (AutoBackupPrefs.lastFailure(prefs)?.reason ==
-                    AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS
-                ) {
-                    AutoBackupScheduler.backupAfterFix(
-                        context, Clock.SYSTEM, PermissionUtil.haveStoragePermission(context))
-                }
+                retryAfterStorageFix(context, prefs)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
