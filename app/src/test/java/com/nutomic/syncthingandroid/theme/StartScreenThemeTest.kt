@@ -17,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * The first screen of a new process, opened from the notification or a share, with the app's own
@@ -34,10 +35,15 @@ class StartScreenThemeTest {
         }
     }
 
-    // The mode is static: a new process follows the phone until a screen has read the setting.
+    // The mode is static: a new process follows the phone until a screen has read the setting. It has
+    // no other screens either: AppCompat would recreate those that other tests left open.
     @Before
     @After
-    fun newProcess() = AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+    fun newProcess() {
+        ReflectionHelpers.getStaticField<MutableCollection<*>>(AppCompatDelegate::class.java, "sActivityDelegates")
+            .clear()
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+    }
 
     @Suppress("DEPRECATION")
     private fun check(appTheme: String, surface: Int, darkIcons: Boolean) {

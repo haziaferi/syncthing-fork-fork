@@ -312,8 +312,12 @@ class OnboardingActivity : ThemedAppCompatActivity() {
     ) {
         if (requestCode == REQUEST_WRITE_STORAGE) {
             refreshPermissionState()
-            if (grantResults.isEmpty() || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.isEmpty()) {
+                // Fork: the prompt was interrupted, which is no refusal.
+                Log.i(TAG, "WRITE_EXTERNAL_STORAGE request interrupted.")
+            } else if (grantResults[0] != PackageManager.PERMISSION_GRANTED) {
                 Log.i(TAG, "User denied WRITE_EXTERNAL_STORAGE permission.")
+                offerSettingsIfBlocked(Manifest.permission.WRITE_EXTERNAL_STORAGE, PermissionPrompt.Use.STORAGE)
             } else {
                 Toast.makeText(this, R.string.permission_granted, Toast.LENGTH_SHORT).show()
                 Log.i(TAG, "User granted WRITE_EXTERNAL_STORAGE permission.")
