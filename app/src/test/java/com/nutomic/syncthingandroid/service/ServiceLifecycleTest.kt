@@ -342,6 +342,18 @@ class ServiceLifecycleTest {
         assertThat(service.currentState).isEqualTo(State.STARTING)
     }
 
+    // SPEC:auto-config-backup:R17
+    @Test
+    fun startRequestDuringARestore_leavesConfigXmlAlone() {
+        decide(true, State.DISABLED)
+        set("mImportInProgress", true)
+
+        // The state buttons send this. There is no config.xml, as in the middle of the swap.
+        service.onStartCommand(Intent(SyncthingService.ACTION_START_IF_ALLOWED), 0, 1)
+
+        assertThat(service.currentState).isEqualTo(State.DISABLED)
+    }
+
     // SPEC:run-conditions:R09
     @Test
     fun restoreThatGivesUp_carriesOutAStopDecidedMeanwhile() {

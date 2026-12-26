@@ -532,7 +532,7 @@ public class SyncthingService extends Service {
      */
     private void afterFreshServiceInstanceStart() {
         LogV("afterFreshServiceInstanceStart: Service started from scratch, SyncthingNative is going to STATE_" + mCurrentState + " meanwhilst ...");
-        if (mCurrentState == State.DISABLED) {
+        if (mCurrentState == State.DISABLED && !mImportInProgress) {
             // Read and parse the config from disk.
             ConfigXml configXml = new ConfigXml(this);
             try {
