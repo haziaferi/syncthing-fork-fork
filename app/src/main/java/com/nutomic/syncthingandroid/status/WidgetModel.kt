@@ -53,11 +53,11 @@ object WidgetModels {
             RunState.SYNCING ->
                 WidgetModel(word, syncingLine(res, s), R.drawable.fork_ic_state_syncing, WidgetTint.PRIMARY, button, false)
             RunState.RUNNING_ANYWAY ->
-                WidgetModel(word, reason(res, s), R.drawable.fork_ic_state_forced, WidgetTint.PRIMARY, button, false)
+                WidgetModel(word, reason(res, s), R.drawable.fork_ic_state_running_anyway, WidgetTint.PRIMARY, button, false)
             RunState.PAUSED_BY_RULES ->
                 WidgetModel(word, reason(res, s), R.drawable.fork_ic_state_paused, WidgetTint.MUTED, button, false)
             RunState.PAUSED_BY_YOU ->
-                WidgetModel(word, reason(res, s), R.drawable.fork_ic_state_forced, WidgetTint.PRIMARY, button, false)
+                WidgetModel(word, reason(res, s), R.drawable.fork_ic_state_paused_by_you, WidgetTint.PRIMARY, button, false)
             RunState.STARTING ->
                 WidgetModel(word, null, R.drawable.fork_ic_state_starting, WidgetTint.MUTED, null, false)
             RunState.STOPPED ->
