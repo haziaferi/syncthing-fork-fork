@@ -338,9 +338,10 @@ public class SyncthingService extends Service {
         if (!mStoragePermissionGranted) {
             Log.e(TAG, "User revoked storage permission. Stopping service.");
             if (mNotificationHandler != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && intent != null) {
                     // Android ends the app when a service started with startForegroundService()
-                    // stops without having called startForeground().
+                    // stops without having called startForeground(). Its own restart (no intent)
+                    // needs no such call and may refuse it, as the app is in the background.
                     mNotificationHandler.updatePersistentNotification(this);
                     stopForeground(true);
                 }

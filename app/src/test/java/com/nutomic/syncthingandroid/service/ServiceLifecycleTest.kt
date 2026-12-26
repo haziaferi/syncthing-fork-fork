@@ -393,6 +393,19 @@ class ServiceLifecycleTest {
         assertThat(notifications()).containsExactly(app.getString(R.string.syncthing_terminated))
     }
 
+    // Android ends the app when the access is taken away and starts the service again by itself, with
+    // no intent. It asks for no startForeground() then, and may refuse one from the background.
+    @Test
+    fun restartByAndroidWithoutStorageAccess_doesNotAskForTheForeground() {
+        set("mStoragePermissionGranted", false)
+
+        service.onStartCommand(null, 0, 1)
+
+        assertThat(shadowOf(service).lastForegroundNotificationId).isEqualTo(0)
+        assertThat(shadowOf(service).isStoppedBySelf).isTrue()
+        assertThat(notifications()).containsExactly(app.getString(R.string.syncthing_terminated))
+    }
+
     @Test
     fun start_goesToTheForegroundBeforeTheRunConditionsAreRead() {
         var foregroundFirst: Boolean? = null
