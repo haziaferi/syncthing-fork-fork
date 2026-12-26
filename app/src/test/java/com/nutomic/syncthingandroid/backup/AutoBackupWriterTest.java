@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import androidx.preference.PreferenceManager;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.nutomic.syncthingandroid.backup.ui.AutoBackupStatus;
 import com.nutomic.syncthingandroid.service.Constants;
 import com.nutomic.syncthingandroid.util.ConfigArchive;
 import com.nutomic.syncthingandroid.util.ConfigArchiveTest;
@@ -467,6 +468,37 @@ public class AutoBackupWriterTest {
         assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
         assertThat(AutoBackupPrefs.isEnabled(prefs)).isFalse();
         assertThat(BackupFolder.list(defaultFolder)).isEmpty();
+    }
+
+    /** The user removes the password while a run that started with it is still writing. */
+    // SPEC:auto-config-backup:R19
+    @Test
+    public void run_passwordRemovedMeanwhile_keepsThatFailure() {
+        assertThat(run((target, paths, password) -> {
+            ConfigArchive.writeZipDirect(target, paths, password);
+            now[0] += 1000;
+            prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "").commit();
+            AutoBackupScheduler.onPreferenceChanged(ApplicationProvider.getApplicationContext(), prefs,
+                    Constants.PREF_BACKUP_PASSWORD, clock);
+        })).isEqualTo(AutoBackupWriter.Outcome.WRITTEN);
+
+        assertThat(AutoBackupPrefs.isEnabled(prefs)).isFalse();
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
+        assertThat(AutoBackupStatus.isCurrent(prefs.getLong(AutoBackupPrefs.KEY_LAST_SUCCESS, 0L),
+                AutoBackupPrefs.lastFailure(prefs))).isTrue();
+    }
+
+    // SPEC:auto-config-backup:R19 (as above, when the run finds its content already backed up)
+    @Test
+    public void clearFixedFailure_noPasswordSet_keepsPasswordRemoved() {
+        AutoBackupPrefs.recordFailure(prefs, now[0], AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "").commit();
+        AutoBackupPrefs.clearFixedFailure(prefs);
+        assertThat(lastReason()).isEqualTo(AutoBackupPrefs.FailureReason.PASSWORD_REMOVED);
+
+        prefs.edit().putString(Constants.PREF_BACKUP_PASSWORD, "pw").commit();
+        AutoBackupPrefs.clearFixedFailure(prefs);
+        assertThat(AutoBackupPrefs.lastFailure(prefs)).isNull();
     }
 
     // SPEC:auto-config-backup:R19

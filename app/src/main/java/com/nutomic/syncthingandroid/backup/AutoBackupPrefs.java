@@ -138,13 +138,21 @@ public final class AutoBackupPrefs {
         return new File(sharedStorageRoot, rel);
     }
 
-    /** Also clears the last failure. */
+    /** Also clears the last failure, unless the password was removed during the run (R19). */
     public static void recordSuccess(SharedPreferences prefs, long timeMillis, String hash) {
-        prefs.edit()
+        SharedPreferences.Editor editor = prefs.edit()
                 .putLong(KEY_LAST_SUCCESS, timeMillis)
-                .putString(KEY_LAST_HASH, hash)
-                .remove(KEY_LAST_FAILURE)
-                .commit();
+                .putString(KEY_LAST_HASH, hash);
+        if (!isPasswordStillRemoved(prefs, lastFailure(prefs))) {
+            editor.remove(KEY_LAST_FAILURE);
+        }
+        editor.commit();
+    }
+
+    /** PASSWORD_REMOVED holds until a password is set: a run that began before cannot fix it. */
+    private static boolean isPasswordStillRemoved(SharedPreferences prefs, @Nullable Failure failure) {
+        return failure != null && failure.reason == FailureReason.PASSWORD_REMOVED
+                && prefs.getString(Constants.PREF_BACKUP_PASSWORD, "").isEmpty();
     }
 
     public static void recordFailure(SharedPreferences prefs, long timeMillis, FailureReason reason) {
@@ -158,7 +166,8 @@ public final class AutoBackupPrefs {
      */
     public static void clearFixedFailure(SharedPreferences prefs) {
         Failure failure = lastFailure(prefs);
-        if (failure != null && failure.reason != FailureReason.RETENTION_FAILED) {
+        if (failure != null && failure.reason != FailureReason.RETENTION_FAILED
+                && !isPasswordStillRemoved(prefs, failure)) {
             prefs.edit().remove(KEY_LAST_FAILURE).commit();
         }
     }
