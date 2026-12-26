@@ -87,15 +87,30 @@ class UnknownListValueTest {
         assertThat(AppCompatDelegate.getDefaultNightMode()).isEqualTo(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
     }
 
+    private val objectPowerSource = Constants.DYN_PREF_OBJECT_SYNC_ON_POWER_SOURCE("folder-photos")
+
+    /** Opens and leaves a folder's conditions, which saves them, with an unknown app-wide power source. */
+    private fun openObjectConditions() {
+        prefs.edit().putString(Constants.PREF_POWER_SOURCE, "solar").commit()
+        val intent = SyncConditionsActivity.createIntent(
+            ApplicationProvider.getApplicationContext(), "folder-photos", "Photos")
+        Robolectric.buildActivity(SyncConditionsActivity::class.java, intent)
+            .create().start().postCreate(null).pause()
+    }
+
     @Test
     @Config(application = SyncthingApp::class)
     fun objectConditions_unknownPowerSource_savesAnySource() {
-        prefs.edit().putString(Constants.PREF_POWER_SOURCE, "solar").commit()
-        val id = "folder-photos"
-        val intent = SyncConditionsActivity.createIntent(ApplicationProvider.getApplicationContext(), id, "Photos")
-        Robolectric.buildActivity(SyncConditionsActivity::class.java, intent)
-            .create().start().postCreate(null).pause()
-        assertThat(prefs.getString(Constants.DYN_PREF_OBJECT_SYNC_ON_POWER_SOURCE(id), null))
-            .isEqualTo(Constants.PowerSource.CHARGER_BATTERY)
+        openObjectConditions()
+        assertThat(prefs.getString(objectPowerSource, null)).isEqualTo(Constants.PowerSource.CHARGER_BATTERY)
+    }
+
+    /** An unknown app-wide value counts as any source, so the folder's own rule still applies. */
+    @Test
+    @Config(application = SyncthingApp::class)
+    fun objectConditions_unknownPowerSource_keepsTheObjectsOwnRule() {
+        prefs.edit().putString(objectPowerSource, Constants.PowerSource.CHARGER).commit()
+        openObjectConditions()
+        assertThat(prefs.getString(objectPowerSource, null)).isEqualTo(Constants.PowerSource.CHARGER)
     }
 }
