@@ -41,7 +41,7 @@ class ServiceStartOrderTest {
         assertThat(SyncthingService.startsOnRequest(start, State.DISABLED, true, true)).isFalse()
     }
 
-    // Review finding M2 (2026-12-07): no spec rule covers the order yet.
+    // SPEC:auto-config-backup:R17: Syncthing stays stopped until the restore is done.
     @Test
     fun duringARestore_aNewDecisionIsRecordedButStartsNothing() {
         val service = Robolectric.buildService(SyncthingService::class.java).get()
@@ -54,7 +54,7 @@ class ServiceStartOrderTest {
         assertThat(service.currentState).isEqualTo(State.DISABLED)
     }
 
-    // Review finding M2 (2026-12-07): no spec rule covers the order yet.
+    // SPEC:auto-config-backup:R17: Syncthing stays stopped until the restore is done.
     @Test
     fun duringARestore_runConditionsLeaveConfigXmlAlone() {
         val service = Robolectric.buildService(SyncthingService::class.java).get()
@@ -66,7 +66,7 @@ class ServiceStartOrderTest {
         assertThat(service.currentState).isEqualTo(State.DISABLED)
     }
 
-    // Review finding M2 (2026-12-07): no spec rule covers the order yet.
+    // SPEC:auto-config-backup:R17: Syncthing stays stopped until the restore is done.
     @Test
     fun duringARestore_noOtherPathLaunchesSyncthing() {
         val service = Robolectric.buildService(SyncthingService::class.java).get()

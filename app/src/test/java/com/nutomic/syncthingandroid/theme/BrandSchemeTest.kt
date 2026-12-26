@@ -41,6 +41,14 @@ class BrandSchemeTest {
             .isAtLeast(7.0)
     }
 
+    // SPEC:ui-design:R05: the logo is the only thing drawn in the brand colour, at these ratios.
+    @Test
+    fun brandMark_onSurface() {
+        val mark = 0xff0f8ecc.toInt()
+        assertThat(Contrast.ratio(mark, argb(BrandScheme.light.surface))).isWithin(0.05).of(3.5)
+        assertThat(Contrast.ratio(mark, argb(BrandScheme.dark.surface))).isWithin(0.05).of(5.1)
+    }
+
     /** Dialogs sit on surfaceContainerHigh; their text buttons are primary, small text, so 7:1 (R36). */
     // SPEC:ui-design:R05
     @Test

@@ -2,12 +2,16 @@ package com.nutomic.syncthingandroid.status
 
 import android.content.Context
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BackHand
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material.icons.outlined.Sync
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.nutomic.syncthingandroid.runstate.RunSnapshot
 import com.nutomic.syncthingandroid.runstate.RunState
 import com.nutomic.syncthingandroid.runstate.StateAction
@@ -110,6 +114,28 @@ class RunStateCardTest {
         assertThat(m.reasons).isEmpty()
         assertThat(m.reasonAction).isNull()
         assertThat(m.oneLine).isEqualTo("Starting")
+    }
+
+    // SPEC:ui-design:R06
+    // SPEC:ui-design:R03: a pause the user's rules or the user chose is no warning and no error.
+    @Test
+    fun everyState_hasItsIconAndColour() {
+        val looks = mapOf(
+            RunState.RUNNING to (Icons.Outlined.CheckCircle to StateColour.PRIMARY),
+            RunState.SYNCING to (Icons.Outlined.Sync to StateColour.PRIMARY),
+            RunState.PAUSED_BY_RULES to (Icons.Outlined.PauseCircle to StateColour.MUTED),
+            RunState.RUNNING_ANYWAY to (Icons.Outlined.BackHand to StateColour.PRIMARY),
+            RunState.PAUSED_BY_YOU to (Icons.Outlined.BackHand to StateColour.PRIMARY),
+            RunState.STARTING to (Icons.Outlined.HourglassEmpty to StateColour.MUTED),
+            RunState.STOPPED to (Icons.Outlined.ErrorOutline to StateColour.ERROR),
+        )
+        assertThat(looks.keys).containsExactlyElementsIn(RunState.entries)
+        for ((state, look) in looks) {
+            // Neither reason has an action, which would change the look to "needs attention".
+            val decision = if (state == RunState.PAUSED_BY_RULES) onMobileDataNotAllowed else onWifi
+            val m = RunStateCards.of(res, snapshot(state, decision))
+            assertWithMessage("$state").that(m.icon to m.colourRole).isEqualTo(look)
+        }
     }
 
     // SPEC:ui-design:R06
