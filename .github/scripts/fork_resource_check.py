@@ -2,21 +2,36 @@
 """Keep the fork's own resources inside the app-wide ui design spec.
 
 Rules: emoji, all-caps, wording (R17), term (R18), text-size (R07), font-size (R07),
-colour-literal (R10), upstream-res (R41).
+colour-literal (R10), emoji-string (R11), upstream-res (R41).
 
 Usage: fork_resource_check.py [--write-baseline] [--base <git-ref>] [--branch <name>]
-Exits 0 when clean, 1 with one line per finding, 2 when the base ref cannot be diffed.
+Exits 0 when clean, 1 with one line per finding, 2 when the base ref cannot be read.
+
+The string rules read the fork's strings_fork.xml files. Left to a reader: sentence case,
+spelling, menu paths, "phone" against "device", a path without its root, and R18's terms
+in Italian.
+
 The count rules fail when a file's count is above its baseline, below it (lower the
-baseline with --write-baseline) or the file is gone. On sync/upstream-* branches the
-count comparison is skipped, because the baseline is rewritten in the same sync PR;
-string rules and upstream-res still run.
+baseline with --write-baseline) or the file is gone, and when it is above the count in
+the base branch, so that a pull request cannot raise the baseline to let a new literal in
+(a moved file counts as new). Colours may be written out only in res/values*/colors*.xml
+and in the Kotlin theme packages. A drawable that is always tinted can take
+@android:color/white. A size behind @dimen is not seen.
+
+On sync/upstream-* branches only the string rules can fail: upstream's files change there
+by design. The sync PR has to run --write-baseline and commit the result; until it does,
+the check prints a warning, because main and every later PR would fail after the merge.
+upstream-res compares with the base branch, so it does not report what main already holds.
 """
 import argparse
 import html
+import io
 import os
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 import unicodedata
 from pathlib import Path
 from typing import NamedTuple
@@ -24,7 +39,7 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parents[2]
 RES = "app/src/main/res"
 BASELINE = ".github/fork-resource-baseline.txt"
-COUNT_RULES = ("text-size", "font-size", "colour-literal")
+COUNT_RULES = ("text-size", "font-size", "colour-literal", "emoji-string")
 
 
 class Finding(NamedTuple):
@@ -39,10 +54,22 @@ class Finding(NamedTuple):
 _STRING_RE = re.compile(r"<(string|item)(?=[\s>])[^>]*>(.*?)</\1>", re.DOTALL)
 _COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _WORD_RE = re.compile(r"[^\W\d_]+")
-_WORDING_RE = re.compile(r"\b(?:Click|Tap|tap|please|Please)\b|Go to Settings|!")
-_TERM_RE = re.compile(
-    r"\bWiFi\b|Web UI|WebUI|web GUI|\bconfig\b|whitelist|sync conditions"
-    r"|Syncthing for Android|Syncthing Camera|Sync\. Camera"
+# Acronyms that are written in capitals; add one here when a fork string needs it.
+_ACRONYMS = frozenset(
+    "API CPU GUI HTTP HTTPS LAN NAT NFC PEM PIN RAM SOCKS SSID SSL TCP TLS UDP URL USB VPN".split()
+)
+_WORDING_RE = re.compile(r"\b(?:click(?:s|ed|ing)?|tap(?:s|ped|ping)?)\b|\bplease\b|\bgo to settings\b|!", re.I)
+# The same wording in Italian. "Non tocca" (does not touch) and "i premi" (prizes) are fine.
+_WORDING_IT_RE = re.compile(
+    r"(?<!\bnon )\btocca\b|\btocca(?:re|ndo)\b|\bclicc(?:a|are|ando)\b|\bfa(?:i|re) clic\b"
+    r"|(?<!\bi )(?<!\bdei )(?<!\bai )\bpremi\b|\bprem(?:ere|endo)\b"
+    r"|\bper (?:favore|piacere)\b|\bsi prega\b|\bvai (?:a|alle|in|nelle) impostazioni\b",
+    re.I,
+)
+_TERM_RE = re.compile(  # "Wi-Fi" and "Web GUI" are right only as written here
+    r"\b(?!Wi-Fi\b)(?i:wi[- ]?fi)\b|\b(?!Web GUI\b)(?i:web[- ]?g?ui)\b"
+    r"|(?i:\bconfigs?\b|white-?list|\bspecified (?:wi-?fi|networks?)\b|\bsync conditions?\b"
+    r"|\bremote devices?\b|syncthing for android|syncthing camera|sync\. camera)"
 )
 
 
@@ -57,20 +84,22 @@ def _is_emoji_char(ch):
 
 
 def _is_all_caps(text):
-    words = [w for w in _WORD_RE.findall(text) if len(w) >= 3 and w.isupper()]
-    if len(words) >= 2:
+    words = [w for w in _WORD_RE.findall(text) if w not in _ACRONYMS]
+    if any(len(w) >= 3 and w.isupper() for w in words):
         return True
-    letters = "".join(_WORD_RE.findall(text))
+    letters = "".join(words)
     return len(letters) >= 5 and letters.isupper()
 
 
 _CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 _UNICODE_ESCAPE_RE = re.compile(r"\\u([0-9a-fA-F]{4})")
+_SPACE_ESCAPE_RE = re.compile(r"\\[nt]")
 
 
 def _unescape(raw):
     text = _CDATA_RE.sub(r"\1", raw)
     text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    text = _SPACE_ESCAPE_RE.sub(" ", text)
     text = _UNICODE_ESCAPE_RE.sub(lambda m: chr(int(m.group(1), 16)), text)
     try:  # join surrogate pairs written as two \uXXXX escapes
         text = text.encode("utf-16", "surrogatepass").decode("utf-16")
@@ -82,6 +111,7 @@ def _unescape(raw):
 def check_strings(path):
     """Check one fork strings file for emoji, all caps, banned wording and terms."""
     path = Path(path)
+    italian = path.parent.name == "values-it"
     source = path.read_text(encoding="utf-8")
     # blank comments out but keep newlines, so line numbers stay right
     source = _COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), source)
@@ -94,7 +124,7 @@ def check_strings(path):
             findings.append(Finding("emoji", shown, line, text))
         if _is_all_caps(text):
             findings.append(Finding("all-caps", shown, line, text))
-        if _WORDING_RE.search(text):
+        if _WORDING_RE.search(text) or (italian and _WORDING_IT_RE.search(text)):
             findings.append(Finding("wording", shown, line, text))
         if _TERM_RE.search(text):
             findings.append(Finding("term", shown, line, text))
@@ -103,18 +133,41 @@ def check_strings(path):
 
 # --- count rules ----------------------------------------------------------
 
+_HEX = r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})"
 _TEXT_SIZE_RE = re.compile(r'android:textSize="\s*[0-9.]+\s*(?:sp|dp|px)"')
-_HEX_RE = re.compile(r"#[0-9a-fA-F]{6,8}")
-_FONT_SIZE_RE = re.compile(r"fontSize\s*=")
-_COLOR_KT_RE = re.compile(r"Color\(0x")
+_HEX_RE = re.compile(r"""["'>]\s*%s\s*["'<]""" % _HEX)
+# In res/values*, only a style's or theme's <item> sets a size or colour; <color> names one.
+_STYLE_TEXT_SIZE_RE = re.compile(r'<item\b[^>]*\bname="android:textSize"[^>]*>\s*[0-9.]+\s*(?:sp|dp|px)\s*</item>')
+_STYLE_HEX_RE = re.compile(r"<item\b[^>]*>\s*%s\s*</item>" % _HEX)
+_FONT_SIZE_RE = re.compile(r"\bfontSize\s*=(?!=)|(?<!val )(?<!var )\btextSize\s*=(?!=)|\bset(?:TextView)?TextSize\(")
+# Transparent and Unspecified are no colour, and Color.red(c) only reads one, so they are not listed.
+_COLOUR_NAMES = "Black White Red Green Blue Yellow Cyan Magenta Gray DarkGray LightGray"
+_COLOR_CODE_RE = re.compile(
+    r"\bColor\(\s*0x|\bset\w*Color\w*\(\s*0x|\bColor\.(?:parseColor|rgb|argb|hsv|HSVToColor)\(|\.toColorInt\(\)"
+    r"|\bColor\.(?:%s|DKGRAY|LTGRAY)\b" % "|".join((_COLOUR_NAMES + " " + _COLOUR_NAMES.upper()).split())
+)
 
 
 def _read(path):
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+_NAMED_STRING_RE = re.compile(r'<(string|string-array|plurals)\s+name="([^"]+)"[^>]*>(.*?)</\1>', re.DOTALL)
+_STRING_USE_RE = re.compile(r"(?:\bR\.(?:string|array|plurals)\.|@(?:string|array|plurals)/)(\w+)")
+
+
+def emoji_strings(res):
+    """Names of upstream's strings whose English text holds an emoji or symbol."""
+    path = res / "values/strings.xml"
+    source = _COMMENT_RE.sub("", _read(path)) if path.exists() else ""
+    return {
+        m.group(2) for m in _NAMED_STRING_RE.finditer(source)
+        if any(_is_emoji_char(c) for c in _unescape(m.group(3)))
+    }
+
+
 def count_literals(root):
-    """Count size and colour literals per (rule, posix path relative to root)."""
+    """Count literals and uses of emoji strings per (rule, posix path relative to root)."""
     root = Path(root)
     counts = {}
 
@@ -128,13 +181,27 @@ def count_literals(root):
             text = _read(path)
             add("text-size", path, len(_TEXT_SIZE_RE.findall(text)))
             add("colour-literal", path, len(_HEX_RE.findall(text)))
+    for path in sorted([*res.glob("drawable*/*.xml"), *res.glob("color*/*.xml")]):
+        add("colour-literal", path, len(_HEX_RE.findall(_read(path))))
+    for path in sorted(res.glob("values*/*.xml")):
+        if path.name.startswith("colors"):
+            continue
+        text = _read(path)
+        add("text-size", path, len(_STYLE_TEXT_SIZE_RE.findall(text)))
+        add("colour-literal", path, len(_STYLE_HEX_RE.findall(text)))
     java = root / "app/src/main/java"
-    for path in sorted(java.rglob("*.kt")):
+    code = sorted([*java.rglob("*.kt"), *java.rglob("*.java")])
+    for path in code:
         if "theme" in path.relative_to(java).parts[:-1]:
             continue
         text = _read(path)
         add("font-size", path, len(_FONT_SIZE_RE.findall(text)))
-        add("colour-literal", path, len(_COLOR_KT_RE.findall(text)))
+        add("colour-literal", path, len(_COLOR_CODE_RE.findall(text)))
+    emoji = emoji_strings(res)
+    if emoji:
+        manifest = root / "app/src/main/AndroidManifest.xml"
+        for path in [*code, *sorted(res.rglob("*.xml")), *([manifest] if manifest.exists() else [])]:
+            add("emoji-string", path, sum(name in emoji for name in _STRING_USE_RE.findall(_read(path))))
     return counts
 
 
@@ -167,6 +234,37 @@ def compare(counts, baseline, branch=""):
     return findings
 
 
+def grown(counts, base_counts, base):
+    """Findings for counts above the base branch's, whatever this branch's baseline says."""
+    return [
+        Finding(rule, path, 0, "%d found, %s has %d: the count may only go down" % (n, base, base_counts.get((rule, path), 0)))
+        for (rule, path), n in sorted(counts.items())
+        if n > base_counts.get((rule, path), 0)
+    ]
+
+
+def count_literals_at(base):
+    """count_literals() for the commit this branch left the base ref at.
+
+    The base branch is counted again rather than read from its baseline file, so that a
+    change to the rules here compares like with like, and a main whose baseline is out of
+    date can still be repaired by a pull request.
+    """
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True).stdout
+
+    commit = git("merge-base", base, "HEAD").decode().strip()
+    archive = git("archive", "--format=tar", commit, "app/src/main")
+    with tempfile.TemporaryDirectory() as tmp:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(tmp, filter="data")
+        return count_literals(tmp)
+
+
+def warn(text):
+    print(("::warning::%s" if os.environ.get("GITHUB_ACTIONS") else "warning: %s") % text)
+
+
 def read_baseline(path):
     baseline = {}
     p = Path(path)
@@ -187,7 +285,8 @@ def write_baseline(path, counts):
 
 # --- upstream resources ---------------------------------------------------
 
-_UPSTREAM_RES_RE = re.compile(r"(?:^|/)res/values[^/]*/(?:strings|themes)\.xml$")
+# Every file in res/values* that does not carry _fork in its name.
+_UPSTREAM_RES_RE = re.compile(r"(?:^|/)res/values[^/]*/(?![^/]*_fork[_.])[^/]+\.xml$")
 
 
 def changed_files(base):
@@ -199,11 +298,11 @@ def changed_files(base):
 
 
 def upstream_res_changed(base, branch):
-    """Findings for edits to upstream's strings.xml / themes.xml, except on sync branches."""
-    if branch.startswith("sync/upstream-"):
+    """Findings for edits to upstream's files in res/values*, except on sync branches."""
+    if is_sync_branch(branch):
         return []
     return [
-        Finding("upstream-res", f, 0, "upstream resource file changed outside a sync branch")
+        Finding("upstream-res", f, 0, "upstream resource file changed outside a sync branch (a fork file has _fork in its name)")
         for f in changed_files(base)
         if _UPSTREAM_RES_RE.search(f)
     ]
@@ -240,12 +339,21 @@ def main(argv=None):
         for f in check_strings(path):
             findings.append(f._replace(path=path.relative_to(ROOT).as_posix()))
     branch = args.branch or _current_branch()
-    findings += compare(counts, read_baseline(baseline_path), branch)
+    baseline = read_baseline(baseline_path)
+    findings += compare(counts, baseline, branch)
     try:
         findings += upstream_res_changed(args.base, branch)
+        if not is_sync_branch(branch):
+            findings += grown(counts, count_literals_at(args.base), args.base)
     except subprocess.CalledProcessError:
-        print("error: cannot diff against base ref %r (is it fetched?)" % args.base)
+        print("error: cannot read base ref %r (is it fetched?)" % args.base)
         return 2
+    if is_sync_branch(branch):
+        stale = compare(counts, baseline)
+        for f in stale:
+            warn("%s: [%s] %s" % (f.path, f.rule, f.text))
+        if stale:
+            warn("the baseline is out of date: run --write-baseline in this sync PR, or main fails after the merge")
 
     for f in findings:
         where = "%s:%d" % (f.path, f.line) if f.line else f.path

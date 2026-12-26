@@ -49,9 +49,9 @@ public class AutoBackupPrefsTest {
         assertThat(AutoBackupPrefs.isEnabled(prefs)).isTrue();
     }
 
-    // SPEC:auto-config-backup:R22
+    // SPEC:auto-config-backup:R22 (PreferenceWritesTest looks for keys missing from this list.)
     @Test
-    public void isRuntimeKey_coversEveryRuntimeKey() {
+    public void isRuntimeKey_trueForEachKeyOfTheTable() {
         String[] runtime = {
                 Constants.PREF_EVENT_PROCESSOR_LAST_SYNC_ID,
                 Constants.PREF_LAST_RUN_TIME,
