@@ -50,12 +50,14 @@ object RestoreOutcome {
 
     /** The theme mode stored by the restored config; follows the system when absent or unreadable. */
     @JvmStatic
-    fun themeMode(prefs: SharedPreferences): Int {
-        val fallback = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-        return try {
-            prefs.getString(Constants.PREF_APP_THEME, null)?.toIntOrNull() ?: fallback
-        } catch (e: ClassCastException) {
-            prefs.getInt(Constants.PREF_APP_THEME, fallback)
-        }
-    }
+    fun themeMode(prefs: SharedPreferences): Int = themeModeOf(prefs.all[Constants.PREF_APP_THEME])
+
+    /** The mode a stored theme stands for; a restored one can be of any type. */
+    fun themeModeOf(stored: Any?): Int =
+        when (stored) {
+            is String -> stored.toIntOrNull()
+            is Int -> stored
+            is Long -> stored.toInt()
+            else -> null
+        } ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
 }

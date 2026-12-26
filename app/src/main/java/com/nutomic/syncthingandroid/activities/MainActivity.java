@@ -459,6 +459,7 @@ public class MainActivity extends SyncthingActivity
         Toolbar toolbar = (Toolbar) findViewById(R.id.toolbar);
         if (toolbar != null) {
             toolbar.setNavigationIcon(R.drawable.btn_menu);
+            toolbar.setNavigationContentDescription(R.string.main_menu);
             toolbar.setNavigationOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {

@@ -43,7 +43,7 @@ public abstract class SyncthingActivity extends ThemedAppCompatActivity implemen
         if (toolbar == null) {
             return;
         }
-        toolbar.setNavigationContentDescription(R.string.main_menu);
+        toolbar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
         toolbar.setNavigationIcon(R.drawable.baseline_arrow_back_24);
         toolbar.setTouchscreenBlocksFocus(false);
         setSupportActionBar(toolbar);

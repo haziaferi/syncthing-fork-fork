@@ -23,10 +23,10 @@ import androidx.activity.OnBackPressedCallback;
 import com.nutomic.syncthingandroid.R;
 import com.nutomic.syncthingandroid.SyncthingApp;
 import com.nutomic.syncthingandroid.service.Constants;
+import com.nutomic.syncthingandroid.settings.ListValues;
 import com.nutomic.syncthingandroid.status.ObjectRunStateCard;
 import com.nutomic.syncthingandroid.status.ObjectTitle;
 
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -163,9 +163,11 @@ public class SyncConditionsActivity extends SyncthingActivity {
         mSyncOnMobileData.setEnabled(globalRunOnMobileDataEnabled);
         mSyncOnMobileData.setOnCheckedChangeListener(mCheckedListener);
 
-        Boolean globalRunOnAnyPowerSource = globalRunOnPowerSource.equals(Constants.PowerSource.CHARGER_BATTERY);
-        mSyncOnPowerSource.setSelection(Arrays.asList(getResources().getStringArray(R.array.power_source_values))
-                .indexOf(globalRunOnAnyPowerSource ? mPreferences.getString(mPrefSyncOnPowerSource,Constants.PowerSource.CHARGER_BATTERY) : globalRunOnPowerSource));
+        String[] powerSources = getResources().getStringArray(R.array.power_source_values);
+        // Fork: the first entry is any source. An unknown value counts as that too, or the object would lose its own rule.
+        Boolean globalRunOnAnyPowerSource = ListValues.indexOrFirst(powerSources, globalRunOnPowerSource) == 0;
+        mSyncOnPowerSource.setSelection(ListValues.indexOrFirst(powerSources,
+                globalRunOnAnyPowerSource ? mPreferences.getString(mPrefSyncOnPowerSource,Constants.PowerSource.CHARGER_BATTERY) : globalRunOnPowerSource));
         mSyncOnPowerSource.setEnabled(globalRunOnAnyPowerSource);
         mSyncOnPowerSource.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override

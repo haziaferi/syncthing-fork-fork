@@ -2,7 +2,9 @@ package com.nutomic.syncthingandroid.settings.backup
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -47,7 +49,8 @@ fun BackupPasswordDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(model.title)) },
         text = {
-            Column {
+            // Scrolls: at 200% text or in landscape the fields do not fit (SPEC:ui-design:R36).
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (model.needsPasswordLine) {
                     Text(stringResource(R.string.fork_backup_password_needed))
                 }
