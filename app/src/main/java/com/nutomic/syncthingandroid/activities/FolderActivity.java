@@ -173,8 +173,17 @@ public class FolderActivity extends SyncthingActivity {
     private final TextWatcher mTextWatcher = new TextWatcherAdapter() {
         @Override
         public void afterTextChanged(Editable s) {
-            mFolder.label        = mLabelView.getText().toString().trim();
-            mFolder.id           = mIdView.getText().toString();
+            // Fork: Android puts these texts back when the phone was turned, that is not a change.
+            String newLabel = mLabelView.getText().toString();
+            if (!newLabel.equals(mFolder.label) && !newLabel.trim().equals(mFolder.label)) {
+                mFolder.label = newLabel.trim();
+                mFolderNeedsToUpdate = true;
+            }
+            String newId = mIdView.getText().toString();
+            if (!newId.equals(mFolder.id)) {
+                mFolder.id = newId;
+                mFolderNeedsToUpdate = true;
+            }
 
             // Loop through devices the folder is shared to and update encryptionPassword property.
             for (int i = 0; i < mDevicesContainer.getChildCount(); i++) {
@@ -197,7 +206,6 @@ public class FolderActivity extends SyncthingActivity {
 
             // mPathView must not be handled here as it's handled by {@link onActivityResult}
             // mEditIgnoreListContent must not be handled here as it's written back when the dialog ends.
-            mFolderNeedsToUpdate = true;
         }
     };
 
@@ -529,12 +537,23 @@ public class FolderActivity extends SyncthingActivity {
         outState.putBoolean("mFolderNeedsToUpdate", mFolderNeedsToUpdate);
         outState.putBoolean("mIgnoreListNeedsToUpdate", mIgnoreListNeedsToUpdate);
         outState.putParcelable("mFolderUri", mFolderUri);
+        SharingRows.saveFocus(mDevicesContainer, outState);
 
         outState.putBoolean(IS_SHOWING_DELETE_DIALOG, mDeleteDialog != null && mDeleteDialog.isShowing());
         Util.dismissDialogSafe(mDeleteDialog, this);
 
         outState.putBoolean(IS_SHOW_DISCARD_DIALOG, mDiscardDialog != null && mDiscardDialog.isShowing());
         Util.dismissDialogSafe(mDiscardDialog, this);
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        // Fork: only now, as Android just put the ignore list back, and that is not a change.
+        if (!mIsCreateMode) {
+            mEditIgnoreListContent.addTextChangedListener(mIgnoreListContentTextWatcher);
+        }
+        SharingRows.restoreFocus(mDevicesContainer, savedInstanceState, mLabelView);
     }
 
     /**
@@ -848,6 +867,7 @@ public class FolderActivity extends SyncthingActivity {
 
         inflater.inflate(R.layout.item_device_form, mDevicesContainer);
         LinearLayout deviceView = (LinearLayout) mDevicesContainer.getChildAt(mDevicesContainer.getChildCount()-1);
+        SharingRows.setUp(deviceView, device.deviceID);
 
         SwitchCompat switchView = (SwitchCompat) deviceView.getChildAt(0);
         switchView.setOnCheckedChangeListener(null);

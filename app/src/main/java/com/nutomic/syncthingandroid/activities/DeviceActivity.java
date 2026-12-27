@@ -95,6 +95,9 @@ public class DeviceActivity extends SyncthingActivity {
     private static final String IS_SHOWING_DISCARD_DIALOG = "DISCARD_FOLDER_DIALOG_STATE";
     private static final String IS_SHOWING_COMPRESSION_DIALOG = "COMPRESSION_FOLDER_DIALOG_STATE";
     private static final String IS_SHOWING_DELETE_DIALOG = "DELETE_FOLDER_DIALOG_STATE";
+    private static final String CHANGED_FOLDER_ROWS = "changedFolderRows";
+    private static final String ROW_SHARED = "shared";
+    private static final String ROW_ENCRYPTION_PASSWORD = "encryptionPassword";
 
     private static final List<String> DYNAMIC_ADDRESS = Collections.singletonList("dynamic");
 
@@ -330,7 +333,8 @@ public class DeviceActivity extends SyncthingActivity {
                 mDeviceNeedsToUpdate = false;
             }
         }
-        updateViewsAndSetListeners();
+        updateViewsAndSetListeners(savedInstanceState != null
+                ? savedInstanceState.getBundle(CHANGED_FOLDER_ROWS) : null);
 
         if (mIsCreateMode) {
             mEditDeviceId.requestFocus();
@@ -415,6 +419,8 @@ public class DeviceActivity extends SyncthingActivity {
         super.onSaveInstanceState(outState);
         outState.putString("device", new Gson().toJson(mDevice));
         outState.putBoolean("deviceNeedsToUpdate", mDeviceNeedsToUpdate);
+        outState.putBundle(CHANGED_FOLDER_ROWS, getChangedFolderRows());
+        SharingRows.saveFocus(mFoldersContainer, outState);
 
         outState.putBoolean(IS_SHOWING_DISCARD_DIALOG, mDiscardDialog != null && mDiscardDialog.isShowing());
         Util.dismissDialogSafe(mDiscardDialog, this);
@@ -426,7 +432,45 @@ public class DeviceActivity extends SyncthingActivity {
         Util.dismissDialogSafe(mDeleteDialog, this);
     }
 
-    private void updateViewsAndSetListeners() {
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        SharingRows.restoreFocus(mFoldersContainer, savedInstanceState, mNameView);
+    }
+
+    /**
+     * Fork: the switches and passwords the user changed, by folder ID. The others are not kept, as their
+     * folders may change elsewhere before the screen is built again.
+     */
+    private Bundle getChangedFolderRows() {
+        Bundle changedRows = new Bundle();
+        for (int i = 0; i < mFoldersContainer.getChildCount(); i++) {
+            if (mFoldersContainer.getChildAt(i) instanceof TextView) {
+                continue;
+            }
+            LinearLayout folderView = (LinearLayout) mFoldersContainer.getChildAt(i);
+            SwitchCompat switchView = (SwitchCompat) folderView.getChildAt(0);
+            Folder folder = (Folder) switchView.getTag();
+            String encryptionPassword = ((EditText) folderView.getChildAt(1)).getText().toString();
+            if (isSharingChanged(folder, switchView.isChecked(), encryptionPassword)) {
+                Bundle row = new Bundle();
+                row.putBoolean(ROW_SHARED, switchView.isChecked());
+                row.putString(ROW_ENCRYPTION_PASSWORD, encryptionPassword);
+                changedRows.putBundle(folder.id, row);
+            }
+        }
+        return changedRows;
+    }
+
+    /** Fork: whether a row says something else than the folder it was built from. */
+    private boolean isSharingChanged(Folder folder, boolean isShared, String encryptionPassword) {
+        SharedWithDevice before = folder.getDevice(mDevice.deviceID);
+        return isShared
+                ? before == null || !encryptionPassword.equals(before.encryptionPassword)
+                : before != null;
+    }
+
+    private void updateViewsAndSetListeners(Bundle changedFolderRows) {
         mEditDeviceId.removeTextChangedListener(mIdTextWatcher);
         mNameView.removeTextChangedListener(mNameTextWatcher);
         mAddressesView.removeTextChangedListener(mAddressesTextWatcher);
@@ -469,7 +513,8 @@ public class DeviceActivity extends SyncthingActivity {
             addEmptyFolderListView();
         } else {
             for (Folder folder : foldersList) {
-                addFolderViewAndSetListener(folder, getLayoutInflater());
+                addFolderViewAndSetListener(folder, getLayoutInflater(),
+                        changedFolderRows != null ? changedFolderRows.getBundle(folder.id) : null);
             }
         }
 
@@ -540,7 +585,7 @@ public class DeviceActivity extends SyncthingActivity {
                 }
             }
         } else if (resultCode == Activity.RESULT_OK && requestCode == FolderActivity.FOLDER_ADD_CODE) {
-            updateViewsAndSetListeners();
+            updateViewsAndSetListeners(getChangedFolderRows());
         }
     }
 
@@ -574,7 +619,7 @@ public class DeviceActivity extends SyncthingActivity {
         mFoldersContainer.setOnClickListener(view -> showAddFolderDialog());
     }
 
-    private void addFolderViewAndSetListener(Folder folder, LayoutInflater inflater) {
+    private void addFolderViewAndSetListener(Folder folder, LayoutInflater inflater, Bundle changedRow) {
         Boolean folderSharedWithDevice = false;
         if (mDevice.deviceID != null) {
             List<SharedWithDevice> devices = folder.getSharedWithDevices();
@@ -586,8 +631,15 @@ public class DeviceActivity extends SyncthingActivity {
             }
         }
 
+        String encryptionPassword = folderSharedWithDevice ? folder.getDevice(mDevice.deviceID).encryptionPassword : "";
+        if (changedRow != null) {
+            folderSharedWithDevice = changedRow.getBoolean(ROW_SHARED);
+            encryptionPassword = changedRow.getString(ROW_ENCRYPTION_PASSWORD);
+        }
+
         inflater.inflate(R.layout.item_folder_form, mFoldersContainer);
         LinearLayout folderView = (LinearLayout) mFoldersContainer.getChildAt(mFoldersContainer.getChildCount()-1);
+        SharingRows.setUp(folderView, folder.id);
         SwitchCompat switchView = (SwitchCompat) folderView.getChildAt(0);
         switchView.setOnCheckedChangeListener(null);
         switchView.setChecked(folderSharedWithDevice);
@@ -597,11 +649,8 @@ public class DeviceActivity extends SyncthingActivity {
 
         EditText encryptPassView = (EditText) folderView.getChildAt(1);
         encryptPassView.removeTextChangedListener(mEncryptionPasswordTextWatcher);
-        if (folderSharedWithDevice) {
-            encryptPassView.setText(folder.getDevice(mDevice.deviceID).encryptionPassword);
-        } else {
-            encryptPassView.setVisibility(View.GONE);
-        }
+        encryptPassView.setText(encryptionPassword);
+        encryptPassView.setVisibility(folderSharedWithDevice ? View.VISIBLE : View.GONE);
         encryptPassView.addTextChangedListener(mEncryptionPasswordTextWatcher);
     }
 
@@ -643,10 +692,7 @@ public class DeviceActivity extends SyncthingActivity {
             EditText encryptPassView = (EditText) folderView.getChildAt(1);
             String encryptionPassword = encryptPassView.getText().toString();
             // Fork: skip a folder this screen did not change, it may have changed elsewhere since the screen opened.
-            SharedWithDevice before = folder.getDevice(mDevice.deviceID);
-            if (folderSharedWithDevice
-                    ? before != null && encryptionPassword.equals(before.encryptionPassword)
-                    : before == null) {
+            if (!isSharingChanged(folder, folderSharedWithDevice, encryptionPassword)) {
                 continue;
             }
             if (folderSharedWithDevice) {
