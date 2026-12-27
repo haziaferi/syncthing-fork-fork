@@ -304,9 +304,10 @@ class DeviceActivityTest {
     fun turned_folderSharedElsewhereMeanwhile_staysShared() {
         // Android can also close the app in the background, and build the screen again much later.
         openLaptop().row(SHARED).second.setText("changed")
-        val (before, notShared) = configFile.readText().split("<folder id=\"$NOT_SHARED\"")
-        configFile.writeText(before + "<folder id=\"$NOT_SHARED\"" +
-            notShared.replaceFirst("<copiers>", "<device id=\"$LAPTOP\" introducedBy=\"\"></device><copiers>"))
+        // The app may have written the file again, with the attributes in another order.
+        configFile.writeText(configFile.readText().replace(Regex("<folder [^>]*\\bid=\"$NOT_SHARED\"[^>]*>")) {
+            it.value + "<device id=\"$LAPTOP\" introducedBy=\"\"></device>"
+        })
         config = LiveConfig(app)
         assertThat(sharedWithLaptop(NOT_SHARED)).isEmpty()
 
@@ -349,7 +350,7 @@ class DeviceActivityTest {
             tick(NOT_SHARED, "hidden")
             row(SHARED).second.requestFocus()
         }
-        configFile.writeText(configFile.readText().replace("<folder id=\"$SHARED\"", "<folder id=\"another\""))
+        configFile.writeText(configFile.readText().replace(" id=\"$SHARED\"", " id=\"another\""))
 
         val activity = turnThePhone()
 
