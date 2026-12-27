@@ -20,7 +20,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * A save from the app changes what the app changed and nothing else. The fixture is a
- * /rest/system/config answer with every setting of Syncthing v2.1.7, those the app's models do
+ * /rest/system/config answer with every setting of Syncthing v2.2.0, those the app's models do
  * not know set to something other than their default.
  */
 public class ConfigMergeTest {

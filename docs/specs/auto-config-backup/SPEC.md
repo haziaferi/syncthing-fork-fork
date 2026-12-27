@@ -156,7 +156,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 **Rule:** Syncthing and `ConfigXml.saveChanges()` both replace `config.xml` by writing a temporary file and renaming it. So a reader sees either the old or the new file, never a mix.
 
-**Evidence:** Syncthing v2.1.7 (submodule `d6d0181f`) saves through `osutil.CreateAtomic` (`lib/config/wrapper.go:508`), which writes a temporary file, syncs it and renames it over `config.xml` (`lib/osutil/atomic.go:78-126`). `ConfigXml.saveChanges()` does the same since `c58699b9`. Checked 2026-11-23.
+**Evidence:** Syncthing v2.2.0 (submodule `4c765892`) saves through `osutil.CreateAtomic` (`lib/config/wrapper.go:508`), which writes a temporary file, syncs it and renames it over `config.xml` (`lib/osutil/atomic.go:78-126`). `ConfigXml.saveChanges()` does the same since `c58699b9`. Checked 2026-12-27.
 
 **Acceptance:** none: inherited behaviour of the Syncthing binary and the app; R10's check catches a torn copy if a later version changes it.
 
