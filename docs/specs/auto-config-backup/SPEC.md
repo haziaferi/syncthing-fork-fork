@@ -160,7 +160,7 @@ A phone that is lost, reset or replaced takes its Syncthing configuration with i
 
 **Acceptance:** none: inherited behaviour of the Syncthing binary and the app; R10's check catches a torn copy if a later version changes it.
 
-**Since:** 2026-11-24 · builder · own words
+**Since:** 2026-12-27 · builder · own words
 
 ## 3. Storage
 
