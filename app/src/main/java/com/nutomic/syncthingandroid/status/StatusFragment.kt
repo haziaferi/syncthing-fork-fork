@@ -42,7 +42,6 @@ import com.nutomic.syncthingandroid.service.SyncthingService.OnServiceStateChang
 import com.nutomic.syncthingandroid.settings.SettingsActivity
 import com.nutomic.syncthingandroid.settings.backup.openFixScreen
 import com.nutomic.syncthingandroid.settings.backup.opensAnotherScreen
-import com.nutomic.syncthingandroid.settings.backup.retryAfterStorageFix
 import com.nutomic.syncthingandroid.theme.ApplicationTheme
 
 /** The Status tab (spec ui-design R23, R34): run-state card, fault cards and details. */
@@ -105,10 +104,9 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
     override fun onResume() {
         super.onResume()
         resumed = true
-        val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
-        prefs.registerOnSharedPreferenceChangeListener(backupListener)
+        PreferenceManager.getDefaultSharedPreferences(requireContext())
+            .registerOnSharedPreferenceChangeListener(backupListener)
         readBackup()
-        retryAfterStorageFix(requireContext(), prefs)
         updatePolling()
     }
 

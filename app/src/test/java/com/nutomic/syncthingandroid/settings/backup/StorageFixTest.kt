@@ -21,9 +21,11 @@ import com.google.common.truth.Truth.assertThat
 import com.nutomic.syncthingandroid.ComposeTree
 import com.nutomic.syncthingandroid.R
 import com.nutomic.syncthingandroid.SyncthingApp
+import com.nutomic.syncthingandroid.activities.MainActivity
 import com.nutomic.syncthingandroid.activities.SyncthingActivity
 import com.nutomic.syncthingandroid.backup.AutoBackupPrefs
 import com.nutomic.syncthingandroid.backup.AutoBackupScheduler
+import com.nutomic.syncthingandroid.onboarding.OnboardingActivity
 import com.nutomic.syncthingandroid.runstate.LiveRunState
 import com.nutomic.syncthingandroid.service.Constants
 import com.nutomic.syncthingandroid.service.SyncthingService
@@ -40,6 +42,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowEnvironment
+import kotlin.concurrent.thread
 
 /**
  * "Allow storage access" beside a failed backup. Up to Android 10, once Android no longer asks,
@@ -206,18 +209,34 @@ class StorageFixTest {
     private fun backupDelays(): List<Long> = app.getSystemService(JobScheduler::class.java).allPendingJobs
         .filter { it.id == AutoBackupScheduler.JOB_ID }.map { it.minLatencyMillis }
 
-    /** Storage is allowed on another screen, such as onboarding, which the main screen opens without it. */
+    /** The main screen opens on Folders, so this must not depend on the Status tab. */
     // SPEC:auto-config-backup:R13
     @Test
-    fun backOnStatus_storageAllowed_backsUpAtOnce() {
+    fun appOpenedAgain_storageAllowed_backsUpAtOnce() {
         turnOnBackup()
-        val status = Robolectric.buildActivity(StatusHost::class.java).setup()
+        val without = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        assertThat(shadowOf(without).nextStartedActivity.component)
+            .isEqualTo(ComponentName(app, OnboardingActivity::class.java))
         assertThat(backupDelays()).isEmpty()
 
-        status.pause()
+        // Allowed in onboarding, which then opens the main screen anew.
         shadowOf(app).grantPermissions(permission)
-        status.resume()
+        Robolectric.buildActivity(MainActivity::class.java).setup()
         assertThat(backupDelays()).containsExactly(0L)
+    }
+
+    // SPEC:auto-config-backup:R13
+    @Test
+    fun backupScreen_storageAllowed_backsUpAtOnce() {
+        turnOnBackup()
+        shadowOf(app).grantPermissions(permission)
+        openBackupScreen()
+        assertThat(backupDelays()).containsExactly(0L)
+    }
+
+    /** The backup job records its result on its own thread. */
+    private fun recordSuccess(prefs: SharedPreferences) {
+        thread { AutoBackupPrefs.recordSuccess(prefs, System.currentTimeMillis(), "hash") }.join()
     }
 
     /** Syncthing is stopped here, so nothing polls. */
@@ -229,9 +248,25 @@ class StorageFixTest {
         ComposeTree.settle()
         assertThat(ComposeTree.words(activity.window)).contains(button)
 
-        AutoBackupPrefs.recordSuccess(prefs, System.currentTimeMillis(), "hash")
+        recordSuccess(prefs)
         ComposeTree.settle()
         assertThat(ComposeTree.words(activity.window)).doesNotContain(button)
+    }
+
+    // SPEC:ui-design:R34
+    @Test
+    fun statusInTheBackground_backupSucceeds_cardIsGoneOnReturn() {
+        val prefs = turnOnBackup()
+        val status = Robolectric.buildActivity(StatusHost::class.java).setup()
+        ComposeTree.settle()
+        assertThat(ComposeTree.words(status.get().window)).contains(button)
+
+        status.pause()
+        recordSuccess(prefs)
+        ComposeTree.settle()
+        status.resume()
+        ComposeTree.settle()
+        assertThat(ComposeTree.words(status.get().window)).doesNotContain(button)
     }
 
     /** From Android 11 the button opens Android's all-files access page, which nothing can block. */

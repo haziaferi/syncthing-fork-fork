@@ -14,6 +14,7 @@ import androidx.preference.PreferenceManager;
 
 import com.nutomic.syncthingandroid.backup.ui.AutoBackupStatus;
 import com.nutomic.syncthingandroid.service.Constants;
+import com.nutomic.syncthingandroid.util.PermissionUtil;
 
 /**
  * Schedules the automatic backup after changes (spec R13): 10 minutes after the last change,
@@ -207,6 +208,15 @@ public final class AutoBackupScheduler {
             scheduleIn(context, 0);
         }
         return true;
+    }
+
+    /** As {@link #backupAfterFix}, for a last failure for lack of storage access only. */
+    public static void retryAfterStorageFix(Context context, Clock clock) {
+        AutoBackupPrefs.Failure failure =
+                AutoBackupPrefs.lastFailure(PreferenceManager.getDefaultSharedPreferences(context));
+        if (failure != null && failure.reason == AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS) {
+            backupAfterFix(context, clock, PermissionUtil.haveStoragePermission(context));
+        }
     }
 
     /** Schedules the backup job to run after {@code delayMs}, replacing any pending one. */
