@@ -2,6 +2,7 @@ package com.nutomic.syncthingandroid.status
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -57,6 +58,11 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
     /** Whether the pager shows this tab; it keeps a neighbouring tab resumed while off screen. */
     private var shown = false
 
+    /** The backup job writes its result while the tab is open. In a field, as the preferences hold it weakly. */
+    private val backupListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key in AutoBackupPrefs.STATUS_KEYS) readBackup()
+    }
+
     private val poll = object : Runnable {
         override fun run() {
             onPoll()
@@ -98,12 +104,16 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
     override fun onResume() {
         super.onResume()
         resumed = true
+        PreferenceManager.getDefaultSharedPreferences(requireContext())
+            .registerOnSharedPreferenceChangeListener(backupListener)
         readBackup()
         updatePolling()
     }
 
     override fun onPause() {
         resumed = false
+        PreferenceManager.getDefaultSharedPreferences(requireContext())
+            .unregisterOnSharedPreferenceChangeListener(backupListener)
         updatePolling()
         super.onPause()
     }
@@ -142,7 +152,6 @@ class ForkStatusFragment : Fragment(), OnServiceStateChangeListener {
     private fun onPoll() {
         val activity = activity as? MainActivity ?: return
         if (activity.isFinishing) return
-        readBackup()
         val restApi = activity.api ?: return
         restApi.getSystemStatus(::onSystemStatus)
         if (restApi.isConfigLoaded) {

@@ -206,20 +206,12 @@ fun SettingsBackupScreen() {
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    // Back from the permission screen, storage settings or the log: re-read and retry (backup R13).
+    // Back from the permission screen, storage settings or the log: re-read. After storage access
+    // was granted, SyncthingActivity retries the backup (backup R13); the folder and password fixes
+    // call backupAfterFix themselves.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                reload++
-                // Only storage access is fixed on another screen; the folder and password
-                // fixes call backupAfterFix themselves.
-                if (AutoBackupPrefs.lastFailure(prefs)?.reason ==
-                    AutoBackupPrefs.FailureReason.NO_STORAGE_ACCESS
-                ) {
-                    AutoBackupScheduler.backupAfterFix(
-                        context, Clock.SYSTEM, PermissionUtil.haveStoragePermission(context))
-                }
-            }
+            if (event == Lifecycle.Event.ON_RESUME) reload++
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }

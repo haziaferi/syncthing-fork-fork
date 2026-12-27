@@ -13,6 +13,8 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.nutomic.syncthingandroid.R;
+import com.nutomic.syncthingandroid.backup.AutoBackupScheduler;
+import com.nutomic.syncthingandroid.backup.Clock;
 import com.nutomic.syncthingandroid.service.RestApi;
 import com.nutomic.syncthingandroid.service.SyncthingService;
 import com.nutomic.syncthingandroid.service.SyncthingServiceBinder;
@@ -74,6 +76,9 @@ public abstract class SyncthingActivity extends ThemedAppCompatActivity implemen
     protected void onResume() {
         super.onResume();
         bindService(new Intent(this, SyncthingService.class), this, Context.BIND_AUTO_CREATE);
+        // Fork: storage access is granted outside the app or in onboarding, and the app can come back
+        // on any screen, so each one runs a backup again that failed without it.
+        AutoBackupScheduler.retryAfterStorageFix(this, Clock.SYSTEM);
     }
 
     @Override
