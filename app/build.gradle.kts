@@ -66,7 +66,18 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             // Fork: the tests load several Android versions in one process, and Gradle's 512 MB ran out.
-            all { it.maxHeapSize = "2g" }
+            all {
+                it.maxHeapSize = "2g"
+                // Fork: Robolectric and its libraries leave files in the temp folder, as Windows cannot delete
+                // a DLL while it is loaded. So the tests get a folder of their own, emptied once they ended.
+                val testTmp = layout.buildDirectory.dir("test-tmp/${it.name}").get().asFile
+                it.doFirst {
+                    testTmp.deleteRecursively()
+                    testTmp.mkdirs()
+                    (this as Test).systemProperty("java.io.tmpdir", testTmp.path)
+                }
+                it.doLast { testTmp.deleteRecursively() }
+            }
         }
     }
 
